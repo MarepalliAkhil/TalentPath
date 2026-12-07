@@ -76,11 +76,17 @@ CI runs `npm ci`, so `package-lock.json` must be committed and in sync with `pac
 
 ## 5. End-to-end tests (Playwright)
 
-Keep the backend running with the seed loaded. Playwright starts the frontend dev server itself.
+The suite builds its own database (`talentpath_e2e`), seeds it, and starts its own backend (:8001) and
+frontend (:5174) on every run, so it always starts from fresh data and never resets your development
+database. You only need Docker running. Details and settings: [E2E.md](E2E.md).
 
 ```bat
+cd C:\Users\akhim\Downloads\talentpath
+docker compose up -d db
 cd frontend
 npx playwright install chromium
+rem only if the backend uses a virtual environment:
+set E2E_PYTHON=C:\Users\akhim\Downloads\talentpath\backend\.venv\Scripts\python.exe
 npm run e2e
 ```
 
@@ -101,11 +107,13 @@ All demo accounts share one password: **`Demo@Pass2026`** (set `DEMO_PASSWORD` b
 
 Since Prompt 1 there are six roles. **HR** (Anita Fernandes) does everything the old "HR admin" did for hiring and people: offers, hires, leave, analytics, fairness check, HR settings. **Admin** (Kavya Rao) manages accounts, departments, locations, companies, the audit log and the email log, and cannot open applications, resumes, offers or interviews. Older notes below that say "HR admin" mean `hr@demo.example`, unless they are about staff, the audit log or emails.
 
-Extra demo staff exist too (for example `kabir.mehta@demo.example`, a recruiter, and the week 3B employees such as `rahul.verma@demo.example`). The 60 synthetic candidates use `@candidates.example` addresses with the same password. Week 3B adds `joiner@demo.example` (Ishaan Malhotra), a candidate with an accepted offer, ready for the one-click hire.
+Extra demo staff exist too (for example `kabir.mehta@demo.example`, a recruiter, and the week 3B employees such as `rahul.verma@demo.example`). The 60 synthetic candidates use `@candidates.example` addresses with the same password. Week 3B adds `joiner@demo.example` (Ishaan Malhotra), a candidate with an accepted offer; since Prompt 2 he is at Onboarding with his documents reviewed, ready for **Complete onboarding**.
 
-After week 2's seed every open job has 5 to 15 applications across all stages. Most jobs screen blind (identity revealed at Interview); every fifth job does not, and a few reveal only at Offer. For the richest demo (resumes with projects and a fictional college), run `python manage.py seed --reset` once.
+After week 2's seed every open job has 5 to 15 applications across all stages. Most jobs screen blind (identity revealed at Technical interview); every fifth job does not, and a few reveal only at Offer. For the richest demo (resumes with projects and a fictional college), run `python manage.py seed --reset` once.
 
 ## 7. Things to try
+
+> Since Prompt 2 the stages are Applied, Shortlisted, Assignment, Technical interview, Selected (sent to HR), HR round, Offer, Onboarding and Employee, and every move asks "Are you sure?" with **OK** and **Cancel**. In the older walkthroughs below read Screening as Shortlisted and Interview as Technical interview; offers are now drafted and sent by HR, and the one-click **Hire** is replaced by **Complete onboarding**. The Prompt 2 walkthrough goes from registration to employee.
 
 1. Browse http://localhost:5173/jobs, filter by department, location, work mode or skill. Try the skill `JS` or `k8s`.
 2. Sign in as the candidate, open a job, apply with any PDF or DOCX under 5 MB. Try a renamed image to see the content check.
@@ -165,12 +173,87 @@ Metric definitions: `docs/ANALYTICS.md`.
 
 `DEMO_MODE` is **off by default** in `config/settings.py`; the local `backend/.env.example` turns it on for development. Restart the backend after changing it. When it is on, the nightly hook (`POST /api/internal/nightly`) also rebuilds the demo data (`seed --reset`), which removes only `*.example` accounts, their jobs and records attached to them, then reseeds. Keep it off for any real data.
 
+### Prompt 2 walkthrough (registration to employee)
+
+Run `python manage.py seed --reset` first. Emails are printed by the console provider and listed in **Email log** (`admin@demo.example`); each one also arrives as a bell notification.
+
+1. **Register and apply.** Open http://localhost:5173/register, create a candidate with any PDF or DOCX resume, then apply to "Java Backend Engineer" (the job of `recruiter@demo.example`).
+2. **Shortlist.** Sign in as `recruiter@demo.example` → **My jobs** → **Pipeline board** on "Java Backend Engineer". On the new card use **Move to** → Shortlisted → **Move**, then **OK** (Cancel changes nothing). Recruiters control the stages up to "Selected, send to HR"; HR controls the rest.
+3. **Set up and send the assignment.** Open the job's **Assignment** tab, choose a template (for example Coding concepts), set the duration and the pass mark, **Save**. Back on the board open the card (**Details and notes**) → **Send assignment** → pick the date, start and end (IST) → **OK**. The candidate gets "Your assignment will be available on … from … to …" with a single-use link.
+4. **Take it.** As the new candidate, **My applications** says when the assignment opens; inside the window choose **Open the assignment** → **Start the assignment** → **OK, start**. Answer (autosaves; the timer is the server's), then **Submit the assignment** → **OK, submit**, or let the timer run out to see the automatic submit. A second browser or a second start is refused. Opening `/assignment/not-a-real-token` shows the kind refusal. (Short of time? `candidate@demo.example` has an assignment for "Full Stack Engineer" whose window is open now.)
+5. **Analyse.** As the recruiter, the job's **Assignment** tab lists every attempt with score, percentage, rank and the pass mark highlighted. Open one: total, section bars, time per question, rank and percentile, keywords found and missing, integrity signals (labelled signals, not proof) and the resume fit. Give your own mark to a short answer → **Save my marks**, then **Move to Technical interview** → **OK**.
+6. **Technical interview.** HIRA offers slots from the job's hiring manager and the skill-tagged pool; the candidate picks one on **My applications** and gets the date, time and a meeting link (a marked placeholder until the recruiter pastes a Meet or Teams link on the card's **Interviews** section). After the interview time the interviewers fill in their scorecards (**My interviews** → **Needs your feedback**). With the rounds passed, the recruiter chooses **Selected, send to HR** → **OK** (or **Reject** with a reason). The seeded boards already have candidates at every stage if you do not want to wait for an interview time.
+7. **HR round.** Sign in as `hr@demo.example` → **Hiring pipeline** → **Sent to HR** → open a candidate → **Move to HR round** → **OK**. HIRA schedules it from the HR pool with the same emails. After it has taken place, **Record the outcome** → Passed → **OK**.
+8. **Offer.** On the same page choose **Draft offer** in **Interviews**, fill in the terms, **Save draft**, open the offer → **Send for approval**. `manager@demo.example` approves, then HR approves, then HR chooses **Send offer** → **OK**. The candidate opens **Your offers** → **View and respond** → **Accept offer** → **OK** and gets the onboarding email.
+9. **Documents.** The candidate opens **Onboarding** and uploads each document (PDF, JPG or PNG up to 5 MB; ID, PAN and account numbers are shown masked) and fills in the bank details. HR, on the candidate's page under **Joining documents**: **Open the file**, then **Approve**, **Request re-upload** (with a reason, emailed) or **Will submit after joining** (reason and due date), each with **OK**.
+10. **Employee.** When every document is approved or excused, HR picks the reporting manager (the offer's manager by default) → **Complete onboarding** → **OK, complete**. The page shows the employee ID; **See the onboarding checklist** shows the checklist (an excused document is a task with its due date). The candidate signs in again as an employee and lands on **Welcome**. Quick path: `joiner@demo.example` is already at Onboarding with his documents reviewed (one allowed after joining) under **Hiring pipeline** → **Onboarding**.
+
+### Prompt 3 walkthrough (work time, payroll, HIRA briefings)
+
+Run `python manage.py seed --reset` first. Pay figures are fictional and nothing is ever paid.
+
+1. **Manager sees login times.** Sign in as `manager@demo.example` (Vikram Natarajan). HIRA's team briefing opens: team present, late and on leave today, leave requests waiting, payroll to finalise. Press **Play** to hear it (a female voice when your device has one; pick another under **Her voice**), **Pause**, **Resume** or **Mute**. Then **Work time**: first login, last logout, check-in, check-out and hours for you and your four reports. Filter by status **Late** or by person, and **Download CSV**.
+2. **Enter pay for a new joiner.** Complete Ishaan Malhotra's onboarding first (Prompt 2 walkthrough, step 10: he reports to Vikram), then as Vikram open **Payroll** → **Monthly pay** → **Enter pay** next to his name → type the monthly in-hand pay → **Show the rates** (hourly and daily rate with the formula) → **Save** → **OK**. Without that step, `employee@demo.example` has a new joiner too: Aditya Kulkarni.
+3. **Review and finalise.** On **Payroll**, last month's draft for Vikram's team shows paid days, loss-of-pay days, hours, the deduction and net pay. **Edit** a line, add an adjustment with a reason, **Save**. **Finalise** → **OK, finalise**: the month is locked and the employees are told. The charts above (team cost, paid versus loss-of-pay days, hours) have a **Table** view.
+4. **Employee opens the payslip.** Sign in as `employee@demo.example` → **Payroll** → **My payslips** → **Open**: the breakdown, the attendance and leave behind it, and **Download the PDF (demo)**. Nothing on the page can be edited.
+5. **Corrections.** As Vikram, a finalised month offers **Correction** on each line; as `admin@demo.example` → **Payroll** → **Corrections waiting for admin** → **Approve** → **OK** (one is already waiting from the seed). The payslip then shows the correction as its own line.
+6. **HIRA briefs each role.** Sign in as `recruiter@demo.example` (applications, shortlists, assignments, interviews) and `hr@demo.example` (HR rounds, offers, documents, onboardings): counts only, never a name.
+
+### Prompt 4 walkthrough (For recruiters, HIRA's tour, the new look)
+
+1. **For recruiters.** Open http://localhost:5173/for-recruiters. The menu on the left (a scrolling strip on phones) follows you down the page: About the project (the flow from job post to payroll), each role, About HIRA, Try it, How it is built, Honest limits, About me, Contact. No real company is named.
+2. **Contact form.** Fill in name, email and a message of at least 20 characters and choose **Send message**. It goes through the email service to the address in `shared/brand.json` (`author.email`). With the default console provider it is only printed in the backend window and listed in **Email log**; set up Gmail or Brevo in `backend/.env` (`docs/EMAIL.md`) to deliver it. Six messages in an hour get "Too many attempts".
+3. **HIRA's tour.** Sign in as any demo account for the first time after `seed --reset` (or register a new candidate): after any briefing closes, HIRA offers **Start the tour**. **Next** and **Back** move between 5 to 8 steps with the item highlighted; **Skip tour** or Esc ends it and the choice is saved on the server. **Take the tour again** is in the profile menu (top right). On a phone the card is a bottom sheet.
+4. **Logo.** Drop `logo.svg` (or `logo.png`) into `frontend/public/brand/` and restart `npm run dev`: it replaces the text logo in the headers and the favicon; `logo.png` also appears in emails.
+5. **Sizes.** Resize the window between 320 and 1920 px: nothing should scroll sideways (wide tables scroll inside their own box).
+
+### Prompt 5 walkthrough (real email, forgot password)
+
+1. Put your Gmail App Password in `backend\.env` (see `docs/EMAIL.md`): `EMAIL_PROVIDER=smtp`,
+   `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and while testing `EMAIL_ALLOWLIST=<your address>`.
+2. `python manage.py send_test_email --to <your address>` prints `Sent through smtp`, and the email arrives.
+3. Register at http://localhost:5173/register with your real address: the welcome email arrives within
+   a minute. Demo accounts (`@demo.example`) never get real email; their emails stay in the Email log.
+4. Sign out, choose **Forgot your password?**, type your address: the same message appears for any
+   address. Open the link in the email, choose a new password (watch the strength meter), sign in.
+   Opening the same link again shows "already been used" with **Send a new link**.
+5. As `admin@demo.example`, add a staff member under **People** with a real address of yours: the invite
+   arrives; set the password from it, then try **Forgot your password?** as that staff member.
+6. As admin, **Email log** shows every email: sent, queued (with the reason it waits), held or failed.
+
+### Prompt 6 walkthrough (glass design)
+
+First time only, install the new packages (this updates `package.json` and `package-lock.json`; commit both):
+
+```bat
+cd frontend
+npm install --save-exact framer-motion@12 @fontsource-variable/inter@5 @fontsource-variable/plus-jakarta-sans@5
+npm install --save-dev --save-exact sharp@0.34
+npm run images
+```
+
+`npm run images` remakes the sized copies in `public/*/generated/` (run it again whenever you replace a photo
+or a HIRA pose). Then:
+
+1. Open http://localhost:5173 and scroll the home page: the photo crossfades slowly; the job search sits on a
+   glass card. Job cards lift on hover.
+2. Sign in: a centred glass card over the sign-in photo. Inside, the sidebar is navy glass; **Collapse menu**
+   at its foot shrinks it to icons (remembered). The top bar has **Go to a page**, the bell and your menu.
+3. **Profile > Appearance:** choose **Dark**, then **Reduce transparency** (solid panels) and **Reduce motion**
+   (no animation). The choice is kept for you in this browser.
+4. As HR, **Complete onboarding** for the joiner: a short confetti burst and HIRA celebrating.
+5. Review pictures: `set SCREENSHOTS=1 && npm run screenshots` saves phone and desktop screenshots, light and
+   dark, of every role's main pages to `frontend\screenshots\` (not committed).
+
+See `docs/DESIGN.md` for the tokens, glass levels, fallbacks, animation rules and image slots.
+
 ## 8. Useful commands
 
 | Task | Command (in `backend` with the venv active) |
 | --- | --- |
 | Wipe and re-seed demo data | `python manage.py seed --reset` |
-| Create a real admin (accounts and organisation) | `set BOOTSTRAP_ADMIN_PASSWORD=...` then `python manage.py bootstrap_admin --email you@company.com --name "Your Name"` |
+| Create the real admin, or make an existing account the admin | `python manage.py bootstrap_admin --email you@gmail.com` (asks for the name if new, confirms an upgrade, and asks for the password twice with a hidden prompt; there is no password option) |
+| Check email setup and send one test email | `python manage.py send_test_email --to you@gmail.com` (docs/EMAIL.md) |
 | Call the cron hooks locally | `curl -X POST -H "X-Tick-Secret: <INTERNAL_TICK_SECRET>" http://localhost:8000/api/internal/tick` |
 | Nightly hook (leave accrual, carry-forward, missing check-outs) | same command with `/api/internal/nightly` |
 | Measure the HR assistant | `python manage.py evaluate_hr --split tune` and `--split holdout` (add `--show-misses`) |

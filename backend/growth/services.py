@@ -269,7 +269,8 @@ def next_role(user) -> dict:
 
 # ---------------------------------------------------------------- internal mobility
 NOTICE_TEXT = {
-    "interview": "Your reporting manager is told only if your application reaches the Interview stage. "
+    "technical": "Your reporting manager is told only if your application reaches the Technical interview "
+    "stage. "
     "Nobody is told when you apply, and your application is screened like any other.",
     "offer": "Your reporting manager is told only if you receive an offer. "
     "Nobody is told when you apply or interview, and your application is screened like any other.",
@@ -282,7 +283,7 @@ def notice_rule(employee) -> dict:
     stage = policy_for(employee.location).internal_manager_notice
     return {
         "stage": stage,
-        "text": NOTICE_TEXT.get(stage, NOTICE_TEXT["interview"]),
+        "text": NOTICE_TEXT.get(stage, NOTICE_TEXT["technical"]),
         "manager": employee.manager.name if employee.manager else None,
     }
 
@@ -378,10 +379,11 @@ def internal_stage_notice(application, new_status: str) -> bool:
         employee.manager.user,
         kind="internal_mobility",
         title=f"{employee.name} is interviewing for an internal role"
-        if new_status == "interview"
+        if new_status == "technical"
         else f"{employee.name} has an internal offer",
         body=f"{employee.name} applied internally for {application.job.title} and has reached the "
-        f"{'Interview' if new_status == 'interview' else 'Offer'} stage. You are told under the internal "
+        f"{'Technical interview' if new_status == 'technical' else 'Offer'} stage. You are told under the "
+        "internal "
         "mobility rule; please keep it confidential.",
         link="/team-calendar",
     )

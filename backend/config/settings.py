@@ -16,22 +16,26 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def _load_dotenv() -> None:
-    """Minimal .env loader (standard library only). Real env vars win."""
+def _load_dotenv() -> bool:
+    """Minimal .env loader (standard library only). Real env vars win. Returns whether the file was read.
+    utf-8-sig: Notepad can save the file with a byte-order mark, which would otherwise glue itself to
+    the first key and silently drop it."""
     if os.environ.get("DJANGO_LOAD_DOTENV", "1") == "0":
-        return
+        return False
     path = BASE_DIR / ".env"
     if not path.is_file():
-        return
-    for raw in path.read_text(encoding="utf-8").splitlines():
+        return False
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    return True
 
 
-_load_dotenv()
+# True when backend/.env was found and read (send_test_email and the Email log report it; no values).
+ENV_FILE_LOADED = _load_dotenv()
 
 
 def env(name: str, default: str = "") -> str:
@@ -174,6 +178,8 @@ INSTALLED_APPS = [
     "offers",
     "hr",
     "growth",
+    "assessments",
+    "payroll",
     "analytics",
     "seeding",
 ]
@@ -207,6 +213,11 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 PASSWORD_RESET_TIMEOUT = 60 * 60
+# Forgot password (Prompt 5): single-use links stored hashed, valid this many minutes, and at most
+# this many reset emails per address per hour (on top of the per-IP throttle "password_reset").
+PASSWORD_RESET_MINUTES = env_int("PASSWORD_RESET_MINUTES", 30)
+PASSWORD_RESET_PER_EMAIL_PER_HOUR = env_int("PASSWORD_RESET_PER_EMAIL_PER_HOUR", 3)
+STAFF_INVITE_MINUTES = env_int("STAFF_INVITE_MINUTES", 60)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
@@ -260,10 +271,12 @@ REST_FRAMEWORK = {
         "login": env("THROTTLE_LOGIN", "10/min"),
         "register": env("THROTTLE_REGISTER", "10/hour"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", "5/hour"),
+        "password_reset_check": env("THROTTLE_PASSWORD_RESET_CHECK", "60/hour"),
         "upload": env("THROTTLE_UPLOAD", "20/hour"),
         "demo_inbox": "30/min",
         "hira": env("THROTTLE_HIRA", "30/min"),
         "schedule_link": env("THROTTLE_SCHEDULE_LINK", "30/min"),
+        "contact": env("THROTTLE_CONTACT", "5/hour"),
     },
     "NUM_PROXIES": env_int("NUM_PROXIES", 0),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
@@ -304,13 +317,20 @@ WS_TICKET_TTL_SECONDS = 30
 EMAIL_PROVIDER = (env("EMAIL_PROVIDER") or "console").strip().lower()
 if EMAIL_PROVIDER not in ("console", "smtp", "api"):
     raise ImproperlyConfigured("EMAIL_PROVIDER must be console, smtp or api.")
-DEFAULT_FROM_EMAIL = env("EMAIL_FROM") or env("EMAIL_HOST_USER") or "no-reply@talentpath.example"
 EMAIL_FROM_NAME = env("EMAIL_FROM_NAME") or "TalentPath"
+# The sending address (the Gmail account for smtp); the From header reads "TalentPath <address>".
+EMAIL_FROM_ADDRESS = env("EMAIL_FROM") or env("EMAIL_HOST_USER") or "no-reply@talentpath.example"
+DEFAULT_FROM_EMAIL = f"{EMAIL_FROM_NAME} <{EMAIL_FROM_ADDRESS}>"
+# Where replies go. Empty: the author email in shared/brand.json.
+EMAIL_REPLY_TO = env("EMAIL_REPLY_TO", "")
 EMAIL_HOST = env("EMAIL_HOST") or "smtp.gmail.com"
 EMAIL_PORT = env_int("EMAIL_PORT", 587)
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True) if env("EMAIL_USE_TLS") else True
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+# Google shows App Passwords in four groups ("abcd efgh ijkl mnop"); the spaces are not part of it.
+if len(EMAIL_HOST_PASSWORD.replace(" ", "")) == 16 and EMAIL_HOST_PASSWORD.replace(" ", "").isalpha():
+    EMAIL_HOST_PASSWORD = EMAIL_HOST_PASSWORD.replace(" ", "")
 EMAIL_API_PROVIDER = env("EMAIL_API_PROVIDER", "").strip().lower()
 EMAIL_API_KEY = env("EMAIL_API_KEY", "")
 EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 15)
@@ -321,6 +341,11 @@ EMAIL_MAX_PER_RECIPIENT_PER_HOUR = env_int("EMAIL_MAX_PER_RECIPIENT_PER_HOUR", 1
 EMAIL_MAX_PER_HOUR = env_int("EMAIL_MAX_PER_HOUR", 60)
 EMAIL_DAILY_CAP = env_int("EMAIL_DAILY_CAP", 250)
 EMAIL_MAX_ATTEMPTS = env_int("EMAIL_MAX_ATTEMPTS", 5)
+# Local development: `runserver` starts a small background worker that sends queued emails (retries
+# after a failure, emails waiting for a rate-limit window, any left behind by a restart) every
+# EMAIL_WORKER_SECONDS. In production the tick (cron) does this. Off with EMAIL_DEV_WORKER=false.
+EMAIL_DEV_WORKER = env_bool("EMAIL_DEV_WORKER", DEBUG and not PRODUCTION)
+EMAIL_WORKER_SECONDS = env_int("EMAIL_WORKER_SECONDS", 30)
 if EMAIL_PROVIDER == "smtp" and not (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD):
     raise ImproperlyConfigured("EMAIL_PROVIDER=smtp needs EMAIL_HOST_USER and EMAIL_HOST_PASSWORD.")
 if EMAIL_PROVIDER == "api" and (EMAIL_API_PROVIDER not in ("brevo", "resend") or not EMAIL_API_KEY):

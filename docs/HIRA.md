@@ -14,12 +14,17 @@ Code: `backend/interviews/` (scheduling, scorecards), `backend/offers/`,
 Every job has a plan of ordered rounds. A default plan is built the first time a
 job needs one (and by the seed for every demo job):
 
-| Round | Length | Mode | Interviewers | Pool |
-| --- | --- | --- | --- | --- |
-| Technical 1 | 60 min | Video | 1 | Interviewers whose skills overlap the job's required skills |
-| Technical 2 | 60 min | Video | Panel of 2 | Same pool |
-| Hiring manager | 45 min | Video | 1 | The job's hiring manager |
-| HR | 30 min | Phone | 1 | HR admins |
+| Round | Stage | Length | Mode | Interviewers | Pool |
+| --- | --- | --- | --- | --- | --- |
+| Technical interview | Technical interview | 60 min | Video | Panel of 2 | The job's hiring manager (the department manager) plus interviewers whose skills overlap the job's required skills |
+| HR round | HR round | 30 min | Video | 1 | HR |
+
+Since Prompt 2 every round belongs to a stage (technical or HR). A plan needs at
+least one technical and one HR round, with the technical rounds first. HIRA
+starts the stage's first round when the application enters Technical interview
+or HR round, and cancels open interviews of other stages. Plans made before
+Prompt 2 keep their rounds; a round named "HR" became an HR round in the
+migration, every other round a technical one.
 
 Recruiters (own jobs) and hr_admin edit rounds, pools and **Let HIRA schedule**
 on the job's **Interview plan** tab; hiring managers can read it. A round that
@@ -58,7 +63,7 @@ candidate and the required number of pool members are all free:
 2. not overlapping their blocked time;
 3. not overlapping any active claim (an interview or an unexpired hold) for them or the candidate.
 
-For a panel, HIRA needs common free time. Among free people it picks those with
+For a panel, HIRA needs common free time. Among free people she picks those with
 the **fewest interviews that week** (Monday to Sunday, IST), then fewest overall,
 then a stable id order, so load spreads evenly and the result is repeatable.
 
@@ -164,12 +169,12 @@ no, no, yes or strong yes. Comments and the summary are encrypted at rest.
 
 ## 6. Offers
 
-Draft (recruiter or hr_admin, only after the final round passed) → **pending
-approval** by the job's hiring manager → **pending approval** by hr_admin →
+Draft (HR only, since Prompt 2, and only after HR recorded the HR round as
+passed) → **pending approval** by the job's hiring manager → **pending approval** by HR →
 **approved** → **sent** (with a branded PDF letter, clearly marked as a demo) →
 **accepted** or **declined** by the candidate, or **expired** after the expiry
-date (cron). Either approver can **request changes** with a reason; the
-recruiter edits and resubmits. The recruiter can **revoke** with a reason until
+date (cron). Either approver can **request changes** with a reason; HR edits
+and resubmits. HR can **revoke** with a reason until
 the candidate answers. Every step is audited.
 
 - Offer details (designation, department, location, reporting manager, joining
@@ -177,27 +182,18 @@ the candidate answers. Every step is audited.
 - The candidate accepts by typing their full name. The time and a keyed hash of
   the IP address are stored. This records the acknowledgement; it is not a legal
   electronic signature, and the UI says so.
-- Accepting sends the `offers.events.offer_accepted` signal. Week 3B's one-click
-  hire will listen to it; until then the application stays at Offer and "Hired"
-  remains reserved.
+- Sending the offer moves the application from HR round to Offer; accepting
+  (with OK) moves it to Onboarding and starts the joining documents (`docs/HR.md`).
+  Sending and accepting need `confirm: true` in the API.
 - Candidates see only their own offers, and only once sent.
 
 ## 7. HIRA character images (slots)
 
-Put optional WebP files in `frontend/public/hira/`:
-
-| File | Used for |
-| --- | --- |
-| `hira.webp` | Default portrait, and the fallback for every pose |
-| `hira-welcome.webp` | Login briefing, scheduling-link page |
-| `hira-explain.webp` | HIRA activity page |
-| `hira-attention.webp` | Login briefing when something needs you |
-| `hira-celebrate.webp` | Reserved for week 3B (offer accepted) |
-| `hira-thinking.webp` | Reserved |
-
-The avatar tries the pose file, then `hira.webp`, then shows a clean "HI"
-initials circle in the brand colours. A missing file never shows as a broken
-image. Use square images of at least 256 × 256 px, under 60 KB each.
+Files in `frontend/public/hira/` (`hira.webp` plus one `hira-<pose>.webp` per pose: idle, welcome,
+explain, point-right, report, thumbs-up, thinking, attention, concerned, celebrate, calendar, documents,
+handover, avatar). Where each pose appears, the sized transparent copies made by `npm run images`, and the
+fallback chain (pose, then `hira.webp`, then a "HI" initials avatar, never a broken image) are in
+`docs/DESIGN.md`, "HIRA image slots". HIRA is she everywhere.
 
 ## 8. What this does not do (yet)
 
@@ -206,3 +202,67 @@ image. Use square images of at least 256 × 256 px, under 60 KB each.
 - Recurring blocked time (block each period separately).
 - Interviewer preferences beyond working hours and load (for example "max 3 a day").
 - Week 3B: one-click hire from an accepted offer, onboarding.
+
+## 9. Pipeline stages, the assignment round and the HR round (Prompt 2)
+
+Stages: Applied → Shortlisted → Assignment → Technical interview → Selected (sent
+to HR) → HR round → Offer → Onboarding → Employee, plus Rejected (with a reason)
+and Withdrawn (the candidate). Rules: `backend/applications/pipeline.py`, D-88.
+
+- **Who moves what.** The job's owner up to "Selected, send to HR"; HR from the
+  HR round on. Each action is one button and "Are you sure?" (OK, Cancel); the
+  API needs `confirm: true`. Every move is audited, logged by HIRA, emailed to the
+  candidate with a bell notification and pushed to the live board.
+- **Assignment round** (`backend/assessments/`, D-89 to D-91). The recruiter picks
+  a template and a pass mark per job, then **Send assignment** with a date, start
+  and end (IST). The link is signed and single use, opens only inside the window,
+  runs on the server's timer, autosaves and submits itself at time-out. Multiple
+  choice is scored automatically; short and code answers are matched against
+  keywords and wait for the recruiter's review, whose mark replaces the automatic
+  one. The analysis shows the total and percentage, section bars, time per
+  question, rank and percentile among the job's attempts, the integrity signals
+  (time per question, tab switches, pastes: labelled signals, not proof) and the
+  week 2 fit. Attempts past their deadline are finalized on read or by the tick
+  (`assignments_closed`).
+- **Technical interview** needs a finished assignment. HIRA schedules it from the
+  technical pool; scorecards work as in section 5; the recruiter then chooses
+  **Selected, send to HR** (needs every technical round passed) or **Reject**.
+- **HR round.** HR moves the candidate from the **Hiring pipeline** queue to HR
+  round; HIRA schedules it from the HR pool with the same emails. HR records the
+  outcome (passed or not passed, with a note) once the round has taken place.
+- **Meeting links.** Every interview email carries the date, time and a meeting
+  link. The recruiter or HR can paste a Google Meet, Teams or Zoom link
+  (`POST /api/interviews/<id>/link`, HTTPS on those hosts only); until then it is
+  a placeholder under `https://meet.example/simulated/`, marked as simulated.
+- **New HIRA actions** in the activity log and the login briefing: assignment
+  sent, assignment submitted, assignment auto-scored, assignment needs review
+  (Needs you), HR round scheduled, document submitted (Needs you, HR) and
+  onboarding completed.
+
+## 10. Role briefings and her voice (Prompt 3)
+
+At login HIRA shows a briefing once per browser session to recruiters, HR and managers (D-100). Code:
+`backend/hira/reports.py`, `frontend/src/components/HiraBriefing.tsx`, `frontend/src/lib/voice.ts`.
+
+| Role | Counts |
+| --- | --- |
+| Recruiter | New applications, shortlisted, assignments submitted, assignments waiting for review, technical interviews in the next 7 days (own jobs) |
+| HR | HR rounds in the next 7 days, offers waiting for HR approval, offers waiting for the candidate, joining documents to review, onboardings completed |
+| Manager | Team present today, late today, on leave today, leave requests waiting, payroll to finalise, new joiners without a monthly pay |
+
+The text is "label: count." sentences, so it never contains a name; recruiters and HR also get the
+activity summary ("While you were away, she scheduled …"). HIRA is "she" in every text.
+
+**Voice.** The browser's speech synthesis: the voice chosen before on this device, else a female en-IN
+voice, else a female English voice (names such as Heera, Veena, Zira, Samantha or "Female"), else en-IN,
+else English, else the browser default. Play, Pause (then Resume) and Mute; the voice picker lists English
+voices, female ones first; the full text is always shown.
+
+## 11. Tour guide (Prompt 4)
+
+On a person's first sign-in in a role, HIRA offers a short tour of that role's screens (5 to 8 steps,
+`frontend/src/lib/tours.ts`): a card with her image or the initials avatar, typing dots, a highlight around
+the item, **Next**, **Back** and **Skip tour**. Finishing or skipping is stored on the server per user and
+role (`/api/tour`), so it is offered once; **Take the tour again** is in the profile menu. Keyboard: focus
+moves to the card, Esc skips, the arrow keys step. Reduced motion removes the typing delay and animations;
+on phones the card is a bottom sheet and says where to find items in the closed menu (D-103).

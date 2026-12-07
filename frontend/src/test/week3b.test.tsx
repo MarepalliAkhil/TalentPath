@@ -308,40 +308,22 @@ const accepted: StaffOffer = {
   decline_reason: '',
   revoke_reason: '',
   has_letter: true,
-  actions: { edit: false, submit: false, approve: false, reject: false, send: false, revoke: false, hire: true },
+  actions: { edit: false, submit: false, approve: false, reject: false, send: false, revoke: false, onboarding: true },
+  pipeline_link: '/hr/pipeline/a1',
   hired: null,
 };
 
 // ---------------------------------------------------------------- tests
-describe('one-click hire', () => {
-  it('recruiter hires an accepted offer after seeing what will happen', async () => {
-    let hired = false;
-    const fetchMock = mockRoutes({
-      ...api,
-      'GET /api/offers/o1': () =>
-        hired
-          ? {
-              ...accepted,
-              actions: { ...accepted.actions, hire: false },
-              hired: { employee: 'e9', code: 'LW1031', joined_on: '2026-11-30' },
-            }
-          : accepted,
-      'POST /api/offers/o1/hire': () => {
-        hired = true;
-        return onboarding;
-      },
-    });
-    renderApp('/offers/o1', 'recruiter');
-    await userEvent.click(await screen.findByRole('button', { name: 'Hire' }));
-    const dialog = screen.getByRole('dialog', { name: 'Hire Ishaan Malhotra?' });
-    expect(within(dialog).getByText(/switch the same login to the employee role/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/withdraw their other open applications/)).toBeInTheDocument();
-    expect(await axeViolations()).toEqual([]);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hire now' }));
-    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/offers/o1/hire')).toHaveLength(1));
-    expect(await screen.findByText(/Hired: employee LW1031/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See onboarding progress' })).toHaveAttribute('href', '/onboarding/e9');
+describe('accepted offer goes to Complete onboarding (Prompt 2)', () => {
+  it('the offer page sends HR to the documents instead of a one-click Hire', async () => {
+    mockRoutes({ ...api, 'GET /api/offers/o1': accepted });
+    renderApp('/offers/o1', 'hr');
+    expect(await screen.findByRole('link', { name: 'Review documents and complete onboarding' })).toHaveAttribute(
+      'href',
+      '/hr/pipeline/a1',
+    );
     expect(screen.queryByRole('button', { name: 'Hire' })).not.toBeInTheDocument();
+    expect(await axeViolations()).toEqual([]);
   });
 });
 
@@ -575,7 +557,7 @@ describe('policies and HR settings', () => {
     expect(await axeViolations()).toEqual([]);
   });
 
-  it('hr_admin edits a leave rule', async () => {
+  it('hr edits a leave rule', async () => {
     const lt = {
       id: 'lt1',
       location: 'loc1',

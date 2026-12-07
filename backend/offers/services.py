@@ -15,7 +15,7 @@ from applications.models import ApplicationStatus as S
 from core.audit import audit, client_ip
 from core.crypto import blind_index
 from files.storage import save_file
-from interviews.coordinator import final_round_passed, who
+from interviews.coordinator import who
 from interviews.timeutil import today_ist
 from notifications.services import notify
 
@@ -112,12 +112,10 @@ def visible_offers(user):
 
 
 def create_draft(application, actor, payload: dict, request=None) -> Offer:
-    if application.status not in (S.INTERVIEW, S.OFFER):
-        raise ValidationError(
-            {"application": "Offers are drafted for candidates at the Interview or Offer stage."}
-        )
-    if not final_round_passed(application):
-        raise ValidationError({"application": "The candidate has not passed the final interview round yet."})
+    if application.status not in (S.HR_ROUND, S.OFFER):
+        raise ValidationError({"application": "HR drafts offers at the HR round (or again at Offer)."})
+    if application.hr_outcome != "passed":
+        raise ValidationError({"application": "Record the HR round outcome as passed first."})
     if application.offers.filter(status__in=LIVE_STATUSES).exists():
         raise ValidationError({"application": "This candidate already has an open offer."})
     today = today_ist(timezone.now())
@@ -262,7 +260,7 @@ def send(offer, actor, request=None) -> Offer:
         )
         offer.status, offer.sent_at = OfferStatus.SENT, timezone.now()
         offer.save()
-        if application.status == S.INTERVIEW:
+        if application.status == S.HR_ROUND:
             move_application(application, S.OFFER, actor, silent=True, request=request)
     audit(request, "offers.sent", actor=actor, target=offer)
     notify(
@@ -313,7 +311,15 @@ def accept(offer, candidate, typed_name: str, request=None) -> Offer:
         offer.accept_ip_hash = blind_index(ip, "offer-accept-ip") if ip else ""
         offer.save()
     audit(request, "offers.accepted", actor=candidate, target=offer)
-    job = offer.application.job
+    application = offer.application
+    if application.status == S.OFFER:
+        # Accepting is the candidate's one button: the application moves to Onboarding (Prompt 2).
+        from applications.services import move_application
+        from hr.documents import start_onboarding
+
+        move_application(application, S.ONBOARDING, candidate, silent=True, request=request)
+        start_onboarding(application)
+    job = application.job
     recipients = {job.created_by_id: job.created_by}
     if job.hiring_manager_id:
         recipients[job.hiring_manager_id] = job.hiring_manager
@@ -321,8 +327,8 @@ def accept(offer, candidate, typed_name: str, request=None) -> Offer:
         notify(
             person,
             kind="offer_accepted",
-            title=f"Offer accepted: {offer.application.candidate.full_name} for {job.title}",
-            body="The candidate accepted the offer. Open it and choose Hire to start onboarding.",
+            title=f"Offer accepted: {application.candidate.full_name} for {job.title}",
+            body="The candidate accepted the offer. HR now collects the joining documents.",
             link=f"/offers/{offer.id}",
         )
     offer_accepted.send(sender=Offer, offer=offer)

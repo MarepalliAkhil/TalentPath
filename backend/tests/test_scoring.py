@@ -143,6 +143,6 @@ def test_ranked_list_orders_by_score_and_filters(
     assert str(weak.id) in [r["id"] for r in banded]
     by_skill = client.get(f"/api/jobs/{open_job.id}/applications?skill=Postgres").data["results"]
     assert [r["id"] for r in by_skill] == [str(strong.id)]
-    move_application(strong, "screening", strong.job.created_by)
-    staged = client.get(f"/api/jobs/{open_job.id}/applications?status=screening").data["results"]
+    move_application(strong, "shortlisted", strong.job.created_by)
+    staged = client.get(f"/api/jobs/{open_job.id}/applications?status=shortlisted").data["results"]
     assert [r["id"] for r in staged] == [str(strong.id)]

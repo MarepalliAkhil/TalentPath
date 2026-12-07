@@ -12,7 +12,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { ApplicationDrawer } from '@/components/ApplicationDrawer';
-import { Dialog } from '@/components/Dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CandidateName, FitBadge } from '@/components/fit';
 import { Icon } from '@/components/Icon';
 import { MoveTo, RejectDialog } from '@/components/pipeline';
@@ -23,7 +23,7 @@ import { useDocumentTitle } from '@/lib/hooks';
 import type { Board, BoardColumn, StaffApplication } from '@/lib/types';
 import { JobViewTabs } from './JobApplicationsPage';
 
-const BULK_COLUMNS = new Set(['applied', 'screening']);
+const BULK_COLUMNS = new Set(['applied', 'shortlisted']);
 
 function Card({
   app,
@@ -55,7 +55,7 @@ function Card({
       ref={setNodeRef}
       style={style}
       data-testid={`card-${app.id}`}
-      className={`rounded-xl border border-white/70 bg-white p-3 shadow-glass ${isDragging ? 'z-10 opacity-80 shadow-lift' : ''}`}
+      className={`glass-strong rounded-xl p-3 transition-[transform,box-shadow] duration-150 ${isDragging ? 'z-10 scale-[1.02] opacity-90 shadow-lift' : 'hover:-translate-y-0.5 hover:shadow-lift'}`}
     >
       <div className="flex items-start gap-2">
         {draggable && (
@@ -104,8 +104,8 @@ function Column({ column, children }: { column: BoardColumn; children: React.Rea
       ref={setNodeRef}
       aria-labelledby={`col-${column.status}`}
       className={`flex w-72 shrink-0 flex-col rounded-xl2 border p-3 transition-colors sm:w-64 ${
-        isOver ? 'border-primary bg-primary-soft/60' : 'border-white/60 bg-white/40'
-      } ${column.drop_target ? '' : 'opacity-80'}`}
+        isOver ? 'glass ring-2 ring-primary' : column.drop_target ? 'glass' : 'glass border-dashed'
+      }`}
     >
       <h2 id={`col-${column.status}`} className="mb-1 flex items-center justify-between text-sm font-semibold text-ink">
         {column.label}
@@ -134,11 +134,12 @@ export function PipelineBoardPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ app: StaffApplication; status: string } | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
 
   const bulk = useMutation({
     mutationFn: (body: { ids: string[]; status: string; reason?: string; note?: string }) =>
-      api<{ moved: number }>(`/jobs/${id}/applications/bulk-status`, { method: 'POST', body }),
+      api<{ moved: number }>(`/jobs/${id}/applications/bulk-status`, { method: 'POST', body: { ...body, confirm: true } }),
     onSuccess: (data, vars) => {
       setSelected(new Set());
       setConfirmBulk(false);
@@ -162,7 +163,7 @@ export function PipelineBoardPage() {
       setRejecting([app.id]);
       return;
     }
-    move.mutate({ id: app.id, status }, { onSuccess: () => setAnnouncement(`${label(app)} moved to ${STAGE_LABELS[status]}.`) });
+    setAsking({ app, status }); // one button, then "Are you sure?"
   };
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -176,7 +177,7 @@ export function PipelineBoardPage() {
   if (board.isError || !board.data) return <ErrorNote>We could not load the board.</ErrorNote>;
   const data = board.data;
   const selectedIds = [...selected];
-  const allScreening = selectedIds.every((sid) => byId.get(sid)?.allowed_transitions.includes('screening'));
+  const allShortlistable = selectedIds.every((sid) => byId.get(sid)?.allowed_transitions.includes('shortlisted'));
 
   return (
     <>
@@ -184,8 +185,8 @@ export function PipelineBoardPage() {
         title={`Pipeline · ${data.job.title}`}
         intro={
           data.can_move
-            ? 'Drag a card by its handle, or use “Move to” on any card. Moves are checked on the server and audited.'
-            : 'You can read every card and add notes. Recruiters move candidates between stages.'
+            ? 'Drag a card by its handle, or use “Move to” on any card; every move asks “Are you sure?” first. The recruiter runs the stages up to Selected, HR runs them from the HR round on. Send assignment and the HR steps are under Details.'
+            : 'You can read every card and add notes. The recruiter and HR move candidates between stages.'
         }
       />
       <JobViewTabs jobId={id} current="board" />
@@ -201,11 +202,11 @@ export function PipelineBoardPage() {
           aria-label="Bulk actions"
         >
           <span className="text-sm font-semibold text-ink">{selectedIds.length} selected</span>
-          <Button disabled={!allScreening} onClick={() => setConfirmBulk(true)}>
-            Move to Screening
+          <Button disabled={!allShortlistable} onClick={() => setConfirmBulk(true)}>
+            Shortlist
           </Button>
           <Button variant="danger" onClick={() => setRejecting(selectedIds)}>
-            Not selected…
+            Reject…
           </Button>
           <Button variant="ghost" onClick={() => setSelected(new Set())}>
             Clear
@@ -256,16 +257,35 @@ export function PipelineBoardPage() {
         </div>
       </DndContext>
       {confirmBulk && (
-        <Dialog title={`Move ${selectedIds.length} candidates to Screening?`} onClose={() => setConfirmBulk(false)}>
-          <div className="flex gap-2">
-            <Button onClick={() => bulk.mutate({ ids: selectedIds, status: 'screening' })} disabled={bulk.isPending}>
-              Yes, move them
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirmBulk(false)}>
-              Cancel
-            </Button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={`Shortlist ${selectedIds.length} candidates?`}
+          busy={bulk.isPending}
+          onCancel={() => setConfirmBulk(false)}
+          onConfirm={() => bulk.mutate({ ids: selectedIds, status: 'shortlisted' })}
+        >
+          Each one gets an email and a notification. All of them move, or none do.
+        </ConfirmDialog>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={`Move ${label(asking.app)} to ${STAGE_LABELS[asking.status] ?? asking.status}?`}
+          busy={move.isPending}
+          onCancel={() => setAsking(null)}
+          onConfirm={() =>
+            move.mutate(
+              { id: asking.app.id, status: asking.status },
+              {
+                onSuccess: () => {
+                  setAnnouncement(`${label(asking.app)} moved to ${STAGE_LABELS[asking.status]}.`);
+                  setAsking(null);
+                },
+                onError: () => setAsking(null),
+              },
+            )
+          }
+        >
+          The candidate gets an email and a notification, and the move is recorded in the audit log.
+        </ConfirmDialog>
       )}
       {rejecting && (
         <RejectDialog
@@ -282,7 +302,7 @@ export function PipelineBoardPage() {
                 {
                   onSuccess: () => {
                     setRejecting(null);
-                    if (app) setAnnouncement(`${label(app)} marked as not selected.`);
+                    if (app) setAnnouncement(`${label(app)} rejected.`);
                   },
                 },
               );

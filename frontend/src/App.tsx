@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthContext';
+import { MotionRoot } from '@/components/motion';
+import { useAppearanceSync } from '@/lib/appearance';
 import { RequireRole } from '@/auth/RequireRole';
 import { AppShell } from '@/components/AppShell';
 import { PublicLayout } from '@/components/PublicLayout';
@@ -10,9 +13,13 @@ import { FairnessPage } from '@/pages/admin/FairnessPage';
 import { OrgAdminPage } from '@/pages/admin/OrgAdminPage';
 import { OutboxPage } from '@/pages/admin/OutboxPage';
 import { StaffAdminPage } from '@/pages/admin/StaffAdminPage';
+import { AssignmentAnalysisPage } from '@/pages/assignments/AssignmentAnalysisPage';
+import { AssignmentSetupPage } from '@/pages/assignments/AssignmentSetupPage';
+import { TakeAssignmentPage } from '@/pages/assignments/TakeAssignmentPage';
 import { ApplyPage } from '@/pages/candidate/ApplyPage';
 import { CandidateDashboard } from '@/pages/candidate/CandidateDashboard';
 import { CandidateOfferPage } from '@/pages/candidate/CandidateOfferPage';
+import { CandidateOnboardingPage } from '@/pages/candidate/CandidateOnboardingPage';
 import { AnalyticsPage } from '@/pages/growth/AnalyticsPage';
 import { CareerJobPage } from '@/pages/growth/CareerJobPage';
 import { CareerPage } from '@/pages/growth/CareerPage';
@@ -20,6 +27,8 @@ import { InternalJobsPage } from '@/pages/growth/InternalJobsPage';
 import { HiraActivityPage } from '@/pages/hira/HiraActivityPage';
 import { ApprovalsPage } from '@/pages/hr/ApprovalsPage';
 import { AttendancePage } from '@/pages/hr/AttendancePage';
+import { HrCandidatePage } from '@/pages/hr/HrCandidatePage';
+import { HrPipelinePage } from '@/pages/hr/HrPipelinePage';
 import { HrSettingsPage } from '@/pages/hr/HrSettingsPage';
 import { LeavePage } from '@/pages/hr/LeavePage';
 import { OnboardingDetailPage } from '@/pages/hr/OnboardingDetailPage';
@@ -38,6 +47,9 @@ import { ForgotPasswordPage } from '@/pages/public/ForgotPasswordPage';
 import { HomePage } from '@/pages/public/HomePage';
 import { JobDetailPage } from '@/pages/public/JobDetailPage';
 import { JobsPage } from '@/pages/public/JobsPage';
+import { PayrollPage } from '@/pages/payroll/PayrollPage';
+import { PayslipPage } from '@/pages/payroll/PayslipPage';
+import { WorkTimePage } from '@/pages/payroll/WorkTimePage';
 import { PrivacyPage, TermsPage } from '@/pages/public/LegalPages';
 import { LoginPage } from '@/pages/public/LoginPage';
 import { NotFoundPage } from '@/pages/public/NotFoundPage';
@@ -58,8 +70,11 @@ import { StaffOverview } from '@/pages/staff/StaffOverview';
 const guard = (route: string, element: ReactElement) => <RequireRole route={route}>{element}</RequireRole>;
 
 export function AppRoutes() {
+  const { user } = useAuth();
+  // Theme, "Reduce transparency" and "Reduce motion" for this person (Prompt 6, src/lib/appearance.ts).
+  useAppearanceSync(user?.id);
   return (
-    <>
+    <MotionRoot>
       <WakeNotice />
       <Routes>
         <Route element={<PublicLayout />}>
@@ -73,6 +88,7 @@ export function AppRoutes() {
           <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route path="demo-inbox" element={<DemoInboxPage />} />
           <Route path="schedule/:token" element={<ScheduleLinkPage />} />
+          <Route path="assignment/:token" element={<TakeAssignmentPage />} />
           <Route path="for-recruiters" element={<ForRecruitersPage />} />
           <Route path="terms" element={<TermsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
@@ -81,6 +97,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route path="candidate" element={guard('/candidate', <CandidateDashboard />)} />
           <Route path="candidate/offers/:id" element={guard('/candidate/offers/:id', <CandidateOfferPage />)} />
+          <Route path="candidate/onboarding" element={guard('/candidate/onboarding', <CandidateOnboardingPage />)} />
           <Route path="recruiter" element={guard('/recruiter', <StaffOverview role="recruiter" />)} />
           <Route path="recruiter/jobs" element={guard('/recruiter/jobs', <JobsManagePage scope="mine" />)} />
           <Route path="recruiter/jobs/new" element={guard('/recruiter/jobs/new', <JobFormPage />)} />
@@ -88,6 +105,11 @@ export function AppRoutes() {
           <Route path="recruiter/jobs/:id/applications" element={guard('/recruiter/jobs/:id/applications', <JobApplicationsPage />)} />
           <Route path="recruiter/jobs/:id/board" element={guard('/recruiter/jobs/:id/board', <PipelineBoardPage />)} />
           <Route path="recruiter/jobs/:id/interview-plan" element={guard('/recruiter/jobs/:id/interview-plan', <InterviewPlanPage />)} />
+          <Route path="recruiter/jobs/:id/assignment" element={guard('/recruiter/jobs/:id/assignment', <AssignmentSetupPage />)} />
+          <Route
+            path="recruiter/applications/:id/assignment"
+            element={guard('/recruiter/applications/:id/assignment', <AssignmentAnalysisPage />)}
+          />
           <Route path="hira" element={guard('/hira', <HiraActivityPage />)} />
           <Route path="interviews" element={guard('/interviews', <MyInterviewsPage />)} />
           <Route path="interviews/availability" element={guard('/interviews/availability', <AvailabilityPage />)} />
@@ -105,8 +127,13 @@ export function AppRoutes() {
           <Route path="leave/approvals" element={guard('/leave/approvals', <ApprovalsPage />)} />
           <Route path="team-calendar" element={guard('/team-calendar', <TeamCalendarPage />)} />
           <Route path="attendance" element={guard('/attendance', <AttendancePage />)} />
+          <Route path="worktime" element={guard('/worktime', <WorkTimePage />)} />
+          <Route path="payroll" element={guard('/payroll', <PayrollPage />)} />
+          <Route path="payroll/payslips/:id" element={guard('/payroll/payslips/:id', <PayslipPage />)} />
           <Route path="hr/policies" element={guard('/hr/policies', <PoliciesPage />)} />
           <Route path="hr/settings" element={guard('/hr/settings', <HrSettingsPage />)} />
+          <Route path="hr/pipeline" element={guard('/hr/pipeline', <HrPipelinePage />)} />
+          <Route path="hr/pipeline/:id" element={guard('/hr/pipeline/:id', <HrCandidatePage />)} />
           <Route path="manager" element={guard('/manager', <StaffOverview role="manager" />)} />
           <Route path="employee" element={guard('/employee', <EmployeeDashboard />)} />
           <Route path="hr" element={guard('/hr', <StaffOverview role="hr" />)} />
@@ -121,6 +148,6 @@ export function AppRoutes() {
           <Route path="notifications" element={guard('/notifications', <NotificationsPage />)} />
         </Route>
       </Routes>
-    </>
+    </MotionRoot>
   );
 }

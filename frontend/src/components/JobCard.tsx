@@ -4,14 +4,33 @@ import type { PublicJob } from '@/lib/types';
 import { Icon } from './Icon';
 import { Chip } from './ui';
 
+/** Up to two initials of the company (or the department) for the card's badge. */
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+}
+
 export function JobCard({ job, headingLevel = 'h2' }: { job: PublicJob; headingLevel?: 'h2' | 'h3' }) {
   const Heading = headingLevel;
+  const badge = initials(job.company?.name ?? job.department.name);
   return (
-    <article className="glass group relative rounded-xl2 p-5 transition-shadow hover:shadow-lift">
-      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary-strong">
-        <span>{job.department.name}</span>
-        <span aria-hidden="true">·</span>
-        <span>{job.level}</span>
+    <article className="glass lift group relative h-full rounded-xl2 p-5 focus-within:ring-2 focus-within:ring-primary">
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B3F9E] to-[#0B6E78] font-display text-sm font-bold text-snow shadow-card"
+        >
+          {badge}
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5 text-xs font-semibold uppercase tracking-wide text-primary-strong">
+          <span>{job.department.name}</span>
+          <span aria-hidden="true">·</span>
+          <span>{job.level}</span>
+        </div>
       </div>
       <Heading className="mt-2 font-display text-lg font-semibold text-ink">
         <Link to={`/jobs/${job.slug}`} className="after:absolute after:inset-0 after:rounded-xl2 focus:outline-none">

@@ -226,7 +226,9 @@ class WorkPolicy(models.Model):
     escalate_after_hours = models.PositiveSmallIntegerField(default=48)
     # Week 4A: when an internal applicant's reporting manager is told (never at application time).
     internal_manager_notice = models.CharField(
-        max_length=10, choices=[("interview", "At Interview"), ("offer", "At Offer")], default="interview"
+        max_length=10,
+        choices=[("technical", "At Technical interview"), ("offer", "At Offer")],
+        default="technical",
     )
 
 
@@ -396,3 +398,94 @@ class InternalMove(models.Model):
 
     class Meta:
         ordering = ["-moved_on"]
+
+
+# ---------------------------------------------------------------- pre-joining documents (Prompt 2)
+class DocKind(models.TextChoices):
+    PHOTO_ID = "photo_id", "Photo ID proof"
+    ADDRESS_PROOF = "address_proof", "Address proof"
+    PAN = "pan", "PAN card"
+    MARKSHEET_10 = "marksheet_10", "10th marksheet"
+    MARKSHEET_12 = "marksheet_12", "12th marksheet"
+    DEGREE = "degree", "Degree or provisional certificate"
+    PREVIOUS_OFFER = "previous_offer", "Previous offer letter"
+    RELIEVING_LETTER = "relieving_letter", "Relieving letter"
+    BANK_DETAILS = "bank_details", "Bank details"
+    PASSPORT_PHOTO = "passport_photo", "Passport-size photo"
+
+
+class DocStatus(models.TextChoices):
+    PENDING = "pending", "Not uploaded yet"
+    SUBMITTED = "submitted", "Waiting for HR review"
+    APPROVED = "approved", "Approved"
+    REUPLOAD = "reupload", "Re-upload requested"
+    EXCUSED = "excused", "Will submit after joining"
+
+
+RESOLVED_DOC_STATUSES = (DocStatus.APPROVED, DocStatus.EXCUSED)
+
+
+class OnboardingDocument(models.Model):
+    """One document a selected candidate submits before joining (D-93). Files are checked by their
+    bytes and stored compressed and encrypted; ID and account numbers are encrypted and only ever
+    shown masked."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    application = models.ForeignKey(
+        "applications.Application", on_delete=models.CASCADE, related_name="documents"
+    )
+    kind = models.CharField(max_length=20, choices=DocKind.choices)
+    status = models.CharField(max_length=10, choices=DocStatus.choices, default=DocStatus.PENDING)
+    file = models.ForeignKey(
+        "files.StoredFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    filename = models.CharField(max_length=120, blank=True, default="")
+    # Earlier uploads of this document (StoredFile ids), kept when a re-upload replaces them.
+    previous_files = models.JSONField(default=list, blank=True)
+    id_type = models.CharField(max_length=20, blank=True, default="")
+    id_number = EncryptedTextField(blank=True, default="")
+    # Bank details form (account holder, bank, IFSC, account number), encrypted as JSON.
+    form_data = EncryptedTextField(blank=True, default="")
+    uploads = models.PositiveSmallIntegerField(default=0)
+    uploaded_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    # Shown to the candidate when a re-upload is requested, and the reason for an excuse.
+    reason = models.CharField(max_length=300, blank=True, default="")
+    due_on = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["application", "kind"], name="uniq_onboarding_document_kind")
+        ]
+
+
+# ---------------------------------------------------------------- login and work time (Prompt 3)
+class SessionEnd(models.TextChoices):
+    OPEN = "", "Still signed in"
+    LOGOUT = "logout", "Signed out"
+    REVOKED = "revoked", "Ended by an administrator"
+
+
+class LoginSession(models.Model):
+    """One sign-in by a person with an employee record: when it started, when it was last refreshed
+    and when they signed out. No IP address, device or location is stored (D-95)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="login_sessions")
+    started_at = models.DateTimeField()
+    last_seen_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_reason = models.CharField(max_length=10, choices=SessionEnd.choices, blank=True, default="")
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [models.Index(fields=["user", "started_at"])]
+
+    @property
+    def end(self):
+        """When the session stopped counting: the sign-out, else the last token refresh."""
+        return self.ended_at or self.last_seen_at

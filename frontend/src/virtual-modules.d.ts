@@ -7,3 +7,5 @@ declare module 'virtual:repo-facts' {
 
 /** wss:// origin of the Render backend, derived from vercel.json at build time ('' until deployed). */
 declare const __RENDER_WS_ORIGIN__: string;
+/** '/brand/logo.svg' or '/brand/logo.png' when the file exists at build time, else ''. */
+declare const __BRAND_LOGO__: string;

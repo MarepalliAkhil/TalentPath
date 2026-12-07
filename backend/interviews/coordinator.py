@@ -40,6 +40,7 @@ from .models import (
     InterviewRound,
     InterviewStatus,
     Mode,
+    RoundStage,
     SlotOffer,
     SlotStatus,
 )
@@ -48,12 +49,12 @@ from .timeutil import fmt
 
 # ----------------------------------------------------------------------- plans
 DEFAULT_ROUNDS = [
-    # name, minutes, mode, interviewers needed, pool kind
-    ("Technical 1", 60, Mode.VIDEO, 1, "skills"),
-    ("Technical 2", 60, Mode.VIDEO, 2, "skills"),
-    ("Hiring manager", 45, Mode.VIDEO, 1, "manager"),
-    ("HR", 30, Mode.PHONE, 1, "hr"),
+    # name, minutes, mode, interviewers needed, pool kind, stage (Prompt 2)
+    ("Technical interview", 60, Mode.VIDEO, 2, "technical", RoundStage.TECHNICAL),
+    ("HR round", 30, Mode.VIDEO, 1, "hr", RoundStage.HR),
 ]
+# Which rounds belong to which application stage.
+STAGE_OF_STATUS = {S.TECHNICAL: RoundStage.TECHNICAL, S.HR_ROUND: RoundStage.HR}
 
 
 def skill_pool(job) -> list:
@@ -69,25 +70,29 @@ def skill_pool(job) -> list:
     return sorted(users, key=lambda u: str(u.id))
 
 
+def technical_pool(job) -> list:
+    """The manager of the job (its hiring manager in that department) plus the interviewers tagged
+    with the job's skills (Prompt 2)."""
+    people = skill_pool(job)
+    if job.hiring_manager_id and job.hiring_manager.is_active:
+        people = [job.hiring_manager, *[p for p in people if p.id != job.hiring_manager_id]]
+    return people
+
+
 def build_default_plan(job) -> InterviewPlan:
     plan, _ = InterviewPlan.objects.get_or_create(job=job)
     if plan.rounds.exists():
         return plan
     hr = list(User.objects.filter(role=Role.HR, is_active=True).order_by("id"))
-    skills = skill_pool(job)
-    for order, (name, minutes, mode, need, kind) in enumerate(DEFAULT_ROUNDS, start=1):
-        if kind == "manager":
-            pool = [job.hiring_manager] if job.hiring_manager_id else skills[:1]
-        elif kind == "hr":
-            pool = hr
-        else:
-            pool = skills
+    for order, (name, minutes, mode, need, kind, stage) in enumerate(DEFAULT_ROUNDS, start=1):
+        pool = hr if kind == "hr" else technical_pool(job)
         round_ = InterviewRound.objects.create(
             plan=plan,
             order=order,
             name=name,
             duration_minutes=minutes,
             mode=mode,
+            stage=stage,
             interviewers_needed=max(1, min(need, len(pool) or 1)),
         )
         round_.pool.set(pool)
@@ -116,11 +121,14 @@ def round_outcome(interview) -> str | None:
     return "passed" if yes >= no and yes > 0 else "not_passed"
 
 
-def round_status(application) -> list[dict]:
+def round_status(application, stage: str | None = None) -> list[dict]:
+    """Every round of the plan (or only one stage's rounds) with its latest interview and outcome."""
     plan = get_plan(application.job)
     interviews = list(application.interviews.select_related("round").order_by("created_at"))
     rows = []
     for round_ in plan.rounds.all():
+        if stage and round_.stage != stage:
+            continue
         mine = [i for i in interviews if i.round_id == round_.id]
         latest = mine[-1] if mine else None
         rows.append(
@@ -129,9 +137,17 @@ def round_status(application) -> list[dict]:
     return rows
 
 
-def next_round(application):
-    """The first round not yet passed, or None if one is in progress, failed, or all passed."""
-    for row in round_status(application):
+def current_stage(application) -> str | None:
+    return STAGE_OF_STATUS.get(application.status)
+
+
+def next_round(application, stage: str | None = None):
+    """The first round of the stage not yet passed, or None if one is in progress, failed, or all
+    passed. The stage defaults to the one the application is in."""
+    stage = stage or current_stage(application)
+    if stage is None:
+        return None
+    for row in round_status(application, stage):
         interview, outcome = row["interview"], row["outcome"]
         if outcome == "passed":
             continue
@@ -141,9 +157,14 @@ def next_round(application):
     return None
 
 
-def final_round_passed(application) -> bool:
-    rows = round_status(application)
+def stage_passed(application, stage: str) -> bool:
+    """Every round of this stage has complete, positive feedback."""
+    rows = round_status(application, stage)
     return bool(rows) and all(r["outcome"] == "passed" for r in rows)
+
+
+def final_round_passed(application) -> bool:
+    return stage_passed(application, RoundStage.TECHNICAL)
 
 
 # --------------------------------------------------------------- notifications
@@ -155,10 +176,13 @@ def who(application) -> str:
 def meeting_details(interview) -> tuple[str, str]:
     """(location, note). Links and places are simulated in this demo."""
     if interview.mode == Mode.VIDEO:
-        return (
-            interview.meeting_link,
-            "Video call. Simulated meeting link for this demo; nobody will be there.",
-        )
+        if is_placeholder_link(interview.meeting_link):
+            return (
+                interview.meeting_link,
+                "Video call. This is a placeholder link (simulated): the real Google Meet or Teams link "
+                "will be sent when the recruiter adds it.",
+            )
+        return interview.meeting_link, "Video call. Join with the meeting link above."
     if interview.mode == Mode.IN_PERSON:
         place = f"{get_brand()['employerName']} office, {interview.application.job.location.name} (simulated)"
         return place, "In person. Simulated address for this demo."
@@ -221,13 +245,13 @@ def _announce_slots(interview, silent: bool) -> None:
     )
 
 
-def _announce_booking(interview, *, rescheduled: bool, silent: bool) -> None:
+def _announce_booking(interview, *, rescheduled: bool, silent: bool, link_update: bool = False) -> None:
     if silent:
         return
     job = interview.application.job
     when = fmt(interview.starts_at)
     location, note = meeting_details(interview)
-    verb = "rescheduled" if rescheduled else "confirmed"
+    verb = "link added" if link_update else "rescheduled" if rescheduled else "confirmed"
     notify(
         interview.application.candidate,
         kind="interview_scheduled",
@@ -258,15 +282,21 @@ def _start_round(application, round_, *, silent: bool) -> Interview:
 
 
 def on_stage_changed(application, old: str, new: str, *, actor=None, silent: bool = False) -> None:
-    if new == S.INTERVIEW:
+    """Technical interview and HR round: HIRA starts the stage's first round. Leaving a stage cancels
+    whatever is still open from it."""
+    stage = STAGE_OF_STATUS.get(new)
+    open_ = application.interviews.filter(status__in=ACTIVE_INTERVIEW)
+    if stage is not None:
+        for interview in open_.exclude(round__stage=stage):
+            cancel(interview, reason=f"application_{new}")
         plan = get_plan(application.job)
         if not plan.hira_enabled:
             return
-        round_ = next_round(application)
-        if round_ is not None and not application.interviews.filter(status__in=ACTIVE_INTERVIEW).exists():
+        round_ = next_round(application, stage)
+        if round_ is not None and not open_.filter(round__stage=stage).exists():
             _start_round(application, round_, silent=silent)
-    elif new in (S.OFFER, S.REJECTED, S.WITHDRAWN, S.HIRED):
-        for interview in application.interviews.filter(status__in=ACTIVE_INTERVIEW):
+    else:
+        for interview in open_:
             cancel(interview, reason=f"application_{new}")
 
 
@@ -408,8 +438,51 @@ def hold(interview, slot_id, *, now=None) -> SlotOffer:
         raise
 
 
+PLACEHOLDER_PREFIX = "https://meet.example/simulated/"
+MEETING_HOSTS = ("meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us")
+
+
 def _meeting_link(interview) -> str:
-    return f"https://meet.example/simulated/{interview.id.hex[:10]}" if interview.mode == Mode.VIDEO else ""
+    """Keep a real link someone already added; otherwise a clearly marked placeholder."""
+    if interview.mode != Mode.VIDEO:
+        return ""
+    if interview.meeting_link and not is_placeholder_link(interview.meeting_link):
+        return interview.meeting_link
+    return f"{PLACEHOLDER_PREFIX}{interview.id.hex[:10]}"
+
+
+def is_placeholder_link(link: str) -> bool:
+    return not link or link.startswith(PLACEHOLDER_PREFIX)
+
+
+def clean_meeting_link(link: str) -> str:
+    """A real Google Meet, Teams or Zoom link over HTTPS (Prompt 2)."""
+    from urllib.parse import urlparse
+
+    link = (link or "").strip()
+    parsed = urlparse(link)
+    host = (parsed.hostname or "").lower()
+    ok = parsed.scheme == "https" and any(host == h or host.endswith("." + h) for h in MEETING_HOSTS)
+    if not ok or len(link) > 200:
+        raise ValidationError(
+            {"meeting_link": "Paste an https link from Google Meet, Microsoft Teams or Zoom."}
+        )
+    return link
+
+
+def set_meeting_link(interview, link: str, actor, request=None) -> Interview:
+    """Replace the placeholder with a real meeting link and tell the candidate and interviewers."""
+    link = clean_meeting_link(link)
+    if interview.status not in ACTIVE_INTERVIEW:
+        raise ValidationError({"interview": "Only an upcoming interview can get a meeting link."})
+    if interview.mode != Mode.VIDEO:
+        raise ValidationError({"interview": "Meeting links are for video interviews."})
+    interview.meeting_link = link
+    interview.save(update_fields=["meeting_link", "updated_at"])
+    audit(request, "interviews.meeting_link", actor=actor, target=interview)
+    if interview.status == InterviewStatus.SCHEDULED:
+        _announce_booking(interview, rescheduled=False, silent=False, link_update=True)
+    return interview
 
 
 def _occupy(interview, start, end, interviewer_ids, *, by: str, slot=None, now=None) -> None:
@@ -471,7 +544,9 @@ def confirm(interview, slot_id, *, link=None, now=None, silent: bool = False) ->
         _slot_lost(interview, slot_id, now)
         raise
     activity.log(
-        HiraAction.INTERVIEW_SCHEDULED,
+        HiraAction.HR_ROUND_SCHEDULED
+        if interview.round.stage == RoundStage.HR
+        else HiraAction.INTERVIEW_SCHEDULED,
         interview=interview,
         reason_code="rescheduled" if rescheduled else "candidate_picked",
         before=before,
@@ -526,7 +601,8 @@ def reschedule(interview, *, now=None, silent: bool = False) -> list:
         interview.status = InterviewStatus.PENDING
         interview.reschedule_count += 1
         interview.starts_at = interview.ends_at = None
-        interview.meeting_link = ""
+        if is_placeholder_link(interview.meeting_link):
+            interview.meeting_link = ""
         interview.save()
     activity.log(
         HiraAction.RESCHEDULE_HANDLED,
@@ -618,7 +694,8 @@ def decline(interview, interviewer, *, reason: str = "", now=None, silent: bool 
         interview.assignments.filter(status=AssignmentStatus.ASSIGNED).delete()
         interview.status = InterviewStatus.PENDING
         interview.starts_at = interview.ends_at = None
-        interview.meeting_link = ""
+        if is_placeholder_link(interview.meeting_link):
+            interview.meeting_link = ""
         interview.attention = Attention.REPLACEMENT_FAILED
         interview.save()
     activity.log(
@@ -683,7 +760,9 @@ def mark_no_show(interview, interviewer, *, now=None) -> Interview:
     return interview
 
 
-def schedule_manually(application, round_, start: datetime, interviewer_ids, actor, *, now=None) -> Interview:
+def schedule_manually(
+    application, round_, start: datetime, interviewer_ids, actor, *, now=None, meeting_link: str = ""
+) -> Interview:
     """Recruiter schedules by hand. Same clash checks (claims, blocked time) as HIRA."""
     now = now or timezone.now()
     interviewer_ids = sorted({str(i) for i in interviewer_ids})
@@ -705,6 +784,8 @@ def schedule_manually(application, round_, start: datetime, interviewer_ids, act
         if interview is None:
             interview = Interview.objects.create(application=application, round=round_, mode=round_.mode)
         interview = _lock(interview)
+        if meeting_link:
+            interview.meeting_link = clean_meeting_link(meeting_link)
         before = {"status": interview.status, "attention": interview.attention}
         _occupy(interview, start, end, interviewer_ids, by="manual", now=now)
     activity.log(
@@ -720,33 +801,43 @@ def schedule_manually(application, round_, start: datetime, interviewer_ids, act
 
 
 def after_scorecard(interview, *, silent: bool = False) -> None:
-    """When a round's feedback is complete: start the next round, or tell the recruiter."""
+    """When a round's feedback is complete: start the stage's next round, or tell whoever decides."""
     outcome = round_outcome(interview)
     if outcome is None:
         return
     application = interview.application
+    stage = interview.round.stage
     if outcome == "not_passed":
-        _notify_recruiter(
+        _notify_decider(
             application,
+            stage,
             title=f"Feedback complete for {who(application)}: not recommended",
             body=f"{interview.round.name} feedback leans no. Review the scorecards and decide next steps.",
             silent=silent,
         )
         return
-    round_ = next_round(application)
+    round_ = next_round(application, stage)
     plan = get_plan(application.job)
     if round_ is None:
-        _notify_recruiter(
-            application,
-            title=f"{who(application)} passed the final round",
-            body=(
-                f"All interview rounds for {application.job.title} are complete and positive. You can draft "
-                "an offer."
-            ),
-            silent=silent,
-        )
+        if stage == RoundStage.HR:
+            _notify_decider(
+                application,
+                stage,
+                title=f"HR round feedback complete for {who(application)}",
+                body="Record the HR round outcome, then create the offer.",
+                silent=silent,
+            )
+        else:
+            _notify_decider(
+                application,
+                stage,
+                title=f"{who(application)} passed the technical interview",
+                body=f"The technical feedback for {application.job.title} is complete and positive. Choose "
+                "Selected, send to HR or Reject.",
+                silent=silent,
+            )
         return
-    if plan.hira_enabled and application.status == S.INTERVIEW:
+    if plan.hira_enabled and current_stage(application) == stage:
         new = _start_round(application, round_, silent=silent)
         activity.log(
             HiraAction.NEXT_ROUND,
@@ -754,6 +845,16 @@ def after_scorecard(interview, *, silent: bool = False) -> None:
             reason_code="previous_round_passed",
             after={"round": round_.name},
         )
+
+
+def _notify_decider(application, stage, *, title: str, body: str, silent: bool) -> None:
+    if stage != RoundStage.HR:
+        _notify_recruiter(application, title=title, body=body, silent=silent)
+        return
+    if silent:
+        return
+    for person in User.objects.filter(role=Role.HR, is_active=True):
+        notify(person, kind="hira_needs_you", title=title, body=body, link=f"/hr/pipeline/{application.id}")
 
 
 # ------------------------------------------------------------------------ cron

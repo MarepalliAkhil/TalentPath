@@ -69,11 +69,20 @@ class InterviewPlan(models.Model):
         return f"Plan for {self.job_id}"
 
 
+class RoundStage(models.TextChoices):
+    """Which pipeline stage a round belongs to (Prompt 2): the recruiter's technical interview
+    or HR's HR round."""
+
+    TECHNICAL = "technical", "Technical interview"
+    HR = "hr", "HR round"
+
+
 class InterviewRound(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     plan = models.ForeignKey(InterviewPlan, on_delete=models.CASCADE, related_name="rounds")
     order = models.PositiveSmallIntegerField()
     name = models.CharField(max_length=60)
+    stage = models.CharField(max_length=10, choices=RoundStage.choices, default=RoundStage.TECHNICAL)
     duration_minutes = models.PositiveSmallIntegerField(default=60)
     mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.VIDEO)
     interviewers_needed = models.PositiveSmallIntegerField(default=1)  # 1, or a panel

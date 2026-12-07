@@ -1,46 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { useMediaQuery } from '@/lib/hooks';
+import { backgroundFor } from '@/lib/images';
 import { useLiveInvalidation } from '@/lib/live';
-import { AskHira } from './AskHira';
-import { HiraBriefing } from './HiraBriefing';
-import { navFor } from '@/lib/nav';
+import { navFor, type NavItem } from '@/lib/nav';
 import type { User } from '@/lib/types';
+import { AskHira } from './AskHira';
+import { Backdrop } from './Backdrop';
 import { BrandMark } from './BrandMark';
+import { HiraBriefing } from './HiraBriefing';
 import { Icon } from './Icon';
+import { ModalPanel, PageTransition } from './motion';
 import { NotificationBell } from './NotificationBell';
 import { ProfileMenu } from './ProfileMenu';
+import { TourGuide } from './TourGuide';
 import { PageLoader } from './ui';
 
-function Sidebar({ user }: { user: User }) {
+const COLLAPSE_KEY = 'tp-sidebar-collapsed';
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** The menu item that best matches the current path (longest prefix), for the top bar title. */
+function currentItem(items: NavItem[], pathname: string) {
+  return [...items]
+    .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+}
+
+function Sidebar({ user, collapsed = false, onToggle }: { user: User; collapsed?: boolean; onToggle?: () => void }) {
   const items = navFor(user.role);
+  const fade = `transition-opacity duration-200 ${collapsed ? 'opacity-0' : 'opacity-100'}`;
   return (
     <div className="flex h-full flex-col">
-      <Link to={user.dashboard} className="mb-8 rounded-lg px-2 focus-visible:outline-white">
-        <BrandMark tone="light" />
+      <Link to={user.dashboard} className="mb-8 rounded-lg px-1.5" aria-label={collapsed ? 'Home' : undefined}>
+        <span className="inline-flex whitespace-nowrap">
+          <BrandMark />
+        </span>
       </Link>
       <nav aria-label="Main">
         <ul className="flex flex-col gap-1">
           {items.map((item) => (
             <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end
-                className={({ isActive }) =>
-                  `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
-                    isActive ? 'bg-white/10 text-white' : 'text-white/75 hover:bg-white/5 hover:text-white'
-                  }`
-                }
-              >
+              <NavLink to={item.to} data-tour={`nav:${item.to}`} end title={collapsed ? item.label : undefined} className="nav-item group">
                 {({ isActive }) => (
                   <>
                     <span
                       aria-hidden="true"
-                      className={`absolute left-0 top-2 bottom-2 w-1 rounded-full ${isActive ? 'bg-accent-soft' : 'bg-transparent'}`}
+                      className={`absolute bottom-2 left-0 top-2 w-1 rounded-full ${isActive ? 'bg-primary' : 'bg-transparent'}`}
                     />
-                    <Icon name={item.icon} />
-                    {item.label}
+                    <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+                    <span className={fade}>{item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -48,19 +64,85 @@ function Sidebar({ user }: { user: User }) {
           ))}
         </ul>
       </nav>
-      <p className="mt-auto rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-white/75">
-        Signed in as <span className="font-semibold text-white">{user.role_label}</span>
-      </p>
+      <div className="mt-auto flex flex-col gap-2">
+        <p
+          className={`glass-pill whitespace-nowrap rounded-xl p-3 text-xs leading-relaxed text-ink-soft ${fade}`}
+          aria-hidden={collapsed || undefined}
+        >
+          Signed in as <span className="font-semibold text-ink">{user.role_label}</span>
+        </p>
+        {onToggle && (
+          <button type="button" onClick={onToggle} aria-pressed={collapsed} className="nav-item press">
+            <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-5 w-5 shrink-0" />
+            <span className={fade}>Collapse menu</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-/** One layout for every signed-in role: left sidebar, top bar with bell and profile menu. */
+/** Jump to any page in your menu by name (no server search: just your own menu). */
+function PageSearch({ items }: { items: NavItem[] }) {
+  const navigate = useNavigate();
+  const listId = useId();
+  const [value, setValue] = useState('');
+  const [miss, setMiss] = useState(false);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const q = value.trim().toLowerCase();
+    const hit = items.find((i) => i.label.toLowerCase() === q) ?? items.find((i) => i.label.toLowerCase().includes(q));
+    if (q && hit) {
+      setValue('');
+      setMiss(false);
+      navigate(hit.to);
+    } else setMiss(Boolean(q));
+  };
+  return (
+    <form role="search" onSubmit={submit} className="relative hidden w-full max-w-xs md:block">
+      <label htmlFor={`${listId}-q`} className="sr-only">
+        Go to a page
+      </label>
+      <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <input
+        id={`${listId}-q`}
+        list={listId}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setMiss(false);
+        }}
+        placeholder="Go to a page…"
+        autoComplete="off"
+        aria-invalid={miss || undefined}
+        aria-describedby={miss ? `${listId}-miss` : undefined}
+        className="field-glass min-h-10 w-full rounded-full border pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+      />
+      <datalist id={listId}>
+        {items.map((i) => (
+          <option key={i.to} value={i.label} />
+        ))}
+      </datalist>
+      {miss && (
+        <p
+          id={`${listId}-miss`}
+          role="status"
+          className="glass-strong absolute left-0 top-full mt-1 rounded-lg px-3 py-1.5 text-xs text-ink"
+        >
+          No page called “{value}” in your menu.
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** One layout for every signed-in role: glass sidebar (collapsible), glass top bar, photo behind. */
 export function AppShell() {
   const { user, loading, signedOut } = useAuth();
   useLiveInvalidation(Boolean(user));
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -79,41 +161,72 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (loading) return <PageLoader />;
+  const toggleCollapsed = () =>
+    setCollapsed((value) => {
+      try {
+        window.localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1');
+      } catch {
+        // not saved; still toggles
+      }
+      return !value;
+    });
+
+  const background = backgroundFor(location.pathname, 'bg-dashboard');
+  if (loading)
+    return (
+      <div className="min-h-dvh px-4 pt-10">
+        <Backdrop name={background} />
+        <div className="on-photo mx-auto max-w-6xl">
+          <PageLoader />
+        </div>
+      </div>
+    );
   if (!user) {
     const to = signedOut ? '/login' : `/login?next=${encodeURIComponent(location.pathname)}`;
     return <Navigate to={to} replace />;
   }
 
+  const items = navFor(user.role);
+  const title = currentItem(items, location.pathname)?.label;
+  const slim = isDesktop && collapsed;
+
   return (
     <div className="aurora min-h-dvh">
+      <Backdrop name={background} />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
       {isDesktop && (
-        <aside className="sidebar fixed inset-y-0 left-0 z-30 w-64 p-5">
-          <Sidebar user={user} />
+        <aside className={`sidebar fixed bottom-3 left-3 top-3 z-30 overflow-hidden ${slim ? 'w-[4.5rem]' : 'w-64'}`}>
+          {/* A floating glass panel inset from the viewport edges; the photo shows through it. */}
+          <div className="relative h-full overflow-y-auto overflow-x-hidden p-3 pt-5">
+            <Sidebar user={user} collapsed={slim} onToggle={toggleCollapsed} />
+          </div>
         </aside>
       )}
       {!isDesktop && open && (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Main menu" id="mobile-nav">
-          <div className="absolute inset-0 bg-ink/50" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div className="sidebar relative h-full w-72 max-w-[85vw] p-5 shadow-lift">
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
-            >
-              <Icon name="close" />
-            </button>
-            <Sidebar user={user} />
+          <div className="absolute inset-0 bg-night/60" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div className="relative h-full w-72 max-w-[85vw] p-3">
+            <ModalPanel from="bottom">
+              <div className="sidebar relative h-[calc(100dvh-1.5rem)] overflow-y-auto p-4 pt-5 shadow-lift">
+                <button
+                  ref={closeRef}
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close menu"
+                  className="icon-btn absolute right-3 top-3"
+                >
+                  <Icon name="close" />
+                </button>
+                <Sidebar user={user} />
+              </div>
+            </ModalPanel>
           </div>
         </div>
       )}
-      <div className={isDesktop ? 'pl-64' : ''}>
-        <header className="glass-bar sticky top-0 z-20 flex items-center gap-2 px-3 py-2 sm:px-6">
+      <div className={isDesktop ? (slim ? 'pl-[5.25rem]' : 'pl-[17.5rem]') : ''}>
+        <header className="glass-panel sticky top-3 z-20 mx-3 mt-3 flex items-center gap-2 px-3 py-2 sm:px-4 lg:mr-3">
           {!isDesktop && (
             <>
               <button
@@ -123,7 +236,7 @@ export function AppShell() {
                 aria-expanded={open}
                 aria-controls={open ? 'mobile-nav' : undefined}
                 onClick={() => setOpen(true)}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-ink/5"
+                className="icon-btn"
               >
                 <Icon name="menu" />
               </button>
@@ -132,22 +245,38 @@ export function AppShell() {
               </Link>
             </>
           )}
-          <div className="ml-auto flex items-center gap-2">
-            <NotificationBell />
-            <ProfileMenu />
+          {/* Drawn by CSS from data-title: the page's own h1 names the page for screen readers and tests. */}
+          {isDesktop && title && (
+            <p
+              aria-hidden="true"
+              data-title={title}
+              className="truncate font-display text-base font-semibold text-ink before:content-[attr(data-title)]"
+            />
+          )}
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+            <PageSearch items={items} />
+            <span data-tour="bell" className="inline-flex">
+              <NotificationBell />
+            </span>
+            <span data-tour="profile" className="inline-flex">
+              <ProfileMenu />
+            </span>
           </div>
         </header>
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-24 lg:pt-10"
+          className="on-photo mx-auto w-full max-w-6xl px-4 pb-24 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-24 lg:pt-10"
         >
-          <Outlet />
+          <PageTransition id={location.pathname}>
+            <Outlet />
+          </PageTransition>
         </main>
       </div>
       {/* Candidates ask about jobs and applications; staff also get HR answers (week 3B). */}
       <AskHira />
-      {(user.role === 'recruiter' || user.role === 'hr') && <HiraBriefing />}
+      {['recruiter', 'hr', 'manager'].includes(user.role) && <HiraBriefing />}
+      <TourGuide />
     </div>
   );
 }

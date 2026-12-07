@@ -45,7 +45,8 @@ def test_there_are_six_roles_with_their_own_dashboards():
         ("outbox.list", {"admin"}),
         # hr: HR round, offers, onboarding, HR settings
         ("offers.approve", {"manager", "hr"}),
-        ("onboarding.hire", {"recruiter", "hr"}),
+        ("onboarding.complete", {"hr"}),
+        ("onboarding.review", {"hr"}),
         ("hr.config", {"hr"}),
         # recruiter owns jobs and the pipeline
         ("jobs.create", {"recruiter", "hr"}),
@@ -66,8 +67,14 @@ def test_admin_cannot_reach_candidates_documents_or_applications(users, applicat
     assert admin.get(f"/api/applications/{application.id}").status_code == 403
     assert admin.get(f"/api/jobs/{application.job_id}/applications").status_code == 403
     for action, roles in load_policy()["actions"].items():
-        if action.startswith(("applications.", "offers.", "interviews.", "career.")):
+        if action == "assignments.take":
+            continue  # the emailed link itself is the permission (signed, single use, windowed)
+        if action.startswith(
+            ("applications.", "offers.", "interviews.", "career.", "assignments.", "onboarding.", "hr.")
+        ):
             assert "admin" not in roles, action
+    admin_docs = admin.get("/api/onboarding/documents")
+    assert admin_docs.status_code == 403
 
 
 @pytest.mark.django_db

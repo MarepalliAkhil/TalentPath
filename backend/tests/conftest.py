@@ -218,15 +218,94 @@ def plan_job(make_job, interviewers):
     return job
 
 
+def finish_assignment(application, *, percent_answers=None):
+    """Prompt 2 helper: send the job's assignment (configured on the fly) and submit it, so the
+    application can move on to the technical interview."""
+    from datetime import timedelta
+
+    from assessments import services as assessments
+    from assessments.models import AssignmentAttempt, AssignmentTemplate, JobAssignment
+    from interviews.timeutil import IST
+
+    JobAssignment.objects.get_or_create(
+        job=application.job,
+        defaults={"template": AssignmentTemplate.objects.get(slug="coding-concepts"), "duration_minutes": 30},
+    )
+    now = timezone.now()
+    day = (now + timedelta(days=1)).astimezone(IST)
+    attempt = assessments.send(
+        application,
+        application.job.created_by,
+        {"date": day.date().isoformat(), "start": "00:00", "end": "23:30"},
+        silent=True,
+    )
+    AssignmentAttempt.objects.filter(pk=attempt.pk).update(window_start=now - timedelta(minutes=5))
+    attempt.refresh_from_db()
+    key = assessments.start(attempt)
+    if percent_answers is None:
+        percent_answers = {q["id"]: q["answer"][0] for q in attempt.questions if q["kind"] == "mcq"}
+    answers = percent_answers
+    assessments.submit(attempt, key, {"answers": answers})
+    attempt.refresh_from_db()
+    return attempt
+
+
 @pytest.fixture
 def to_interview(users):
-    """Move an application Applied -> Screening -> Interview (HIRA proposes slots on arrival)."""
+    """Move an application Applied -> Shortlisted -> Assignment (submitted) -> Technical interview
+    (HIRA proposes slots on arrival)."""
     from applications.services import move_application
 
     def _move(application, actor=None):
         actor = actor or application.job.created_by
-        move_application(application, "screening", actor, silent=True)
-        move_application(application, "interview", actor)
+        move_application(application, "shortlisted", actor, silent=True)
+        finish_assignment(application)
+        application.refresh_from_db()
+        move_application(application, "technical", actor)
+        application.refresh_from_db()
+        return application
+
+    return _move
+
+
+@pytest.fixture
+def to_hr_round(users, to_interview, run_round):
+    """Technical interview passed -> Selected -> HR round (HIRA proposes the HR round). With
+    `outcome="passed"` the HR round is also held and its outcome recorded."""
+    from applications.services import move_application
+    from hr import hr_round
+    from interviews import coordinator
+    from interviews.models import InterviewRound, RoundStage
+
+    def _move(application, outcome=None, interviewers=None):
+        if application.status in ("applied", "shortlisted"):
+            to_interview(application)
+        plan = coordinator.get_plan(application.job)
+        hr_round_ = plan.rounds.filter(stage=RoundStage.HR).first()
+        if hr_round_ is None:
+            hr_round_ = InterviewRound.objects.create(
+                plan=plan,
+                order=plan.rounds.count() + 1,
+                name="HR round",
+                duration_minutes=30,
+                stage=RoundStage.HR,
+            )
+            hr_round_.pool.set([users["hr"]])
+        for row in coordinator.round_status(application, RoundStage.TECHNICAL):
+            if row["outcome"] == "passed":
+                continue
+            round_ = row["round"]
+            for open_ in application.interviews.filter(round=round_, status__in=["pending", "scheduled"]):
+                coordinator.cancel(open_, reason="test")
+            people = interviewers or list(round_.pool.order_by("id"))[: round_.interviewers_needed]
+            run_round(application, round_, people)
+        move_application(application, "selected", application.job.created_by, silent=True)
+        move_application(application, "hr_round", users["hr"], silent=True)
+        if outcome:
+            for open_ in application.interviews.filter(round=hr_round_, status__in=["pending", "scheduled"]):
+                coordinator.cancel(open_, reason="test")
+            run_round(application, hr_round_, [users["hr"]])
+            hr_round.record_outcome(application, users["hr"], outcome=outcome)
         application.refresh_from_db()
         return application
 

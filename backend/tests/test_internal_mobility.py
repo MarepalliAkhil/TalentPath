@@ -1,5 +1,5 @@
 """Internal mobility: who sees internal jobs, one-click apply with the profile resume, the
-manager is told at Interview (not at application), the same pipeline and blind screening,
+manager is told at the Technical interview (not at application), the same pipeline and blind screening,
 and an internal hire updates the employee record without a new account."""
 
 from datetime import timedelta
@@ -64,7 +64,7 @@ def test_employees_see_internal_jobs_with_their_match_and_the_rule(mover, intern
     assert job["score"] >= 0 and job["band"] and job["applied"] is False
     assert data["has_resume"] is True
     assert (
-        "reaches the Interview stage" in data["rule"]["text"]
+        "reaches the Technical interview stage" in data["rule"]["text"]
         and "Nobody is told when you apply" in data["rule"]["text"]
     )
     assert data["rule"]["manager"] == mover.manager.name
@@ -126,11 +126,12 @@ def test_manager_is_told_at_interview_not_at_application(mover, internal_job, us
     as_user(mover.user).post(f"/api/internal/jobs/{internal_job.id}/apply", {}, format="json")
     application = Application.objects.get(candidate=mover.user, job=internal_job)
     assert not Notification.objects.filter(user=manager, kind="internal_mobility").exists()
-    move_application(application, S.SCREENING, users["recruiter"], silent=True)
-    assert not Notification.objects.filter(user=manager, kind="internal_mobility").exists()
-    move_application(application, S.INTERVIEW, users["recruiter"], silent=True)
+    for stage in (S.SHORTLISTED, S.ASSIGNMENT):
+        move_application(application, stage, users["recruiter"], silent=True, checks=False)
+        assert not Notification.objects.filter(user=manager, kind="internal_mobility").exists()
+    move_application(application, S.TECHNICAL, users["recruiter"], silent=True, checks=False)
     note = Notification.objects.get(user=manager, kind="internal_mobility")
-    assert mover.name in note.title and "Interview" in note.body
+    assert mover.name in note.title and "Technical interview" in note.body
     assert AuditLog.objects.filter(action="internal.manager_informed").exists()
 
 
@@ -139,8 +140,8 @@ def test_the_notice_stage_is_configurable(mover, internal_job, users):
     WorkPolicy.objects.filter(location=mover.location).update(internal_manager_notice="offer")
     as_user(mover.user).post(f"/api/internal/jobs/{internal_job.id}/apply", {}, format="json")
     application = Application.objects.get(candidate=mover.user, job=internal_job)
-    move_application(application, S.SCREENING, users["recruiter"], silent=True)
-    move_application(application, S.INTERVIEW, users["recruiter"], silent=True)
+    for stage in (S.SHORTLISTED, S.ASSIGNMENT, S.TECHNICAL):
+        move_application(application, stage, users["recruiter"], silent=True, checks=False)
     assert not Notification.objects.filter(kind="internal_mobility").exists()
     text = as_user(mover.user).get("/api/internal/jobs").data["rule"]["text"]
     assert "only if you receive an offer" in text
@@ -178,9 +179,12 @@ def test_employee_accepts_their_internal_offer(mover, internal_offer, team):
     client = as_user(mover.user)
     assert client.get(f"/api/offers/{internal_offer.id}").data["status"] == "sent"
     response = client.post(
-        f"/api/offers/{internal_offer.id}/accept", {"typed_name": mover.name}, format="json"
+        f"/api/offers/{internal_offer.id}/accept", {"typed_name": mover.name, "confirm": True}, format="json"
     )
     assert response.status_code == 200 and response.data["status"] == "accepted"
+    internal_offer.application.refresh_from_db()
+    assert internal_offer.application.status == S.ONBOARDING
+    assert internal_offer.application.documents.count() == 0  # employees moving internally upload nothing
     # Another employee cannot see it.
     assert as_user(team["peers"][1].user).get(f"/api/offers/{internal_offer.id}").status_code == 404
 
@@ -188,9 +192,14 @@ def test_employee_accepts_their_internal_offer(mover, internal_offer, team):
 @pytest.mark.django_db
 def test_internal_hire_updates_the_record_without_a_new_account(mover, internal_offer, users, org):
     Offer.objects.filter(pk=internal_offer.pk).update(status=OfferStatus.ACCEPTED)
+    Application.objects.filter(pk=internal_offer.application_id).update(status=S.ONBOARDING)
     users_before = User.objects.count()
     code, joined = mover.code, mover.joined_on
-    response = as_user(users["recruiter"]).post(f"/api/offers/{internal_offer.id}/hire", {}, format="json")
+    response = as_user(users["hr"]).post(
+        f"/api/applications/{internal_offer.application_id}/onboarding/complete",
+        {"confirm": True},
+        format="json",
+    )
     assert response.status_code == 201, response.data
     mover.refresh_from_db()
     assert User.objects.count() == users_before  # no new account

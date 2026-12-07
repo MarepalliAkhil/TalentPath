@@ -34,6 +34,7 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { to: '/candidate', label: 'My applications', route: '/candidate', icon: 'briefcase' },
+  { to: '/candidate/onboarding', label: 'Onboarding', route: '/candidate/onboarding', icon: 'clipboard' },
   { to: '/jobs', label: 'Browse jobs', route: '/jobs', icon: 'search', only: ['candidate'] },
   { to: '/recruiter', label: 'Overview', route: '/recruiter', icon: 'home' },
   { to: '/recruiter/jobs', label: 'My jobs', route: '/recruiter/jobs', icon: 'briefcase' },
@@ -42,6 +43,7 @@ export const NAV: NavItem[] = [
   { to: '/hr', label: 'Overview', route: '/hr', icon: 'home' },
   { to: '/admin', label: 'Overview', route: '/admin', icon: 'home' },
   { to: '/hr/jobs', label: 'All jobs', route: '/hr/jobs', icon: 'briefcase' },
+  { to: '/hr/pipeline', label: 'Hiring pipeline', route: '/hr/pipeline', icon: 'layers' },
   { to: '/career', label: 'Career map', route: '/career', icon: 'compass' },
   { to: '/offers', label: 'Offers', route: '/offers', icon: 'document' },
   { to: '/hira', label: 'HIRA activity', route: '/hira', icon: 'sparkle' },
@@ -52,6 +54,8 @@ export const NAV: NavItem[] = [
   { to: '/leave/approvals', label: 'Approvals', route: '/leave/approvals', icon: 'check' },
   { to: '/team-calendar', label: 'Team calendar', route: '/team-calendar', icon: 'calendar' },
   { to: '/attendance', label: 'Attendance', route: '/attendance', icon: 'clock' },
+  { to: '/worktime', label: 'Work time', route: '/worktime', icon: 'clock' },
+  { to: '/payroll', label: 'Payroll', route: '/payroll', icon: 'document' },
   { to: '/onboarding', label: 'Onboarding', route: '/onboarding', icon: 'clipboard' },
   { to: '/hr/policies', label: 'Policies and holidays', route: '/hr/policies', icon: 'document' },
   { to: '/admin/staff', label: 'People', route: '/admin/staff', icon: 'users' },

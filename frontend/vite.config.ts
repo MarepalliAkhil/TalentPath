@@ -1,14 +1,19 @@
 /// <reference types="vitest/config" />
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import brand from '../shared/brand.json';
+import { bootData, bootTags } from './build/bootData';
 import { collectRepoFacts } from './build/repoFacts';
 import { readVercelConfig, vercelConfigProblems, websocketOrigin } from './build/vercelConfig';
 
 const vercel = readVercelConfig(fileURLToPath(new URL('./vercel.json', import.meta.url)));
+
+/** Logo slot (Prompt 4): public/brand/logo.svg or logo.png when present, else the text logo. */
+const brandLogo = ['logo.svg', 'logo.png'].find((name) => existsSync(fileURLToPath(new URL(`./public/brand/${name}`, import.meta.url))));
+const logoPath = brandLogo ? `/brand/${brandLogo}` : '';
 
 /** Fills %BRAND_*% placeholders in index.html from shared/brand.json. */
 function brandHtml(): Plugin {
@@ -18,7 +23,36 @@ function brandHtml(): Plugin {
       return html
         .replaceAll('%BRAND_NAME%', brand.name)
         .replaceAll('%BRAND_TAGLINE%', brand.tagline)
-        .replaceAll('%BRAND_PRIMARY%', brand.colors.primary);
+        .replaceAll('%BRAND_PRIMARY%', brand.colors.primary)
+        .replace(
+          '<link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+          logoPath
+            ? `<link rel="icon" type="${logoPath.endsWith('.png') ? 'image/png' : 'image/svg+xml'}" href="${logoPath}" />`
+            : '<link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+        );
+    },
+  };
+}
+
+/**
+ * Glass design (Prompt 6): public/boot.js runs before the first paint (theme classes, background
+ * preload). It reads the route map and the background sizes from a JSON block written here, the same
+ * srcset the page's <img> uses (src/lib/images.ts), so the preloaded file is the one shown.
+ */
+function bootScript(): Plugin {
+  const read = (rel: string) => {
+    try {
+      return JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  return {
+    name: 'boot-data',
+    transformIndexHtml(html) {
+      const routes = read('./src/lib/background-routes.json') ?? { default: 'bg-dashboard', routes: [] };
+      const manifest = read('./src/generated/images.json') ?? {};
+      return html.replace('</title>', `</title>\n    ${bootTags(bootData(routes, manifest))}`);
     },
   };
 }
@@ -69,11 +103,12 @@ function deployment(): Plugin {
 const backend = process.env.VITE_API_PROXY ?? 'http://localhost:8000';
 
 export default defineConfig({
-  plugins: [react(), brandHtml(), repoFacts(), deployment()],
+  plugins: [react(), brandHtml(), bootScript(), repoFacts(), deployment()],
   define: {
     // Live updates connect straight to Render (Vercel cannot proxy WebSockets). Derived from the
     // single Render URL in vercel.json; VITE_WS_URL still wins when set.
     __RENDER_WS_ORIGIN__: JSON.stringify(websocketOrigin(vercel)),
+    __BRAND_LOGO__: JSON.stringify(logoPath),
   },
   build: {
     sourcemap: false, // never ship source maps to production

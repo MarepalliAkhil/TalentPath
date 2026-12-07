@@ -130,11 +130,13 @@ export interface ApiOptions {
   body?: unknown;
   form?: FormData;
   retry?: boolean;
+  /** Extra request headers, for example the assignment attempt key (Prompt 2). */
+  headers?: Record<string, string>;
 }
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers ?? {}) };
   let body: BodyInit | undefined;
   if (method !== 'GET') {
     await ensureCsrf();

@@ -21,10 +21,10 @@ from django.utils import timezone
 
 from applications.models import Application, ApplicationEvent, Source
 from applications.models import ApplicationStatus as S
+from applications.pipeline import ORDER as STAGES  # noqa: E402  (Applied … Employee, Prompt 2)
 from interviews.timeutil import IST, today_ist
 from jobs.services import visible_jobs
 
-STAGES = [S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER, S.HIRED]
 STAGE_LABELS = {s: S(s).label for s in STAGES}
 DEFAULT_DAYS = 180
 
@@ -163,7 +163,7 @@ def time_in_stage(apps, histories) -> dict:
     for app in apps:
         trail = histories[app.id]
         for (stage, entered), (_, left) in zip(trail, trail[1:], strict=False):
-            if stage in (S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER):
+            if stage in STAGES[:-1]:
                 spans[stage].append(days_between(entered, left))
     rows = [
         {
@@ -172,7 +172,7 @@ def time_in_stage(apps, histories) -> dict:
             "p80": percentile(spans[stage], 0.8),
             "count": len(spans[stage]),
         }
-        for stage in (S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER)
+        for stage in STAGES[:-1]
     ]
     slowest = max((r for r in rows if r["median"] is not None), key=lambda r: r["median"], default=None)
     summary = (
@@ -220,7 +220,8 @@ def funnel(apps, histories) -> dict:
         prev = n
     total = reached[S.APPLIED]
     summary = (
-        f"{total} applications: {rate(reached[S.INTERVIEW], total) if total else 0:g}% reached Interview and "
+        f"{total} applications: {rate(reached[S.TECHNICAL], total) if total else 0:g}% reached the technical "
+        "interview and "
         f"{rate(reached[S.HIRED], total) if total else 0:g}% were hired."
         if total
         else "No applications in this period."
@@ -239,7 +240,7 @@ def sources(apps, histories) -> dict:
     rows = []
     for value, label in Source.choices:
         group = [a for a in apps if a.source == value]
-        interviewed = sum(1 for a in group if any(st == S.INTERVIEW for st, _ in histories[a.id]))
+        interviewed = sum(1 for a in group if any(st == S.TECHNICAL for st, _ in histories[a.id]))
         hired = sum(1 for a in group if any(st == S.HIRED for st, _ in histories[a.id]))
         rows.append(
             {
@@ -265,7 +266,7 @@ def sources(apps, histories) -> dict:
         [
             ("source", "Source"),
             ("applications", "Applications"),
-            ("interview_rate", "% reaching Interview"),
+            ("interview_rate", "% reaching Technical interview"),
             ("hire_rate", "% hired"),
         ],
         rows,
@@ -379,6 +380,9 @@ def hira_automation(user, f: Filters, apps) -> dict:
     counts = Counter(qs.values_list("action", flat=True))
     wanted = [
         (HiraAction.INTERVIEW_SCHEDULED, "Interviews scheduled"),
+        (HiraAction.HR_ROUND_SCHEDULED, "HR rounds scheduled"),
+        (HiraAction.ASSIGNMENT_SENT, "Assignments sent"),
+        (HiraAction.ASSIGNMENT_AUTO_SCORED, "Assignments auto-scored"),
         (HiraAction.RESCHEDULE_HANDLED, "Reschedules handled"),
         (HiraAction.SCORECARD_CHASED, "Feedback chased"),
         (HiraAction.REMINDER_SENT, "Reminders sent"),
@@ -420,14 +424,16 @@ def match_vs_outcome(apps, histories) -> dict:
             {
                 "band": BAND_LABELS.get(key, label),
                 "applications": len(group),
-                "reached_interview": rate(sum(1 for r in reached if S.INTERVIEW in r), len(group)),
-                "reached_offer": rate(sum(1 for r in reached if S.OFFER in r or S.HIRED in r), len(group)),
+                "reached_interview": rate(sum(1 for r in reached if S.TECHNICAL in r), len(group)),
+                "reached_offer": rate(
+                    sum(1 for r in reached if {S.OFFER, S.ONBOARDING, S.HIRED} & set(r)), len(group)
+                ),
             }
         )
     top, low = rows[0], rows[-1]
     summary = (
         f"On this synthetic data, {fmt_pct(top['reached_interview'])} of {top['band']} "
-        "matches reached Interview, "
+        "matches reached the technical interview, "
         f"against {fmt_pct(low['reached_interview'])} of {low['band']} matches."
     )
     return section(
@@ -437,7 +443,7 @@ def match_vs_outcome(apps, histories) -> dict:
         [
             ("band", "Fit band"),
             ("applications", "Applications"),
-            ("reached_interview", "% reaching Interview"),
+            ("reached_interview", "% reaching Technical interview"),
             ("reached_offer", "% reaching Offer"),
         ],
         rows,
@@ -445,7 +451,7 @@ def match_vs_outcome(apps, histories) -> dict:
             "type": "bar",
             "x": "band",
             "series": [
-                {"key": "reached_interview", "label": "% reaching Interview"},
+                {"key": "reached_interview", "label": "% reaching Technical interview"},
                 {"key": "reached_offer", "label": "% reaching Offer"},
             ],
         },

@@ -7,13 +7,25 @@ from core.fields import EncryptedTextField
 
 
 class ApplicationStatus(models.TextChoices):
+    """The hiring pipeline (Prompt 2, D-88). The order is enforced in applications/pipeline.py."""
+
     APPLIED = "applied", "Applied"
-    SCREENING = "screening", "Screening"
-    INTERVIEW = "interview", "Interview"
+    SHORTLISTED = "shortlisted", "Shortlisted"
+    ASSIGNMENT = "assignment", "Assignment"
+    TECHNICAL = "technical", "Technical interview"
+    SELECTED = "selected", "Selected (sent to HR)"
+    HR_ROUND = "hr_round", "HR round"
     OFFER = "offer", "Offer"
-    HIRED = "hired", "Hired"
-    REJECTED = "rejected", "Not selected"
+    ONBOARDING = "onboarding", "Onboarding"
+    HIRED = "hired", "Employee"
+    REJECTED = "rejected", "Rejected"
     WITHDRAWN = "withdrawn", "Withdrawn"
+
+
+class HrOutcome(models.TextChoices):
+    NONE = "", "Not recorded"
+    PASSED = "passed", "Passed"
+    NOT_PASSED = "not_passed", "Not passed"
 
 
 class RejectionReason(models.TextChoices):
@@ -68,6 +80,13 @@ class Application(models.Model):
         max_length=20, choices=RejectionReason.choices, blank=True, default=""
     )
     rejection_note = EncryptedTextField(blank=True, default="")
+    # HR round outcome, recorded by HR before the offer (Prompt 2).
+    hr_outcome = models.CharField(max_length=12, choices=HrOutcome.choices, blank=True, default="")
+    hr_outcome_note = EncryptedTextField(blank=True, default="")
+    hr_outcome_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    hr_outcome_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

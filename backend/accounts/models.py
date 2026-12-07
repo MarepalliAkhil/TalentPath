@@ -90,3 +90,44 @@ class Profile(models.Model):
 
     def __str__(self) -> str:
         return f"Profile of {self.user_id}"
+
+
+class TourStatus(models.TextChoices):
+    COMPLETED = "completed", "Finished"
+    SKIPPED = "skipped", "Skipped"
+
+
+class TourState(models.Model):
+    """Whether a person has seen HIRA's guided tour for their role (Prompt 4). One row per user and role,
+    so a person who changes role (a candidate who becomes an employee) is offered the new role's tour."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tours")
+    role = models.CharField(max_length=20)
+    status = models.CharField(max_length=10, choices=TourStatus.choices)
+    step = models.PositiveSmallIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "role"], name="uniq_tour_per_role")]
+
+
+class TokenPurpose(models.TextChoices):
+    RESET = "reset", "Password reset"
+    INVITE = "invite", "Staff invite"
+
+
+class PasswordToken(models.Model):
+    """A single-use link to choose a password (Prompt 5): forgot password (30 minutes) and staff
+    invites. Only the SHA-256 of the token is stored, so a database copy cannot be used to reset
+    anyone's password."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_tokens")
+    purpose = models.CharField(max_length=10, choices=TokenPurpose.choices, default=TokenPurpose.RESET)
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "purpose"], name="pwtoken_user_purpose")]

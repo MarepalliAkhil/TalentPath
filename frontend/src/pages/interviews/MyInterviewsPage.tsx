@@ -147,7 +147,7 @@ export function MyInterviewsPage() {
         }
       />
       {data.isPending && <PageLoader />}
-      {data.isError && <ErrorNote>We could not load your interviews.</ErrorNote>}
+      {data.isError && <ErrorNote onRetry={() => void data.refetch()}>We could not load your interviews.</ErrorNote>}
       {data.data && (
         <>
           {data.data.needs_feedback.length + data.data.upcoming.length + data.data.past.length === 0 && (

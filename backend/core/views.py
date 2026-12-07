@@ -81,7 +81,7 @@ def private_prefixes() -> list[str]:
     """Paths crawlers should skip: the API, every signed-in area in shared/policy.json, one-time links."""
     from .policy import ANONYMOUS, load_policy
 
-    prefixes = {"/api/", "/demo-inbox", "/reset-password", "/schedule/", "/jobs/*/apply"}
+    prefixes = {"/api/", "/demo-inbox", "/reset-password", "/schedule/", "/assignment/", "/jobs/*/apply"}
     for route, principals in load_policy()["routes"].items():
         if ANONYMOUS in principals or route.startswith("/jobs/"):
             continue

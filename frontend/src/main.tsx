@@ -5,6 +5,9 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { AuthProvider } from './auth/AuthContext';
 import { ApiError } from './lib/api';
+// Self-hosted Google Fonts (Prompt 6): Inter for text, Plus Jakarta Sans for headings.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/plus-jakarta-sans';
 import './index.css';
 
 const queryClient = new QueryClient({

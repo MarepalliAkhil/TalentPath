@@ -3,10 +3,10 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 /*
  * Week 3B walkthrough against fresh demo data (python manage.py seed --reset):
- * hire the accepted candidate, sign in as the new employee, finish a checklist item,
+ * HR completes the joiner's onboarding (documents already reviewed), sign in as the new employee, finish a checklist item,
  * apply for leave on a day the team is already short (clash warning), the manager
  * approves, and Ask HIRA shows the balance. The serial flow changes data, so it runs
- * once (desktop) and skips itself when the hire has already happened.
+ * once (desktop) and skips itself when onboarding was already completed.
  */
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo@Pass2026';
 const JOINER = 'joiner@demo.example';
@@ -81,26 +81,37 @@ async function busiestDay(request: APIRequestContext): Promise<string | null> {
 
 const desktopOnly = () => test.skip(test.info().project.name !== 'desktop', 'Changes shared data; runs once');
 
-test.describe.serial('one-click hire to first leave', () => {
-  test('hr hires the accepted candidate in one click', async ({ page }) => {
+test.describe.serial('Complete onboarding to first leave', () => {
+  test('hr reviews the joining documents and completes onboarding with OK', async ({ page }) => {
     desktopOnly();
     await signIn(page, 'hr@demo.example');
     await closeBriefing(page);
-    const offers = await apiGet<{
-      results: { id: string; status: string; job: { title: string }; candidate: { full_name: string | null } }[];
-    }>(page.request, '/offers?status=accepted');
-    const offer = offers?.results.find((o) => o.candidate.full_name === JOINER_NAME || o.job.title === 'Frontend Engineer (React)');
-    test.skip(!offer, 'No accepted offer for the demo joiner (run: python manage.py seed --reset)');
-    await page.goto(`/offers/${offer!.id}`);
-    await expect(page.getByRole('heading', { level: 1, name: /^Offer:/ })).toBeVisible();
-    const hire = page.getByRole('button', { name: 'Hire', exact: true });
-    test.skip((await hire.count()) === 0, 'Already hired');
-    await hire.click();
-    const dialog = page.getByRole('dialog', { name: `Hire ${JOINER_NAME}?` });
-    await expect(dialog.getByText(/switch the same login to the employee role/)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Hire now' }).click();
-    await expect(page.getByText(/Hired: employee LW\d+/)).toBeVisible();
-    await page.getByRole('link', { name: 'See onboarding progress' }).click();
+    await page.goto('/hr/pipeline');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hiring pipeline' })).toBeVisible();
+    await page.getByRole('tab', { name: /^Onboarding/ }).click();
+    const row = page.getByRole('link', { name: JOINER_NAME });
+    // Wait for the queue (anyone in it, or the empty message), then skip if the demo joiner moved on.
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('link').first().or(panel.getByText('Nobody here right now'))).toBeVisible();
+    test.skip(
+      (await row.count()) === 0,
+      'The demo joiner is not at Onboarding (already an employee, or run: python manage.py seed --reset)',
+    );
+    await row.click();
+    await expect(page.getByRole('heading', { level: 1, name: JOINER_NAME })).toBeVisible();
+    const docs = page.getByRole('region', { name: 'Joining documents' });
+    await expect(docs).toBeVisible();
+    await expect(docs.getByText(/Will submit after joining|After joining/).first()).toBeVisible();
+    const section = page.getByRole('region', { name: 'Complete onboarding' });
+    const complete = section.getByRole('button', { name: 'Complete onboarding' });
+    await expect(complete).toBeEnabled();
+    await expectAccessible(page);
+    await complete.click();
+    const dialog = page.getByRole('dialog', { name: 'Complete onboarding?' });
+    await expect(dialog).toContainText('welcome email');
+    await dialog.getByRole('button', { name: 'OK, complete' }).click();
+    await expect(page.getByText(/is now an employee: LW\d+/)).toBeVisible();
+    await page.getByRole('link', { name: 'See the onboarding checklist' }).click();
     await expect(page.getByRole('heading', { level: 1, name: `Onboarding: ${JOINER_NAME}` })).toBeVisible();
     await expect(page.getByRole('progressbar')).toBeVisible();
   });
@@ -139,6 +150,7 @@ test.describe.serial('one-click hire to first leave', () => {
   test('the reporting manager approves, seeing the same warning', async ({ page }) => {
     desktopOnly();
     await signIn(page, 'manager@demo.example');
+    await closeBriefing(page);
     await page.goto('/leave/approvals');
     await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: /^Leave \(/ })).toBeVisible();

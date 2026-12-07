@@ -115,7 +115,7 @@ export function RegisterPage() {
             aria-invalid={errors.resume ? true : undefined}
             required
             onChange={(e) => setResume(e.target.files?.[0] ?? null)}
-            className="block w-full rounded-xl border border-dashed border-ink/25 bg-white/80 p-3 text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
+            className="block w-full rounded-xl border border-dashed border-ink/25 bg-white p-3 text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
           />
           <p id="register-resume-hint" className="text-xs text-muted">
             PDF or DOCX, up to 5 MB. We read it on our server, store it encrypted and pre-fill your phone, links, skills,

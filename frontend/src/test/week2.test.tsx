@@ -41,7 +41,12 @@ const blindApp: StaffApplication = {
   blind: true,
   candidate: { id: null, code: 'Candidate #7F3A', full_name: null, email: null, headline: null, location: null },
   job: { id: 'j1', title: 'Backend Engineer', slug: 'backend-engineer-hyderabad' },
-  allowed_transitions: ['rejected', 'screening'],
+  allowed_transitions: ['rejected', 'shortlisted'],
+  actions: [
+    { status: 'shortlisted', label: 'Shortlist', via: false },
+    { status: 'rejected', label: 'Reject', via: false },
+  ],
+  stage_owner: 'recruiter',
   fit,
   skills: [{ slug: 'python', name: 'Python', section: 'projects' }],
 };
@@ -49,12 +54,16 @@ const blindApp: StaffApplication = {
 const openApp: StaffApplication = {
   ...blindApp,
   id: 'a2',
-  status: 'interview',
-  status_label: 'Interview',
+  status: 'technical',
+  status_label: 'Technical interview',
   blind: false,
   resume_filename: 'ravi.pdf',
   candidate: { id: 'u2', code: 'Candidate #9A11', full_name: 'Ravi Kumar', email: 'ravi@candidates.example', headline: '', location: '' },
-  allowed_transitions: ['offer', 'rejected'],
+  allowed_transitions: ['selected', 'rejected'],
+  actions: [
+    { status: 'selected', label: 'Selected, send to HR', via: false },
+    { status: 'rejected', label: 'Reject', via: false },
+  ],
   fit: { ...fit, score: 55, band: 'partial', band_label: 'Partial' },
 };
 
@@ -65,7 +74,7 @@ const blindDetail: StaffApplication = {
   notes: [],
   events: [{ to_status: 'applied', label: 'Applied', at: '2026-11-20T10:00:00Z' }],
   revealed: null,
-  reveal_stage: 'interview',
+  reveal_stage: 'technical',
 };
 
 type FetchMock = ReturnType<typeof mockApi>;
@@ -73,14 +82,21 @@ function callTo(mock: FetchMock, url: string): [string, RequestInit] | undefined
   return mock.mock.calls.find(([input]) => input === url) as unknown as [string, RequestInit] | undefined;
 }
 
-const boardJob = { id: 'j1', title: 'Backend Engineer', status: 'open', blind_screening: true, reveal_stage: 'interview' };
+const boardJob = { id: 'j1', title: 'Backend Engineer', status: 'open', blind_screening: true, reveal_stage: 'technical' };
 
 function board(canMove: boolean): Board {
-  const columns = ['applied', 'screening', 'interview', 'offer', 'hired', 'rejected', 'withdrawn'].map((status) => ({
+  const reserved: Record<string, string> = {
+    assignment: 'Use Send assignment on the card',
+    hr_round: 'HR moves candidates from here on',
+    hired: 'Complete onboarding moves the candidate here',
+    withdrawn: 'Only the candidate can withdraw',
+  };
+  const stages = ['applied', 'shortlisted', 'assignment', 'technical', 'selected', 'hr_round', 'offer', 'onboarding', 'hired'];
+  const columns = [...stages, 'rejected', 'withdrawn'].map((status) => ({
     status,
-    label: status === 'rejected' ? 'Not selected' : status[0].toUpperCase() + status.slice(1),
-    drop_target: !['hired', 'withdrawn'].includes(status),
-    note: status === 'hired' ? 'One-click hire arrives in week 3' : '',
+    label: status === 'hired' ? 'Employee' : status[0].toUpperCase() + status.slice(1).replace('_', ' '),
+    drop_target: !(status in reserved),
+    note: reserved[status] ?? '',
     cards: [blindApp, openApp]
       .filter((a) => a.status === status)
       .map((a) => ({ ...a, allowed_transitions: canMove ? a.allowed_transitions : [] })),
@@ -89,7 +105,7 @@ function board(canMove: boolean): Board {
     job: boardJob,
     can_move: canMove,
     can_note: true,
-    transitions: { applied: ['rejected', 'screening'] },
+    transitions: { applied: ['rejected', 'shortlisted'], technical: ['selected', 'rejected'] },
     rejection_reasons: [{ value: 'skills_gap', label: 'Required skills not shown' }],
     columns,
   };
@@ -99,7 +115,7 @@ const staffApi = {
   ...signedInApi,
   '/api/jobs/j1/applications': { ...page([blindApp, openApp]), job: boardJob },
   '/api/applications/a1': blindDetail,
-  '/api/applications/a1/status': { ...blindApp, status: 'screening' },
+  '/api/applications/a1/status': { ...blindApp, status: 'shortlisted' },
 };
 
 describe('ranked list with explanations', () => {
@@ -125,20 +141,23 @@ describe('ranked list with explanations', () => {
 describe('pipeline board', () => {
   beforeEach(() => setViewport(1280));
 
-  it('moves a card with the keyboard-friendly Move to menu', async () => {
+  it('moves a card with the keyboard-friendly Move to menu after OK on the confirmation', async () => {
     const fetchMock = mockApi({ ...staffApi, '/api/jobs/j1/board': board(true) });
     renderApp('/recruiter/jobs/j1/board', 'recruiter');
     expect(await screen.findByRole('heading', { level: 2, name: /Applied/ })).toBeInTheDocument();
-    expect(screen.getByText('One-click hire arrives in week 3')).toBeInTheDocument();
+    expect(screen.getByText('Complete onboarding moves the candidate here')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Drag Candidate #7F3A' })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Move Candidate #7F3A to'), 'screening');
+    await userEvent.selectOptions(screen.getByLabelText('Move Candidate #7F3A to'), 'shortlisted');
     await userEvent.click(screen.getByRole('button', { name: 'Move Candidate #7F3A' }));
+    const sure = await screen.findByRole('dialog', { name: 'Move Candidate #7F3A to Shortlisted?' });
+    expect(callTo(fetchMock, '/api/applications/a1/status')).toBeUndefined();
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK' }));
     await waitFor(() => {
       const init = callTo(fetchMock, '/api/applications/a1/status')?.[1];
       expect(init?.method).toBe('POST');
-      expect(JSON.parse(String(init?.body)).status).toBe('screening');
+      expect(JSON.parse(String(init?.body))).toMatchObject({ status: 'shortlisted', confirm: true });
     });
-    expect(await screen.findByText('Candidate #7F3A moved to Screening.')).toBeInTheDocument();
+    expect(await screen.findByText('Candidate #7F3A moved to Shortlisted.')).toBeInTheDocument();
   });
 
   it('asks for a reason before rejecting', async () => {
@@ -146,9 +165,20 @@ describe('pipeline board', () => {
     renderApp('/recruiter/jobs/j1/board', 'recruiter');
     await userEvent.selectOptions(await screen.findByLabelText('Move Candidate #7F3A to'), 'rejected');
     await userEvent.click(screen.getByRole('button', { name: 'Move Candidate #7F3A' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mark as not selected' });
+    const dialog = await screen.findByRole('dialog', { name: 'Reject this candidate?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(within(dialog).getByText('Choose a reason.')).toBeInTheDocument();
+    expect(callTo(fetchMock, '/api/applications/a1/status')).toBeUndefined();
+  });
+
+  it('Cancel on the confirmation changes nothing', async () => {
+    const fetchMock = mockApi({ ...staffApi, '/api/jobs/j1/board': board(true) });
+    renderApp('/recruiter/jobs/j1/board', 'recruiter');
+    await userEvent.selectOptions(await screen.findByLabelText('Move Candidate #7F3A to'), 'shortlisted');
+    await userEvent.click(screen.getByRole('button', { name: 'Move Candidate #7F3A' }));
+    const sure = await screen.findByRole('dialog', { name: 'Move Candidate #7F3A to Shortlisted?' });
+    await userEvent.click(within(sure).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(callTo(fetchMock, '/api/applications/a1/status')).toBeUndefined();
   });
 
@@ -201,7 +231,7 @@ describe('Ask HIRA', () => {
       answer: 'Choose the application and write your message.',
       jobs: [],
       link: null,
-      applications: [{ id: 'a9', title: 'Data Engineer', status: 'screening', status_label: 'Under review' }],
+      applications: [{ id: 'a9', title: 'Data Engineer', status: 'shortlisted', status_label: 'Under review' }],
       action: { type: 'message_recruiter' },
     };
     mockApi({ ...signedInApi, '/api/hira/ask': status, '/api/hira/message': { detail: 'Sent.' } });

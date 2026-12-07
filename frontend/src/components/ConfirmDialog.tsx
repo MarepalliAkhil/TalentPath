@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { Dialog } from './Dialog';
+import { Button, ErrorNote } from './ui';
+
+/** "Are you sure?" with OK and Cancel: every pipeline action goes through this (Prompt 2). */
+export function ConfirmDialog({
+  title,
+  children,
+  okLabel = 'OK',
+  busy,
+  error,
+  danger,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  children?: ReactNode;
+  okLabel?: string;
+  busy?: boolean;
+  error?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Dialog title={title} onClose={onCancel}>
+      <div className="flex flex-col gap-4">
+        {children && <div className="text-sm text-ink-soft">{children}</div>}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex gap-2">
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy} data-autofocus>
+            {busy ? 'Working…' : okLabel}
+          </Button>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

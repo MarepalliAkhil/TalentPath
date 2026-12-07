@@ -98,7 +98,7 @@ export function JobsPage() {
       <p className="mt-6 text-sm font-medium text-ink-soft" role="status" aria-live="polite">
         {jobs.isPending ? 'Searching…' : `${count} ${count === 1 ? 'role' : 'roles'} found`}
       </p>
-      {jobs.isError && <ErrorNote>We could not load jobs. Please try again.</ErrorNote>}
+      {jobs.isError && <ErrorNote onRetry={() => void jobs.refetch()}>We could not load jobs. Please try again.</ErrorNote>}
       {jobs.data && jobs.data.results.length === 0 && (
         <EmptyState title="No roles match these filters">Try removing a filter or searching for a related skill.</EmptyState>
       )}

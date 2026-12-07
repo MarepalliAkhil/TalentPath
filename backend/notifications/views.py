@@ -102,7 +102,7 @@ class OutboxView(PolicyAPIView):
     policy_action = "outbox.list"
 
     def get(self, request):
-        from .delivery import provider, status_counts
+        from .delivery import config_report, provider, status_counts
 
         qs = EmailOutbox.objects.all()
         to = request.query_params.get("to", "").strip()
@@ -114,6 +114,7 @@ class OutboxView(PolicyAPIView):
         response = paginate(self, request, qs, email_log_dict)
         response.data["provider"] = provider()
         response.data["counts"] = status_counts()
+        response.data["config"] = config_report()
         return response
 
 

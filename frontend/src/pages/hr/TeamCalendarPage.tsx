@@ -63,7 +63,7 @@ export function TeamCalendarPage() {
           </Button>
         </div>
         {cal.has_reports && (
-          <div role="group" aria-label="Whose calendar" className="flex gap-1 rounded-xl bg-white/70 p-1">
+          <div role="group" aria-label="Whose calendar" className="flex gap-1 rounded-xl bg-white p-1">
             {(['team', 'reports'] as const).map((v) => (
               <button
                 key={v}
@@ -122,7 +122,7 @@ export function TeamCalendarPage() {
                       ? 'bg-primary-soft text-primary-strong'
                       : d.kind === 'weekly_off'
                         ? 'bg-canvas-deep'
-                        : 'bg-white/80';
+                        : 'bg-white';
                   return (
                     <td key={d.date} className={`h-7 w-7 rounded text-center font-semibold ${style}`}>
                       {label}

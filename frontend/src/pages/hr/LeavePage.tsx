@@ -36,7 +36,7 @@ function MyRequests() {
     },
   });
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not load your requests.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load your requests.</ErrorNote>;
   const rows = query.data.results;
   if (!rows.length) return <EmptyState title="No leave requests yet" />;
   return (
@@ -46,7 +46,7 @@ function MyRequests() {
         {rows.map((r) => (
           <li
             key={r.id}
-            className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
           >
             <div>
               <p className="font-semibold text-ink">

@@ -148,13 +148,19 @@ def test_staff_detail_and_resume_download_are_audited(client_for, application, p
 def test_status_change_rules_and_notification(client_for, application, users):
     client = client_for("recruiter")
     url = f"/api/applications/{application.id}/status"
-    assert client.post(url, {"status": "offer"}, format="json").status_code == 400  # skips steps
-    assert client.post(url, {"status": "hired"}, format="json").status_code == 400  # week 3
-    moved = client.post(url, {"status": "screening"}, format="json")
-    assert moved.status_code == 200 and moved.data["status"] == "screening"
+    assert (
+        client.post(url, {"status": "offer", "confirm": True}, format="json").status_code == 400
+    )  # own button
+    assert (
+        client.post(url, {"status": "technical", "confirm": True}, format="json").status_code == 400
+    )  # skips
+    assert client.post(url, {"status": "shortlisted"}, format="json").status_code == 400  # no confirm
+    moved = client.post(url, {"status": "shortlisted", "confirm": True}, format="json")
+    assert moved.status_code == 200 and moved.data["status"] == "shortlisted"
     note = Notification.objects.filter(user=users["candidate"], kind="application_status").get()
-    assert "Under review" in note.title  # customer-safe stage words since week 2
-    assert client_for("manager").post(url, {"status": "interview"}, format="json").status_code == 403
+    assert "Under review" in note.title  # customer-safe stage words
+    manager = client_for("manager").post(url, {"status": "rejected", "confirm": True}, format="json")
+    assert manager.status_code == 403
 
 
 def test_withdraw(client_for, application):
@@ -164,7 +170,11 @@ def test_withdraw(client_for, application):
     assert resp.status_code == 200 and resp.data["status"] == "withdrawn"
     assert client.post(url).status_code == 400
     staff = client_for("recruiter")
-    moved = staff.post(f"/api/applications/{application.id}/status", {"status": "screening"}, format="json")
+    moved = staff.post(
+        f"/api/applications/{application.id}/status",
+        {"status": "shortlisted", "confirm": True},
+        format="json",
+    )
     assert moved.status_code == 400
 
 

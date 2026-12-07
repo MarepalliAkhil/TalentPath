@@ -8,12 +8,12 @@ const policy = JSON.parse(readFileSync(new URL('../../shared/policy.json', impor
 
 /*
  * Week 4B: every route, for every role, with no console errors and no failed requests.
- * Run against fresh demo data (python manage.py seed --reset) with the backend on :8000.
+ * Runs against the suite's own fresh database and backend (e2e/global-setup.ts, docs/E2E.md).
  *
  * Routes come from shared/policy.json (the same file the app guards with), so a new route is
  * covered automatically. Routes with an :id or :slug are opened from a link found on the pages
  * already visited; a pattern with no link in the demo data is reported as a test annotation.
- * /schedule/:token needs a single-use emailed token and is covered by week3.spec.ts.
+ * /schedule/:token and /assignment/:token need single-use emailed tokens and are covered by week3.spec.ts.
  */
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo@Pass2026';
 
@@ -30,7 +30,7 @@ const ACCOUNTS: Record<Exclude<Role, 'anonymous'>, string> = {
 
 /** Public pages outside the policy's guarded routes (the policy lists only guarded ones and a few public ones). */
 const PUBLIC_EXTRA = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/demo-inbox', '/terms', '/privacy'];
-const SKIPPED = new Set(['/schedule/:token']);
+const SKIPPED = new Set(['/schedule/:token', '/assignment/:token']);
 
 function routesFor(role: Role): string[] {
   const routes = policy.routes;

@@ -20,12 +20,14 @@ def queue_email(
     user=None,
     attachment: tuple | None = None,
     bell: bool = True,
+    schedule_send: bool = True,
 ) -> EmailOutbox:
     """Write an email to the outbox (branded HTML plus plain text) and hand it to the
     delivery service (D-86), which sends it after the transaction commits.
 
     `attachment` is an optional (filename, content_type, text) tuple, e.g. an .ics invite.
     `bell`: also show it under the person's bell (without any link, which may be single-use).
+    `schedule_send`: False leaves the sending to the caller (`send_test_email` sends at once).
     """
     from .delivery import SAFETY_NET, schedule
     from .templates import render
@@ -48,7 +50,8 @@ def queue_email(
         Notification.objects.create(
             user=user, kind=kind, title=subject[:160], body=f"We emailed {to_email} about this."
         )
-    schedule(email)
+    if schedule_send:
+        schedule(email)
     return email
 
 

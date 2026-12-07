@@ -9,22 +9,26 @@ Code: `backend/hr/` (models, `leave.py` engine, `onboarding.py`, `attendance.py`
 `team.py`, `assistant.py`, `defaults.py`), seed data in `backend/seeding/people.py`,
 screens in `frontend/src/pages/hr/` and `frontend/src/components/hr.tsx`.
 
-## 1. One-click hire to onboard
+## 1. Complete onboarding (was the one-click hire)
 
-When a candidate accepts an offer, `offers.events.offer_accepted` fires and
-`hr.signals` tells every hr_admin the hire is ready. The job's recruiter (or any
-hr_admin) opens the offer and chooses **Hire** (`POST /api/offers/<id>/hire`,
-action `onboarding.hire`). A dialog lists what will happen; **Hire now** runs it
+Since Prompt 2 the one-click **Hire** on the offer page is gone. Accepting an
+offer moves the application to **Onboarding**: the candidate gets an onboarding
+email and the **Onboarding** page with the joining documents (section 1a), and
+HR is told to review them. When every document is approved or allowed after
+joining, HR chooses **Complete onboarding** on the candidate's page under
+**Hiring pipeline** (`POST /api/applications/<id>/onboarding/complete` with
+`confirm: true`, action `onboarding.complete`), picks the reporting manager (the
+offer's manager by default) and confirms with **OK**. The same hire service runs
 in **one database transaction**. If any step fails, nothing is saved (tested by
 forcing a failure half way).
 
 | Step | What happens |
 | --- | --- |
-| Application | Offer → **Hired**, with a status-history row |
+| Application | Onboarding → **Employee** (`hired`), with a status-history row |
 | Employee record | Employee ID (`LW1001`, `LW1002`…), designation, department, location, reporting manager and joining date from the offer |
 | Login | The same account changes role from candidate to **employee**. The change is audited (`users.role_changed`) and the person's sessions are revoked, so the next sign-in carries the new role. Their applications stay theirs and private |
 | Leave | Balances credited from the joining date and prorated (see 3) |
-| Checklist | Generated from the template: items for everyone plus the department's own items, each with an owner and a due date in working days from the joining date |
+| Checklist | Generated from the template: items for everyone plus the department's own items, each with an owner and a due date in working days from the joining date, plus an upload task for each document allowed after joining, due on the date HR set |
 | Buddy | Same department, joined at least 6 months before, fewest current buddies (people still onboarding), never the reporting manager or the joiner; ties go to the most recent joiner, then the employee ID |
 | First week | Seven sessions over the first five working days (welcome, meet your manager, team, lunch with the buddy, product, policies, week-one check-in) |
 | Other applications | Every other open application by the person is **withdrawn** (reason `hired_elsewhere`), live offers on them are revoked, their recruiters get a polite note |
@@ -222,7 +226,7 @@ future round with fresh holdout questions.
 - **Attendance** for the last 30 days with late and early days, missing
   check-outs and regularisations.
 - **Three people mid-onboarding** with partly done checklists.
-- **One accepted offer ready for the one-click hire:** Ishaan Malhotra
+- **One joiner ready for Complete onboarding:** Ishaan Malhotra
   (`joiner@demo.example`) for "Frontend Engineer (React)" (recruiter Kabir
   Mehta), reporting to Vikram Natarajan, joining about a week from the seed date.
   Three of Vikram's reports are already off six working days after that, so his
@@ -244,3 +248,61 @@ All of it is idempotent: running a hook twice changes nothing the second time.
   cancelled after the carry-forward does not re-run it (HR can adjust).
 - Holidays are demo data; HR must replace them with the official list.
 - One general shift per location; rosters and night shifts are out of scope.
+
+## 10. Joining documents (Prompt 2)
+
+Code: `backend/hr/documents.py`, views in `backend/hr/pipeline_views.py`, pages
+`frontend/src/pages/candidate/CandidateOnboardingPage.tsx` and
+`frontend/src/pages/hr/HrCandidatePage.tsx`. Decisions D-93 and D-94.
+
+| Document | Notes |
+| --- | --- |
+| Photo ID | Aadhaar, passport, voter ID or driving licence, with its number (format checked) |
+| Address proof | |
+| PAN card | With the PAN (format checked) |
+| 10th and 12th marksheets | |
+| Degree or provisional certificate | |
+| Previous offer letter and relieving letter | Only when the application form says the candidate has work experience |
+| Bank details | A form: account holder, bank, IFSC (format checked) and account number |
+| Passport photo | |
+
+- **Files:** PDF, JPG or PNG, checked by their bytes, at most 5 MB, stored
+  compressed and encrypted. Opening one is audited and sent with `no-store`.
+- **Numbers:** ID, PAN and account numbers are stored encrypted and shown masked
+  everywhere (last four characters), to HR as well.
+- **Review by HR**, each with **OK**: **Approve**; **Request re-upload** with a
+  reason of at least 10 characters (emailed to the candidate; the earlier file's
+  details are kept); **Will submit after joining** with a reason and a future due
+  date (it becomes a checklist task after Complete onboarding).
+- **Internal movers** (employees hired through an internal job) need no documents.
+- **Seed:** documents in every review state, at least one allowed after joining,
+  and `joiner@demo.example` ready for Complete onboarding.
+
+## 11. Login and work time (Prompt 3)
+
+Code: `backend/hr/worktime.py`, `backend/hr/worktime_views.py`, page `/worktime`. Decisions D-95 and D-96.
+
+- Signing in and out of TalentPath is recorded per session for people with an employee record: start,
+  last token refresh and sign-out. Nothing about place, IP address or device.
+- Per person per IST day: first login, last logout, check-in, check-out, hours (check-out − check-in, or
+  the sign-in span without a check-in), late, early, absent, on leave (half days marked), holiday.
+- Scope: your own days and your direct reports'; admin sees everyone. Filters: dates (up to 62 days),
+  person, department, status (including late and left early). CSV with the same filters.
+
+## 12. Payroll (Prompt 3, calculation only)
+
+Code: `backend/payroll/` (`rules.py` holds every rule and rate), pages `/payroll` and
+`/payroll/payslips/:id`. Decisions D-97 to D-99.
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| Enter pay | The joiner's manager (or admin) | Monthly in-hand pay; the hourly and daily rates are shown before saving with OK |
+| Draft | Automatic | One run per manager per month; recomputed from attendance and leave until finalised |
+| Review | Manager | Adjustment with a reason (audited), approved overtime when the location has it switched on |
+| Finalise | Manager | After the month has ended and with every pay entered, with OK; the month is locked and employees are told |
+| Correction | Manager asks, admin approves | Added to the payslip as its own line; the finalised line never changes |
+| Payslip | Employee | Read only, with the attendance and leave behind it, and a PDF marked as a demo |
+
+Per location settings (HR or admin, `/api/payroll/policies`): working days per month (default 22),
+hours per day (8), overtime on or off (off) and its multiplier (1.0). Amounts are integer paise,
+rounded half up once per amount. Pay is encrypted and seen only by the employee, their manager and admin.

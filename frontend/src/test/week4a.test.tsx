@@ -223,8 +223,8 @@ describe('internal jobs', () => {
     jobs: [{ ...mapJob, audience: 'internal', applied: false, own_department: true }],
     applications: [],
     rule: {
-      stage: 'interview',
-      text: 'Your reporting manager is told only if your application reaches the Interview stage. Nobody is told when you apply, and your application is screened like any other.',
+      stage: 'technical',
+      text: 'Your reporting manager is told only if your application reaches the Technical interview stage. Nobody is told when you apply, and your application is screened like any other.',
       manager: 'Vikram Natarajan',
     },
     has_resume: true,
@@ -238,7 +238,7 @@ describe('internal jobs', () => {
     });
     renderApp('/internal-jobs', 'employee');
     const rule = await screen.findByRole('heading', { name: 'Before you apply' });
-    expect(rule.parentElement).toHaveTextContent('reaches the Interview stage');
+    expect(rule.parentElement).toHaveTextContent('reaches the Technical interview stage');
     expect(screen.getByText(/Your reporting manager is Vikram Natarajan/)).toBeInTheDocument();
     expect(await axeViolations()).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Apply for Platform Engineer' }));
@@ -268,7 +268,7 @@ describe('analytics', () => {
       {
         key: 'funnel',
         title: 'Funnel conversion',
-        summary: '5 applications: 60% reached Interview and 40% were hired.',
+        summary: '5 applications: 60% reached Technical interview and 40% became employees.',
         chart: { type: 'bar', x: 'stage', series: [{ key: 'reached', label: 'Applications' }] },
         columns: [
           { key: 'stage', label: 'Stage' },
@@ -277,7 +277,7 @@ describe('analytics', () => {
         ],
         rows: [
           { stage: 'Applied', reached: 5, conversion: null },
-          { stage: 'Screening', reached: 4, conversion: 80 },
+          { stage: 'Shortlisted', reached: 4, conversion: 80 },
         ],
         note: '',
       },
@@ -287,17 +287,17 @@ describe('analytics', () => {
   it('every chart has a summary, a table view and a CSV export', async () => {
     mockRoutes({ ...api, '/api/analytics/hiring': report });
     renderApp('/analytics', 'recruiter');
-    expect(await screen.findByTestId('summary-funnel')).toHaveTextContent('60% reached Interview');
+    expect(await screen.findByTestId('summary-funnel')).toHaveTextContent('60% reached Technical interview');
     await userEvent.click(screen.getByRole('button', { name: 'Table' }));
     const table = screen.getByRole('table', { name: 'Funnel conversion' });
-    expect(within(table).getByRole('rowheader', { name: 'Screening' })).toBeInTheDocument();
+    expect(within(table).getByRole('rowheader', { name: 'Shortlisted' })).toBeInTheDocument();
     expect(within(table).getByText('–')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CSV of Funnel conversion' })).toHaveAttribute('href', '/api/analytics/hiring/funnel.csv');
     expect(screen.queryByRole('button', { name: 'People' })).not.toBeInTheDocument(); // HR only
     expect(await axeViolations()).toEqual([]);
   });
 
-  it('hr_admin can switch to people analytics and filter by department', async () => {
+  it('hr can switch to people analytics and filter by department', async () => {
     const fetchMock = mockRoutes({
       ...api,
       '/api/analytics/hiring': { ...report, scope: 'all' },
@@ -323,15 +323,11 @@ describe('analytics', () => {
 });
 
 describe('for recruiters', () => {
-  it('has one h1, no logos, plain company names and numbers from the repository', async () => {
+  it('has one h1, names no real company and shows numbers from the repository', async () => {
     mockRoutes({ ...api });
     renderApp('/for-recruiters');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(document.querySelectorAll('main img')).toHaveLength(0);
-    for (const name of ['Phenom', 'TurboHire', 'Darwinbox', 'Keka']) {
-      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
-    }
-    expect(screen.getByText(/not affiliated with, endorsed by or connected to/)).toBeInTheDocument();
+    for (const name of ['Phenom', 'TurboHire', 'Darwinbox', 'Keka']) expect(document.body.textContent).not.toContain(name);
     expect(screen.getByTestId('fact-Backend test functions')).toHaveTextContent(String(facts.tests.backend));
     expect(screen.getByTestId('fact-Permission actions')).toHaveTextContent(String(facts.policy.actions));
     const matching = facts.evaluations.matching.holdout;

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
-import { EmptyState, PageHeader, PageLoader, StatTile, StatusBadge, buttonClass } from '@/components/ui';
+import { EmptyState, ErrorNote, PageHeader, PageLoader, StatTile, StatusBadge, buttonClass } from '@/components/ui';
+import { CountUp } from '@/components/motion';
 import { api } from '@/lib/api';
 import { firstName } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -36,12 +37,13 @@ export function StaffOverview({ role }: { role: keyof typeof TITLES }) {
         }
       />
       {summary.isPending && <PageLoader />}
+      {summary.isError && <ErrorNote onRetry={() => void summary.refetch()}>We could not load your overview.</ErrorNote>}
       {s && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Open jobs" value={s.jobs_by_status?.open ?? 0} />
           <StatTile label="Applications" value={s.applications_total ?? 0} />
           <StatTile label="New (not yet screened)" value={s.applications_by_status?.applied ?? 0} />
-          <StatTile label="In interviews" value={s.applications_by_status?.interview ?? 0} />
+          <StatTile label="In interviews" value={(s.applications_by_status?.technical ?? 0) + (s.applications_by_status?.hr_round ?? 0)} />
         </div>
       )}
       {s?.users_by_role && (
@@ -51,9 +53,11 @@ export function StaffOverview({ role }: { role: keyof typeof TITLES }) {
           </h2>
           <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {Object.entries(s.users_by_role).map(([r, n]) => (
-              <div key={r} className="glass rounded-xl2 p-4">
+              <div key={r} className="glass lift rounded-xl2 p-4">
                 <dt className="text-sm capitalize text-muted">{r.replace('_', ' ')}</dt>
-                <dd className="font-display text-2xl font-semibold">{n}</dd>
+                <dd className="font-display text-2xl font-semibold tabular-nums">
+                  <CountUp value={n} />
+                </dd>
               </div>
             ))}
           </dl>
@@ -70,6 +74,7 @@ export function StaffOverview({ role }: { role: keyof typeof TITLES }) {
             </Link>
           )}
         </div>
+        {jobs.isError && <ErrorNote onRetry={() => void jobs.refetch()}>We could not load the latest jobs.</ErrorNote>}
         {jobs.data?.results.length === 0 && <EmptyState title="No jobs yet" />}
         <ul className="grid gap-3 md:grid-cols-2">
           {jobs.data?.results.map((job) => (

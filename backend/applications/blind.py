@@ -4,10 +4,8 @@ from django.utils import timezone
 
 from core.audit import audit
 
-from .models import ApplicationStatus as S
+from .pipeline import STAGE_INDEX as STAGE_ORDER  # noqa: E402  (identity shows from the reveal stage on)
 from .redact import redact
-
-STAGE_ORDER = {S.APPLIED: 0, S.SCREENING: 1, S.INTERVIEW: 2, S.OFFER: 3, S.HIRED: 4}
 
 
 def is_blind(application) -> bool:

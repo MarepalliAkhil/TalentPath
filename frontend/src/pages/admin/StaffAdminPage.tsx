@@ -379,7 +379,7 @@ export function StaffAdminPage() {
         />
       </div>
       {users.isPending && <PageLoader />}
-      <div className="glass overflow-x-auto rounded-xl2">
+      <div className="glass overflow-x-auto rounded-xl2" role="region" aria-label="People (scrolls sideways)" tabIndex={0}>
         <table className="w-full min-w-[44rem] text-left text-sm">
           <caption className="sr-only">Accounts</caption>
           <thead className="text-muted">

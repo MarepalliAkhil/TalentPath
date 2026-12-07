@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { TOUR_START_EVENT } from '@/lib/tours';
 import { useAuth } from '@/auth/AuthContext';
 import { initials } from '@/lib/format';
 import { Icon } from './Icon';
@@ -61,12 +62,12 @@ export function ProfileMenu() {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 items-center gap-2 rounded-full border border-ink/10 bg-white/80 py-1 pl-1 pr-3 text-sm font-medium text-ink hover:border-primary"
+        className="glass-pill flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-medium text-ink hover:border-primary"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white" aria-hidden="true">
           {initials(user.full_name)}
         </span>
-        <span className="hidden sm:inline">{user.full_name}</span>
+        <span className="hidden whitespace-nowrap sm:inline">{user.full_name}</span>
         <span className="sr-only">Account menu for {user.full_name}</span>
       </button>
       {open && (
@@ -76,7 +77,7 @@ export function ProfileMenu() {
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKey}
-          className="glass absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-xl p-1 shadow-lift"
+          className="glass-strong absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl p-1 shadow-lift"
         >
           <Link
             role="menuitem"
@@ -86,6 +87,17 @@ export function ProfileMenu() {
           >
             <Icon name="user" className="h-4 w-4" /> Profile
           </Link>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              close(false);
+              window.dispatchEvent(new Event(TOUR_START_EVENT));
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-ink hover:bg-primary-soft focus:bg-primary-soft focus:outline-none"
+          >
+            <Icon name="sparkle" className="h-4 w-4" /> Take the tour again
+          </button>
           <button
             role="menuitem"
             type="button"

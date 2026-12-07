@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
-import { PageHeader, PageLoader, StatTile, buttonClass } from '@/components/ui';
+import { ErrorNote, PageHeader, PageLoader, StatTile, buttonClass } from '@/components/ui';
+import { CountUp } from '@/components/motion';
 import { api } from '@/lib/api';
 import { firstName } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -36,6 +37,7 @@ export function AdminOverview() {
         }
       />
       {summary.isPending && <PageLoader />}
+      {summary.isError && <ErrorNote onRetry={() => void summary.refetch()}>We could not load the overview.</ErrorNote>}
       {s && (
         <>
           <section aria-labelledby="accounts-heading">
@@ -44,9 +46,11 @@ export function AdminOverview() {
             </h2>
             <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {Object.keys(ROLE_LABELS).map((role) => (
-                <div key={role} className="glass rounded-xl2 p-4">
+                <div key={role} className="glass lift rounded-xl2 p-4">
                   <dt className="text-sm text-muted">{ROLE_LABELS[role]}</dt>
-                  <dd className="font-display text-2xl font-semibold">{s.users_by_role?.[role] ?? 0}</dd>
+                  <dd className="font-display text-2xl font-semibold tabular-nums">
+                    <CountUp value={s.users_by_role?.[role] ?? 0} />
+                  </dd>
                 </div>
               ))}
             </dl>

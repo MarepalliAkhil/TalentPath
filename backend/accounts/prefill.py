@@ -109,7 +109,8 @@ def experience_rows(lines: list[str]) -> list[dict]:
     for line in lines:
         dates = DATE_RANGE_RE.search(line)
         if dates:
-            head = line[: dates.start()].strip(" ,|–—-")
+            # "Engineer, Acme (2022 - present)": drop the bracket left before the dates too.
+            head = line[: dates.start()].strip(" ,|–—-([")
             parts = [p.strip() for p in re.split(r",| at | \| ", head) if p.strip()]
             rows.append(
                 {

@@ -737,7 +737,6 @@ def cancel(leave, actor, request=None, now=None) -> LeaveRequest:
             title=f"Leave cancelled: {leave.employee.name}, {nice_date(leave.start)}",
             body="Nothing to approve any more.",
             link="/leave/approvals",
-            email=False,
         )
     audit(request, "leave.cancelled", actor=actor, target=leave)
     return leave

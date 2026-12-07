@@ -96,7 +96,7 @@ function SkillsSection() {
       </div>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => (
-          <li key={s.id} className="rounded-xl bg-white/70 p-3 text-sm">
+          <li key={s.id} className="rounded-xl bg-white p-3 text-sm">
             <p className="font-semibold text-ink">{s.name}</p>
             <p className="text-xs text-muted">{s.category}</p>
             {s.synonyms.length > 0 && (
@@ -146,11 +146,11 @@ function CompaniesSection() {
       <p className="text-sm text-muted">Fictional companies only. Jobs show the company's story, benefits and hiring process.</p>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {list.data?.map((c) => (
-          <li key={c.id} className="flex items-start justify-between gap-3 rounded-xl bg-white/70 p-3 text-sm">
+          <li key={c.id} className="flex items-start justify-between gap-3 rounded-xl bg-white p-3 text-sm">
             <span className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-snow"
                 style={{ background: c.logo_color }}
               >
                 {c.logo_initials}

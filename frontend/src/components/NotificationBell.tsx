@@ -14,11 +14,7 @@ export function NotificationBell() {
   const count = data?.unread_count ?? 0;
   const label = count ? `Notifications, ${count} unread` : 'Notifications';
   return (
-    <Link
-      to="/notifications"
-      aria-label={label}
-      className="relative flex h-11 w-11 items-center justify-center rounded-full border border-ink/10 bg-white/80 text-ink hover:border-primary hover:text-primary-strong"
-    >
+    <Link to="/notifications" aria-label={label} className="icon-btn relative">
       <Icon name="bell" />
       {count > 0 && (
         <span

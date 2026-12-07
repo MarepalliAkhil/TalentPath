@@ -63,7 +63,18 @@ def test_seed_week2_pipeline_spread():
     counts = [job.applications.count() for job in Job.objects.public()]
     assert min(counts) >= 5 and max(counts) <= 15
     statuses = Counter(Application.objects.values_list("status", flat=True))
-    assert {"applied", "screening", "interview", "offer", "rejected", "withdrawn"} <= set(statuses)
+    assert {
+        "applied",
+        "shortlisted",
+        "assignment",
+        "technical",
+        "selected",
+        "hr_round",
+        "offer",
+        "onboarding",
+        "rejected",
+        "withdrawn",
+    } <= set(statuses)
     assert (
         Application.objects.filter(status="rejected").exclude(rejection_reason="").count()
         == statuses["rejected"]
@@ -89,7 +100,10 @@ def test_seed_week3_interviews_offers_and_hira_history():
 
     call_command("seed")
     assert InterviewPlan.objects.count() == Job.objects.count()
-    assert all(plan.rounds.count() == 4 for plan in InterviewPlan.objects.all())
+    assert all(
+        sorted(plan.rounds.values_list("stage", flat=True)) == ["hr", "technical"]
+        for plan in InterviewPlan.objects.all()
+    )
     assert InterviewerProfile.objects.filter(skills__isnull=False).distinct().count() >= 10
     statuses = Counter(Interview.objects.values_list("status", flat=True))
     assert statuses["completed"] and statuses["scheduled"] and statuses["pending"]
@@ -107,7 +121,7 @@ def test_seed_week3_interviews_offers_and_hira_history():
     assert briefing["counts"]["interview_scheduled"] > 0 and briefing["needs_you_count"] > 0
     assert HiraActivity.objects.filter(reason_code="seed_history").exists()
     demo = User.objects.get(email="candidate@demo.example")
-    assert [final_round_passed(a) for a in demo.applications.filter(status="interview")] == [True]
+    assert [final_round_passed(a) for a in demo.applications.filter(status="technical")] == [True]
     employee = User.objects.get(email="employee@demo.example")
     assert (
         Interview.objects.filter(assignments__interviewer=employee, status="completed")
@@ -148,7 +162,7 @@ def test_seed_week3b_people_leave_attendance_and_hire_demo():
     assert telangana.filter(name__icontains="Telangana").exists()
     assert all("verify" in h.note for h in Holiday.objects.all())
     demo = Offer.objects.get(application__candidate__email="joiner@demo.example")
-    assert demo.status == OfferStatus.ACCEPTED and demo.application.status == "offer"
+    assert demo.status == OfferStatus.ACCEPTED and demo.application.status == "onboarding"
 
     # Idempotent: a second run adds no people, leave or attendance.
     def counts():
@@ -179,3 +193,70 @@ def test_seed_week4a_audiences_sources_profiles_and_mobility():
     # The timeline is spread out, so stage times are not all zero.
     stage = metrics.hiring_report(User.objects.get(email="hr@demo.example"), metrics.parse_filters({}))[1]
     assert any(row["median"] for row in stage["rows"])
+
+
+@pytest.mark.django_db
+def test_seed_prompt2_assignments_hr_rounds_and_documents():
+    from collections import Counter
+
+    from assessments.models import AssignmentAttempt, JobAssignment
+    from hr.models import OnboardingDocument
+    from interviews.models import Interview
+
+    call_command("seed")
+    attempts = Counter(AssignmentAttempt.objects.values_list("status", flat=True))
+    assert {"scheduled", "submitted", "missed"} <= set(attempts)
+    submitted = AssignmentAttempt.objects.filter(status="submitted")
+    assert submitted.exclude(percent=None).count() == submitted.count()
+    assert submitted.filter(tab_switches__gt=0).exists() and submitted.filter(paste_events__gt=0).exists()
+    assert submitted.exclude(review_marks={}).exists()  # reviewed short answers
+    assert any(
+        a.status == "submitted" and a.application.status == "assignment" and not a.review_marks
+        for a in submitted.select_related("application")
+    ), "some short answers wait for review"
+    assert JobAssignment.objects.count() >= Job.objects.open().count()
+    demo = AssignmentAttempt.objects.get(
+        application__candidate__email="candidate@demo.example", application__status="assignment"
+    )
+    from django.utils import timezone
+
+    assert demo.status == "scheduled" and demo.window_start <= timezone.now() < demo.window_end
+    hr_round = Interview.objects.filter(round__stage="hr")
+    assert (
+        hr_round.filter(status="completed").exists()
+        and hr_round.filter(status__in=["pending", "scheduled"]).exists()
+    )
+    assert Application.objects.filter(status="hr_round", hr_outcome="").exists()
+    assert Application.objects.filter(status="hr_round", hr_outcome="passed").exists()
+    docs = Counter(OnboardingDocument.objects.values_list("status", flat=True))
+    assert {"pending", "submitted", "approved", "reupload", "excused"} <= set(docs)
+    excused = OnboardingDocument.objects.filter(status="excused").first()
+    assert excused.reason and excused.due_on
+    joiner = Application.objects.get(candidate__email="joiner@demo.example")
+    assert joiner.status == "onboarding"
+    assert all(d.status in ("approved", "excused") for d in joiner.documents.all())
+
+
+@pytest.mark.django_db
+def test_seed_prompt3_login_times_pay_and_payroll():
+    from hr.models import LoginSession
+    from payroll.models import PayProfile, PayrollCorrection, PayrollLine, PayrollRun
+
+    call_command("seed")
+    assert LoginSession.objects.filter(ended_at__isnull=False).exists()
+    assert LoginSession.objects.filter(ended_at__isnull=True).exists()  # some never signed out
+    assert PayProfile.objects.count() >= 20
+    from hr.models import Employee
+
+    assert Employee.objects.filter(
+        pay_profile__isnull=True, user__is_active=True
+    ).exists()  # new joiners wait
+    statuses = set(PayrollRun.objects.values_list("status", flat=True))
+    assert statuses == {"draft", "finalised"}
+    mine = PayrollLine.objects.filter(employee__user__email="employee@demo.example", run__status="finalised")
+    assert mine.count() == 2 and all(line.data["net"] > 0 for line in mine)
+    assert PayrollCorrection.objects.filter(status="pending").count() == 1
+    assert any(line.adjustment_paise for line in PayrollLine.objects.all())
+    before = (LoginSession.objects.count(), PayProfile.objects.count(), PayrollRun.objects.count())
+    call_command("seed")
+    assert (LoginSession.objects.count(), PayProfile.objects.count(), PayrollRun.objects.count()) == before

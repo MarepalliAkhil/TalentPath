@@ -2,21 +2,25 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '@/auth/AuthContext';
+import { WhenVisible } from '@/components/motion';
 import { Button, ErrorNote, PageHeader, PageLoader, SelectField, TextField } from '@/components/ui';
 import { api, qs } from '@/lib/api';
-import { brand } from '@/lib/brand';
 import type { AnalyticsReport, Section } from '@/lib/growth';
-import { useDocumentTitle, useMediaQuery } from '@/lib/hooks';
+import { useStill } from '@/lib/appearance';
+import { useDocumentTitle } from '@/lib/hooks';
 
-const COLORS = [brand.colors.primary, brand.colors.accent, brand.colors.inkSoft];
+// Theme colours (CSS variables), so charts read well in light and dark mode.
+const COLORS = ['rgb(var(--c-primary))', 'rgb(var(--c-accent))', 'rgb(var(--c-indigo))'];
+const GRID = 'rgb(var(--c-ink) / 0.12)';
+const TICK = 'rgb(var(--c-muted))';
 
 function cell(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return '–';
   return String(value);
 }
 
-function ChartBlock({ section }: { section: Section }) {
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+export function ChartBlock({ section }: { section: Section }) {
+  const reduced = useStill();
   const chart = section.chart!;
   const data = section.rows.map((row) =>
     Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' || v === null ? v : String(v)])),
@@ -24,45 +28,47 @@ function ChartBlock({ section }: { section: Section }) {
   const common = { data, margin: { top: 8, right: 8, bottom: 8, left: -16 } };
   return (
     <figure>
-      <div className="h-64 w-full" role="img" aria-label={`${section.title}: ${section.summary} Switch to the table for exact numbers.`}>
-        <ResponsiveContainer width="100%" height="100%">
-          {chart.type === 'line' ? (
-            <LineChart {...common}>
-              <CartesianGrid strokeDasharray="3 3" stroke={brand.colors.canvasDeep} />
-              <XAxis dataKey={chart.x} tick={{ fontSize: 11, fill: brand.colors.muted }} />
-              <YAxis tick={{ fontSize: 11, fill: brand.colors.muted }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              {chart.series.map((s, i) => (
-                <Line
-                  key={s.key}
-                  dataKey={s.key}
-                  name={s.label}
-                  stroke={COLORS[i % COLORS.length]}
-                  strokeWidth={2}
-                  isAnimationActive={!reduced}
-                />
-              ))}
-            </LineChart>
-          ) : (
-            <BarChart {...common}>
-              <CartesianGrid strokeDasharray="3 3" stroke={brand.colors.canvasDeep} />
-              <XAxis dataKey={chart.x} tick={{ fontSize: 11, fill: brand.colors.muted }} interval={0} />
-              <YAxis tick={{ fontSize: 11, fill: brand.colors.muted }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              {chart.series.map((s, i) => (
-                <Bar key={s.key} dataKey={s.key} name={s.label} fill={COLORS[i % COLORS.length]} isAnimationActive={!reduced} />
-              ))}
-            </BarChart>
-          )}
-        </ResponsiveContainer>
-      </div>
+      <WhenVisible className="h-64 w-full">
+        <div className="h-64 w-full" role="img" aria-label={`${section.title}: ${section.summary} Switch to the table for exact numbers.`}>
+          <ResponsiveContainer width="100%" height="100%">
+            {chart.type === 'line' ? (
+              <LineChart {...common}>
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID} />
+                <XAxis dataKey={chart.x} tick={{ fontSize: 11, fill: TICK }} />
+                <YAxis tick={{ fontSize: 11, fill: TICK }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {chart.series.map((s, i) => (
+                  <Line
+                    key={s.key}
+                    dataKey={s.key}
+                    name={s.label}
+                    stroke={COLORS[i % COLORS.length]}
+                    strokeWidth={2}
+                    isAnimationActive={!reduced}
+                  />
+                ))}
+              </LineChart>
+            ) : (
+              <BarChart {...common}>
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID} />
+                <XAxis dataKey={chart.x} tick={{ fontSize: 11, fill: TICK }} interval={0} />
+                <YAxis tick={{ fontSize: 11, fill: TICK }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {chart.series.map((s, i) => (
+                  <Bar key={s.key} dataKey={s.key} name={s.label} fill={COLORS[i % COLORS.length]} isAnimationActive={!reduced} />
+                ))}
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+      </WhenVisible>
     </figure>
   );
 }
 
-function TableBlock({ section }: { section: Section }) {
+export function TableBlock({ section }: { section: Section }) {
   return (
     <div className="overflow-x-auto" role="region" aria-label={`${section.title} table`} tabIndex={0}>
       <table className="w-full text-left text-sm">
@@ -184,7 +190,7 @@ export function AnalyticsPage() {
         </SelectField>
       </form>
       {query.isPending && <PageLoader />}
-      {query.isError && <ErrorNote>We could not load analytics. Check the dates.</ErrorNote>}
+      {query.isError && <ErrorNote onRetry={() => void query.refetch()}>We could not load analytics. Check the dates.</ErrorNote>}
       {query.data && (
         <div className="grid gap-4 lg:grid-cols-2">
           {query.data.sections.map((s) => (

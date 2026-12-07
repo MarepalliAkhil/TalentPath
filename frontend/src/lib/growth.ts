@@ -71,7 +71,7 @@ export interface NextRole {
 export interface InternalJobs {
   jobs: (MapJob & { applied: boolean; own_department: boolean })[];
   applications: { id: string; job: string; status: string; status_label: string; applied_at: string }[];
-  rule: { stage: 'interview' | 'offer'; text: string; manager: string | null };
+  rule: { stage: 'technical' | 'offer'; text: string; manager: string | null };
   has_resume: boolean;
 }
 

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /*
  * Week 4A against fresh demo data (python manage.py seed --reset): the candidate's skill-gap map,
- * an employee applying internally, hr_admin analytics, and the public For recruiters page with a
+ * an employee applying internally, HR analytics, and the public For recruiters page with a
  * demo button (only when the backend runs with DEMO_MODE=true, as in backend/.env.example).
  */
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo@Pass2026';
@@ -56,7 +56,7 @@ test('employee applies internally after reading the manager rule', async ({ page
   await signIn(page, 'employee@demo.example');
   await page.goto('/internal-jobs');
   await expect(page.getByRole('heading', { level: 1, name: 'Internal jobs' })).toBeVisible();
-  await expect(page.getByText(/reaches the Interview stage/).first()).toBeVisible();
+  await expect(page.getByText(/reaches the Technical interview stage/).first()).toBeVisible();
   const apply = page.getByRole('button', { name: 'Apply for Engineering Manager, Platform Services' });
   test.skip((await apply.count()) === 0, 'Already applied (run: python manage.py seed --reset)');
   await apply.click();
@@ -90,10 +90,25 @@ test('the For recruiters page is public, accessible and can start the demo', asy
   await page.getByRole('link', { name: 'For recruiters' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'For recruiters' })).toBeVisible();
   await expect(page).toHaveTitle(/For recruiters/);
-  await expect(page.locator('main img')).toHaveCount(0);
-  for (const name of ['Phenom', 'TurboHire', 'Darwinbox', 'Keka']) {
-    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
-  }
+  // Prompt 4: generic for any company. No real company is named anywhere on the page or in its meta tags.
+  const text = `${await page.locator('body').innerText()} ${await page.locator('head').innerHTML()}`;
+  for (const name of ['Phenom', 'TurboHire', 'Darwinbox', 'Keka', 'Workday', 'Naukri']) expect(text).not.toContain(name);
+  const sections = [
+    'About the project',
+    'How it works for each role',
+    'About HIRA',
+    'Try it',
+    'How it is built',
+    'Honest limits',
+    'About me',
+    'Contact',
+  ];
+  for (const name of sections) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'On this page' });
+  expect(await menu.getByRole('link').allInnerTexts()).toEqual(sections);
+  await menu.getByRole('link', { name: 'Contact' }).click();
+  await expect(menu.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'location');
+  await expect(page.getByRole('form', { name: 'Contact form' })).toBeVisible();
   await expectAccessible(page);
   const config = (await (await page.request.get('/api/demo/config')).json()) as { demo_mode: boolean };
   test.skip(!config.demo_mode, 'DEMO_MODE is off on this backend');

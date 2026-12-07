@@ -9,6 +9,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from accounts.models import Role, User
 from applications.blind import is_blind
 from applications.models import ApplicationStatus as S
+from applications.pipeline import NotYourStage, controls
 from applications.services import staff_visible_applications
 from core.audit import audit
 from core.utils import IgnoreClientContentNegotiation
@@ -25,6 +26,7 @@ from .models import (
     InterviewRound,
     InterviewStatus,
     Mode,
+    RoundStage,
     SlotStatus,
 )
 from .plans import clean_block, clean_working_hours, parse_moment, update_plan
@@ -45,6 +47,8 @@ def round_dict(round_, with_pool: bool = True) -> dict:
         "duration_minutes": round_.duration_minutes,
         "mode": round_.mode,
         "mode_label": Mode(round_.mode).label,
+        "stage": round_.stage,
+        "stage_label": RoundStage(round_.stage).label,
         "interviewers_needed": round_.interviewers_needed,
     }
     if with_pool:
@@ -343,20 +347,28 @@ class ApplicationInterviewsView(CatchUpMixin, PolicyAPIView):
                 "hira_enabled": plan.hira_enabled,
                 "rounds": rounds,
                 "final_round_passed": coordinator.final_round_passed(application),
-                "can_schedule": request.user.role in (Role.RECRUITER, Role.HR)
-                and application.status == S.INTERVIEW,
+                "technical_passed": coordinator.stage_passed(application, RoundStage.TECHNICAL),
+                "hr_round_passed": coordinator.stage_passed(application, RoundStage.HR),
+                "stage": coordinator.current_stage(application),
+                "can_schedule": application.status in (S.TECHNICAL, S.HR_ROUND)
+                and controls(request.user, application),
                 "offer": offer_brief(offer) if offer else None,
             }
         )
 
 
 def _editable_application(request, pk):
+    """Technical interviews belong to the job's recruiter, the HR round to HR (Prompt 2)."""
     qs = staff_visible_applications(request.user)
     if request.user.role == Role.RECRUITER:
         qs = qs.filter(job__created_by=request.user)
     application = get_object_or_404(qs, pk=pk)
-    if application.status != S.INTERVIEW:
-        raise ValidationError({"application": "Interviews are scheduled at the Interview stage."})
+    if application.status not in (S.TECHNICAL, S.HR_ROUND):
+        raise ValidationError(
+            {"application": "Interviews are scheduled at the Technical interview and HR round stages."}
+        )
+    if not controls(request.user, application):
+        raise NotYourStage("The technical interview is scheduled by the job's recruiter, the HR round by HR.")
     return application
 
 
@@ -391,11 +403,16 @@ class ManualScheduleView(PolicyAPIView):
             if data.get("round_id")
             else None
         )
-        if round_ is None:
-            raise ValidationError({"round_id": "Choose a round from this job's plan."})
+        if round_ is None or round_.stage != coordinator.current_stage(application):
+            raise ValidationError({"round_id": "Choose a round of the stage this candidate is in."})
         start = parse_moment(data.get("starts_at"), "starts_at")
         interview = coordinator.schedule_manually(
-            application, round_, start, data.get("interviewer_ids") or [], request.user
+            application,
+            round_,
+            start,
+            data.get("interviewer_ids") or [],
+            request.user,
+            meeting_link=str(data.get("meeting_link") or ""),
         )
         return Response(interview_dict(interview, request.user), status=status.HTTP_201_CREATED)
 
@@ -564,3 +581,21 @@ class ScorecardView(CatchUpMixin, PolicyAPIView):
         interview.refresh_from_db()
         coordinator.after_scorecard(interview)
         return Response(scorecards.card_dict(card), status=status.HTTP_201_CREATED)
+
+
+class MeetingLinkView(PolicyAPIView):
+    """Paste a real Google Meet, Teams or Zoom link in place of the placeholder (Prompt 2)."""
+
+    policy_action = "interviews.link"
+
+    def post(self, request, pk):
+        interview = get_object_or_404(
+            Interview.objects.select_related("application", "application__job", "round"), pk=pk
+        )
+        application = get_object_or_404(staff_visible_applications(request.user), pk=interview.application_id)
+        if not controls(request.user, application):
+            raise NotYourStage("Only the person running this stage can change the meeting link.")
+        coordinator.set_meeting_link(
+            interview, str(request.data.get("meeting_link") or ""), request.user, request
+        )
+        return Response(interview_dict(interview, request.user))

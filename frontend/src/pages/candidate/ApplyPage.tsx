@@ -17,6 +17,7 @@ import {
 } from '@/lib/applyForm';
 import type { ExperienceRow, PublicJob } from '@/lib/types';
 import { NotFoundPage } from '../public/NotFoundPage';
+import { Icon } from '@/components/Icon';
 
 function Progress({ step }: { step: number }) {
   return (
@@ -25,11 +26,22 @@ function Progress({ step }: { step: number }) {
         Step {step + 1} of {STEPS.length}: {STEPS[step]}
       </p>
       <div className="h-2 overflow-hidden rounded-full bg-canvas-deep" aria-hidden="true">
-        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        {/* Fills with a transform (no layout animation). */}
+        <div
+          className="h-full w-full origin-left rounded-full bg-gradient-to-r from-primary to-indigo transition-transform duration-300 ease-out"
+          style={{ transform: `scaleX(${(step + 1) / STEPS.length})` }}
+        />
       </div>
-      <ol className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 text-xs text-muted sm:flex">
+      <ol className="mt-3 hidden flex-wrap gap-2 text-xs text-muted sm:flex">
         {STEPS.map((label, i) => (
-          <li key={label} aria-current={i === step ? 'step' : undefined} className={i === step ? 'font-semibold text-primary-strong' : ''}>
+          <li
+            key={label}
+            aria-current={i === step ? 'step' : undefined}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
+              i === step ? 'bg-primary-soft font-semibold text-primary-strong' : i < step ? 'text-ink-soft' : ''
+            }`}
+          >
+            {i < step && <Icon name="check" className="h-3.5 w-3.5 text-success" />}
             {i + 1}. {label}
           </li>
         ))}
@@ -299,7 +311,7 @@ export function ApplicationWizard({ job, ctx, onDone }: { job: PublicJob; ctx: A
                 const setRole = (patch: Partial<ExperienceRow>) =>
                   set('experience', { roles: form.experience.roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
                 return (
-                  <div key={i} className="grid gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 sm:grid-cols-2">
+                  <div key={i} className="grid gap-3 rounded-xl border border-ink/10 bg-white p-3 sm:grid-cols-2">
                     <TextField
                       label={`Company (role ${i + 1})`}
                       value={role.company}
@@ -486,7 +498,7 @@ export function ApplicationWizard({ job, ctx, onDone }: { job: PublicJob; ctx: A
                 aria-invalid={err('resume') ? true : undefined}
                 aria-describedby="apply-resume-hint"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="block w-full rounded-xl border border-dashed border-ink/25 bg-white/80 p-3 text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
+                className="block w-full rounded-xl border border-dashed border-ink/25 bg-white p-3 text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
               />
               <p id="apply-resume-hint" className="text-xs text-muted">
                 PDF or DOCX, up to 5 MB. We check the file itself and store it encrypted.

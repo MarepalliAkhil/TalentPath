@@ -83,7 +83,7 @@ export interface StaffJob {
   created_by: Ref;
   hiring_manager: Ref | null;
   blind_screening: boolean;
-  reveal_stage: 'interview' | 'offer';
+  reveal_stage: 'technical' | 'offer';
   audience?: 'both' | 'external' | 'internal';
   audience_label?: string;
   company?: CompanyBrief | null;
@@ -118,6 +118,19 @@ export interface CandidateApplication {
   job: { slug: string; title: string; department: string; location: string; is_open: boolean };
   cover_note?: string;
   events?: AppEvent[];
+  /** Prompt 2: the assignment window and link (never a score), and whether documents are due. */
+  assignment?: CandidateAssignment | null;
+  onboarding?: boolean;
+}
+
+export interface CandidateAssignment {
+  state: 'before' | 'open' | 'in_progress' | 'submitted' | 'missed' | 'closed';
+  window_start: string;
+  window_end: string;
+  window_label: string;
+  duration_minutes: number;
+  submitted_at: string | null;
+  link: string | null;
 }
 
 export type Band = 'strong' | 'good' | 'partial' | 'low';
@@ -177,6 +190,10 @@ export interface StaffApplication {
   };
   job: { id: string; title: string; slug: string };
   allowed_transitions: string[];
+  /** Every one-button action this person can take now (Prompt 2). `via` ones have their own form. */
+  actions: StageAction[];
+  /** Who runs the current stage: the job's recruiter until Selected, HR after. */
+  stage_owner: 'recruiter' | 'hr' | null;
   fit: Fit | null;
   skills: { slug: string; name: string; section: string }[];
   rejection_reason?: string;
@@ -189,6 +206,12 @@ export interface StaffApplication {
   revealed?: { at: string; reason: string } | null;
   reveal_stage?: string;
   candidate_details?: CandidateDetails | null;
+}
+
+export interface StageAction {
+  status: string;
+  label: string;
+  via: boolean;
 }
 
 export interface BoardColumn {
@@ -440,6 +463,9 @@ export interface InterviewRound {
   duration_minutes: number;
   mode: InterviewMode;
   mode_label: string;
+  /** Prompt 2: the recruiter's technical interview or HR's HR round. */
+  stage?: 'technical' | 'hr';
+  stage_label?: string;
   interviewers_needed: number;
   pool?: Person[];
 }
@@ -545,6 +571,9 @@ export interface ApplicationInterviews {
     summary: ScorecardSummary | null;
   }[];
   final_round_passed: boolean;
+  technical_passed?: boolean;
+  hr_round_passed?: boolean;
+  stage?: 'technical' | 'hr' | null;
   can_schedule: boolean;
   offer: OfferBrief | null;
 }
@@ -605,9 +634,11 @@ export interface StaffOffer extends OfferBrief {
   decline_reason: string;
   revoke_reason: string;
   has_letter: boolean;
-  actions: Record<'edit' | 'submit' | 'approve' | 'reject' | 'send' | 'revoke', boolean> & { hire?: boolean };
-  /** Week 3B: set once the one-click hire has run. */
+  actions: Record<'edit' | 'submit' | 'approve' | 'reject' | 'send' | 'revoke', boolean> & { onboarding?: boolean };
+  /** Set once onboarding is complete (the week 3B hire service ran). */
   hired?: { employee: string; code: string; joined_on: string } | null;
+  /** HR's page for this candidate (documents and Complete onboarding). */
+  pipeline_link?: string | null;
 }
 
 export interface CandidateOffer extends OfferBrief {
@@ -636,11 +667,21 @@ export interface HiraItem {
   needs_you?: boolean;
 }
 
+export interface HiraReportItem {
+  key: string;
+  label: string;
+  count: number;
+  link: string;
+}
+
 export interface HiraBriefing {
   since: string;
   counts: Record<string, number>;
   needs_you_count: number;
   needs_you: HiraItem[];
+  /** Prompt 3: the role report (recruiter, HR, manager); counts only. */
+  report?: { role: string; title: string; items: HiraReportItem[]; text: string } | null;
+  activity?: string;
   message: string;
   spoken: string;
 }
@@ -670,4 +711,212 @@ export interface ScheduleLink {
   expires_at: string;
   hold_minutes: number;
   simulated: boolean;
+}
+
+// ------------------------------------------------------------------ Prompt 2: assignment round
+export type QuestionKind2 = 'mcq' | 'msq' | 'short' | 'code';
+
+export interface AssignmentQuestion {
+  id: string;
+  kind: QuestionKind2;
+  section: string;
+  prompt: string;
+  marks: number;
+  options?: string[];
+  answer?: number[];
+  keywords?: string[];
+  language?: string;
+}
+
+export interface AssignmentTemplate {
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  kind_label: string;
+  description: string;
+  instructions: string;
+  duration_minutes: number;
+  question_count: number;
+  total_marks: number;
+  sections: string[];
+  questions: AssignmentQuestion[];
+}
+
+export interface AssignmentResultRow {
+  application: string;
+  candidate: string;
+  stage: string;
+  attempt_status: string;
+  attempt_status_label: string;
+  percent: number | null;
+  passed: boolean;
+  pending_review: number;
+  tab_switches: number;
+  paste_events: number;
+  submitted_at: string | null;
+  can_move: boolean;
+}
+
+export interface JobAssignmentData {
+  job: { id: string; title: string };
+  config: { template: AssignmentTemplate; duration_minutes: number; pass_percent: number; updated_at: string } | null;
+  can_edit: boolean;
+  results: AssignmentResultRow[];
+}
+
+export interface AnalysisQuestion extends AssignmentQuestion {
+  answer_given: number | number[] | string | null;
+  auto_marks: number;
+  final_marks: number;
+  reviewed: boolean;
+  needs_review: boolean;
+  keywords_found: string[];
+  keywords_missing: string[];
+  seconds: number;
+  pastes: number;
+}
+
+export interface AssignmentAnalysis {
+  application: string;
+  job: { id: string; title: string };
+  candidate: string;
+  blind: boolean;
+  status: string;
+  attempt: {
+    status: string;
+    status_label: string;
+    template: string;
+    window_label: string;
+    started_at: string | null;
+    submitted_at: string | null;
+    auto_submitted: boolean;
+    duration_minutes: number;
+    time_taken_seconds: number | null;
+  };
+  score: number | null;
+  max_score: number;
+  percent: number | null;
+  pass_percent: number;
+  passed: boolean;
+  pending_review: number;
+  sections: { section: string; score: number; max: number; percent: number }[];
+  questions: AnalysisQuestion[];
+  signals: { tab_switches: number; paste_events: number; time_taken_seconds: number | null; note: string };
+  comparison: { submitted: number; rank: number | null; percentile: number | null };
+  fit: Fit | null;
+  can_review: boolean;
+  can_move: boolean;
+}
+
+export interface TakeQuestion {
+  id: string;
+  kind: QuestionKind2;
+  section: string;
+  prompt: string;
+  marks: number;
+  options?: string[];
+  language?: string;
+}
+
+export interface TakeAssignment {
+  state: 'before' | 'open' | 'in_progress' | 'submitted' | 'missed' | 'closed';
+  job: { title: string; company: string };
+  template_name: string;
+  instructions: string;
+  window_start: string;
+  window_end: string;
+  window_label: string;
+  duration_minutes: number;
+  question_count: number;
+  total_marks: number;
+  server_now: string;
+  started_elsewhere: boolean;
+  deadline_at?: string;
+  questions?: TakeQuestion[];
+  answers?: Record<string, number | number[] | string | null>;
+  time_spent?: Record<string, number>;
+  submitted_at?: string;
+  auto_submitted?: boolean;
+  key?: string;
+}
+
+// ------------------------------------------------------------------ Prompt 2: HR pipeline and documents
+export interface OnboardingDoc {
+  id: string;
+  kind: string;
+  label: string;
+  instructions: string;
+  status: 'pending' | 'submitted' | 'approved' | 'reupload' | 'excused';
+  status_label: string;
+  filename: string;
+  has_file: boolean;
+  uploads: number;
+  uploaded_at: string | null;
+  reason: string;
+  due_on: string | null;
+  is_form: boolean;
+  needs_id_number: boolean;
+  id_type: string;
+  id_type_label: string;
+  id_number_masked: string;
+  can_upload: boolean;
+  bank?: { holder: string; bank: string; ifsc: string; account_masked: string };
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface DocSummary {
+  total: number;
+  counts: Record<string, number>;
+  resolved: number;
+  ready: boolean;
+}
+
+export interface MyDocuments {
+  results: { application: string; job: string; company: string; documents: OnboardingDoc[]; summary: DocSummary }[];
+  id_types: { value: string; label: string }[];
+  formats: string;
+}
+
+export interface HrQueueRow {
+  id: string;
+  candidate: string;
+  job: { id: string; title: string };
+  company: string;
+  stage: string;
+  stage_label: string;
+  since: string;
+  hr_round: { status: string; starts_at: string | null } | null;
+  hr_outcome: string;
+  offer: OfferBrief | null;
+  documents: DocSummary | null;
+}
+
+export interface HrQueue {
+  stage: string;
+  counts: Record<string, number>;
+  labels: Record<string, string>;
+  results: HrQueueRow[];
+}
+
+export interface HrCandidate {
+  application: StaffApplication;
+  company: string;
+  rounds: {
+    round: { id: string; name: string; stage: string; stage_label: string; duration_minutes: number };
+    interview: Interview | null;
+    outcome: string | null;
+  }[];
+  assignment: { percent: number; passed: boolean } | null;
+  hr_outcome: { outcome: string; note: string; by: string | null; at: string | null };
+  offer: OfferBrief | null;
+  documents: OnboardingDoc[];
+  documents_summary: DocSummary;
+  default_manager: { id: string; name: string } | null;
+  managers: { id: string; name: string; role: string }[];
+  actions: StageAction[];
+  can_record_outcome: boolean;
+  can_create_offer: boolean;
+  can_complete: boolean;
 }

@@ -36,7 +36,7 @@ function CriterionField({
   const ratingError = errors[`ratings.${criterion.key}`];
   const commentError = errors[`comments.${criterion.key}`];
   return (
-    <fieldset className="rounded-xl2 border border-ink/10 bg-white/70 p-4">
+    <fieldset className="rounded-xl2 border border-ink/10 bg-white p-4">
       <legend className="px-1 font-semibold text-ink">
         {criterion.label}
         {criterion.kind === 'skill' && <span className="ml-2 text-xs font-normal text-muted">Required skill</span>}
@@ -137,7 +137,7 @@ export function ScorecardPage() {
               onComment={(value) => setComments({ ...comments, [c.key]: value })}
             />
           ))}
-          <fieldset className="rounded-xl2 border border-ink/10 bg-white/70 p-4">
+          <fieldset className="rounded-xl2 border border-ink/10 bg-white p-4">
             <legend className="px-1 font-semibold text-ink">Overall recommendation</legend>
             <div className="flex flex-wrap gap-2">
               {RECOMMENDATIONS.map((r) => (

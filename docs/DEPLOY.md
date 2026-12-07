@@ -237,3 +237,21 @@ The dump contains encrypted fields as ciphertext; it is readable only with the s
 | Live updates do not arrive | The CSP allows `wss://*.onrender.com`; check that `vercel.json` names your Render host and the browser console shows a WebSocket to it. Pages still refresh by polling. |
 | Demo data looks garbled or "cannot decrypt" | `first_run_free` ran with different encryption keys than Render. Use the same keys, reset the demo (`seed --reset` with the right keys). |
 | `first_run_free`: "Could not create the btree_gist extension" | Run `CREATE EXTENSION IF NOT EXISTS btree_gist;` in Neon's SQL Editor, then run the command again. |
+
+## The real admin account
+
+`first_run_free` sets up the database; the admin who manages people is created with `bootstrap_admin`. Render's
+free plan has no shell, so run it from your own machine against the production database (cmd.exe, in `backend`
+with the venv active; use the same keys as Render so encrypted fields stay readable):
+
+```bat
+set DATABASE_URL=<the Neon connection string>
+set FIELD_ENCRYPTION_KEY=<same as Render>
+set BLIND_INDEX_KEY=<same as Render>
+python manage.py bootstrap_admin --email you@gmail.com
+```
+
+It asks for your name (new account) or confirms the upgrade (existing account), then for the password twice with
+a hidden prompt. It never accepts a password as an argument or from the environment (D-116). Close the window
+afterwards so the connection string is not left in that session.
+

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from django.conf import settings
 
-from core.brand import get_brand
+from core.brand import email_logo_url, get_brand
 
 
 @dataclass(frozen=True)
@@ -38,13 +38,17 @@ TEMPLATES: dict[str, Template] = {
     "password_reset": Template("account", "Choose a new password"),
     "password_changed": Template("account", "Open your profile"),
     "account_updated": Template("account", "Open your profile"),
+    "test_email": Template("account", "Open TalentPath"),
     # Applications and stages
     "application_received": Template("applications", "Track your application"),
     "application_status": Template("applications", "See your application"),
     "new_application": Template("team", "Review the application"),
     "candidate_message": Template("team", "Read the message"),
-    # Assignment, interviews and the HR round (assignment and HR round arrive in prompt 2)
+    "sent_to_hr": Template("team", "Open the HR queue"),
+    # Assignment, interviews and the HR round (Prompt 2)
     "assignment_link": Template("interviews", "Start the assignment"),
+    "assignment_received": Template("interviews", "See your application"),
+    "assignment_submitted": Template("team", "Review the assignment"),
     "interview_slots": Template("interviews", "Pick your interview time"),
     "interview_scheduled": Template("interviews", "See the interview"),
     "interview_link": Template("interviews", "Join the interview"),
@@ -63,10 +67,12 @@ TEMPLATES: dict[str, Template] = {
     "offer_approval": Template("team", "Review the offer"),
     "offer_approved": Template("team", "See the offer"),
     "offer_rejected": Template("team", "See the offer"),
-    "ready_to_hire": Template("team", "Hire in one click"),
+    "ready_to_hire": Template("team", "Review the documents"),
     # Onboarding
     "welcome": Template("onboarding", "Open your welcome page"),
     "onboarding_request": Template("onboarding", "Upload the documents"),
+    "document_review": Template("onboarding", "See your documents"),
+    "documents_waiting": Template("team", "Review the documents"),
     "onboarding_complete": Template("onboarding", "Open your workspace"),
     "new_joiner": Template("team", "See the joiner"),
     "buddy_assigned": Template("onboarding", "Meet your joiner"),
@@ -79,6 +85,9 @@ TEMPLATES: dict[str, Template] = {
     "regularisation": Template("leave", "Review the correction"),
     "attendance_missing": Template("leave", "Fix your attendance"),
     "payslip_ready": Template("payroll", "Download your payslip"),
+    "pay_needed": Template("team", "Enter the monthly pay"),
+    "contact_message": Template("account", "Open TalentPath"),
+    "payroll_correction": Template("team", "Review the correction"),
 }
 DEFAULT = Template("team", "Open TalentPath")
 
@@ -134,6 +143,13 @@ def render(*, kind: str, subject: str, body: str) -> tuple[str, str]:
         if link
         else ""
     )
+    logo_url = email_logo_url()
+    logo = (
+        f'<img src="{html.escape(logo_url, quote=True)}" alt="{html.escape(brand["name"])}" height="32" '
+        'style="height:32px;vertical-align:middle">'
+        if logo_url
+        else f'<strong style="font-size:18px;color:{colors["primaryStrong"]}">{html.escape(brand["name"])}</strong>'
+    )
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{html.escape(subject)}</title></head>
@@ -141,7 +157,7 @@ def render(*, kind: str, subject: str, body: str) -> tuple[str, str]:
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px">
 <tr><td style="padding:20px 28px;border-bottom:1px solid {colors["canvasDeep"]}">
-<strong style="font-size:18px;color:{colors["primaryStrong"]}">{html.escape(brand["name"])}</strong>
+{logo}
 <span style="font-size:13px;color:{colors["muted"]}"> · {html.escape(brand["tagline"])}</span></td></tr>
 <tr><td style="padding:24px 28px">
 <h1 style="font-size:20px;margin:0 0 16px">{html.escape(subject)}</h1>

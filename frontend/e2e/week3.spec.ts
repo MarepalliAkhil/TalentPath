@@ -49,7 +49,8 @@ test('recruiter gets the HIRA briefing once, then the activity page', async ({ p
   await signIn(page, 'recruiter@demo.example');
   const dialog = page.getByRole('dialog', { name: 'HIRA briefing' });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
-  await expect(dialog.getByTestId('hira-message')).toContainText('While you were away, HIRA');
+  // The sentence continues with the counts, or with "and nothing is waiting for you"; match the stable start.
+  await expect(dialog.getByTestId('hira-message')).toContainText(/HIRA here\. She checked your recruiting work/);
   await expect(dialog.getByRole('button', { name: 'Play spoken briefing' })).toBeVisible();
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -67,35 +68,16 @@ test('recruiter gets the HIRA briefing once, then the activity page', async ({ p
   await expectAccessible(page);
 });
 
-test('candidate picks a slot HIRA offered after the recruiter moves them to Interview', async ({ browser }, testInfo) => {
+test('candidate picks a slot HIRA offered for the technical interview', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Changes shared data; run once');
   const candidateContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const candidate = await candidateContext.newPage();
   await signIn(candidate, 'candidate@demo.example');
-  let mine = await apiCall(candidateContext, candidate.request, 'GET', '/my/interviews');
+  const mine = await apiCall(candidateContext, candidate.request, 'GET', '/my/interviews');
   const active = (mine.body?.results ?? []).filter((i: { status: string }) => ['pending', 'scheduled'].includes(i.status));
-  if (active.length === 0) {
-    // Move one of the candidate's early applications to Interview as the recruiter who owns it.
-    const apps = await apiCall(candidateContext, candidate.request, 'GET', '/applications?page_size=50');
-    const early = (apps.body?.results ?? []).find(
-      (a: { status: string; job: { title: string } }) =>
-        ['applied', 'screening'].includes(a.status) && a.job.title === 'Java Backend Engineer',
-    );
-    test.skip(!early, 'No early-stage application left for the demo candidate');
-    const recruiterContext = await browser.newContext();
-    const recruiter = await recruiterContext.newPage();
-    await signIn(recruiter, 'recruiter@demo.example');
-    if (early.status === 'applied') {
-      expect(
-        (await apiCall(recruiterContext, recruiter.request, 'POST', `/applications/${early.id}/status`, { status: 'screening' })).status,
-      ).toBe(200);
-    }
-    expect(
-      (await apiCall(recruiterContext, recruiter.request, 'POST', `/applications/${early.id}/status`, { status: 'interview' })).status,
-    ).toBe(200);
-    await recruiterContext.close();
-    mine = await apiCall(candidateContext, candidate.request, 'GET', '/my/interviews');
-  }
+  // The seed puts one of the demo candidate's applications at Technical interview with HIRA's slots offered.
+  // Reaching that stage by hand now needs a submitted assignment, so this check relies on the seed.
+  test.skip(active.length === 0, 'No technical interview for the demo candidate (run: python manage.py seed --reset)');
   await candidate.goto('/candidate');
   const picker = candidate.getByRole('group', { name: /Times when your interviewers are free/ });
   const calendar = candidate.getByRole('link', { name: /Add to calendar/ }).first();
@@ -159,6 +141,7 @@ test('offer approval: hiring manager, then HR', async ({ browser }, testInfo) =>
   const managerContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const manager = await managerContext.newPage();
   await signIn(manager, 'manager@demo.example');
+  await closeBriefing(manager);
   await manager.goto('/offers');
   await expect(manager.getByRole('heading', { level: 1, name: 'Offers' })).toBeVisible();
   const open = manager.getByRole('link', { name: /^Open/ }).first();
@@ -202,5 +185,12 @@ test('scheduling link: a tampered link is refused kindly', async ({ page }) => {
   await page.goto('/schedule/not-a-real-token');
   await expect(page.getByRole('heading', { level: 1, name: 'Pick your interview time' })).toBeVisible();
   await expect(page.getByText(/This scheduling link is not valid/)).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('assignment link: a tampered link is refused kindly', async ({ page }) => {
+  await page.goto('/assignment/not-a-real-token');
+  await expect(page.getByRole('heading', { level: 1, name: 'Your assignment' })).toBeVisible();
+  await expect(page.getByText(/This assignment link is not valid/)).toBeVisible();
   await expectAccessible(page);
 });

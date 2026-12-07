@@ -68,7 +68,7 @@ export function OnboardingPage() {
       />
       {user?.role === 'hr' && <AttentionPanel />}
       {query.isPending && <PageLoader />}
-      {query.isError && <ErrorNote>We could not load onboarding.</ErrorNote>}
+      {query.isError && <ErrorNote onRetry={() => void query.refetch()}>We could not load onboarding.</ErrorNote>}
       {query.data && query.data.results.length === 0 && <EmptyState title="Nobody is onboarding right now" />}
       {query.data && query.data.results.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2">

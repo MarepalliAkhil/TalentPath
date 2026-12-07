@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { AppearanceCard } from '@/components/AppearanceCard';
 import { ResumeCard } from '@/components/growth';
 import { Icon } from '@/components/Icon';
 import { Button, Card, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField, TextField } from '@/components/ui';
@@ -162,7 +163,7 @@ function RowsEditor<T extends object>({
       <legend className="font-display text-base font-semibold text-ink">{legend}</legend>
       {rows.length === 0 && <p className="text-sm text-muted">Nothing added yet.</p>}
       {rows.map((row, index) => (
-        <div key={index} className="grid gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 sm:grid-cols-2">
+        <div key={index} className="grid gap-3 rounded-xl border border-ink/10 bg-white p-3 sm:grid-cols-2">
           {fields.map((f) =>
             f.multiline ? (
               <div key={f.key} className="sm:col-span-2">
@@ -446,6 +447,7 @@ export function ProfilePage() {
         )}
         <PasswordCard />
         <NotificationsCard p={p} onSaved={store} />
+        <AppearanceCard />
       </div>
     </>
   );

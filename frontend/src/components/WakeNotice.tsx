@@ -8,7 +8,7 @@ export function WakeNotice() {
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center px-4">
       {waking && (
-        <p className="pointer-events-auto flex items-center gap-3 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lift">
+        <p className="glass-strong animate-toast pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-ink shadow-lift">
           <span
             className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent motion-reduce:animate-none"
             aria-hidden="true"

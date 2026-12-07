@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from accounts.models import Role, User
 
-from .models import InterviewRound, Mode
+from .models import InterviewRound, Mode, RoundStage
 from .timeutil import IST
 
 HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -73,6 +73,9 @@ def _clean_round(raw: dict, index: int) -> dict:
     mode = raw.get("mode") or Mode.VIDEO
     if mode not in Mode.values:
         errors[f"rounds.{index}.mode"] = "Choose video, in person or phone."
+    stage = raw.get("stage") or RoundStage.TECHNICAL
+    if stage not in RoundStage.values:
+        errors[f"rounds.{index}.stage"] = "Choose technical interview or HR round."
     try:
         need = int(raw.get("interviewers_needed") or 1)
     except (TypeError, ValueError):
@@ -92,6 +95,7 @@ def _clean_round(raw: dict, index: int) -> dict:
         "name": name,
         "duration_minutes": minutes,
         "mode": mode,
+        "stage": stage,
         "interviewers_needed": need,
         "pool": pool,
     }
@@ -108,6 +112,11 @@ def update_plan(plan, payload: dict):
     if not isinstance(raw_rounds, list) or not 1 <= len(raw_rounds) <= MAX_ROUNDS:
         raise ValidationError({"rounds": f"Plan 1 to {MAX_ROUNDS} rounds."})
     cleaned = [_clean_round(r, i) for i, r in enumerate(raw_rounds)]
+    stages = [c["stage"] for c in cleaned]
+    if RoundStage.TECHNICAL not in stages or RoundStage.HR not in stages:
+        raise ValidationError({"rounds": "Plan at least one technical interview round and one HR round."})
+    if stages != sorted(stages, key=lambda st: st == RoundStage.HR):
+        raise ValidationError({"rounds": "Put the technical interview rounds before the HR round."})
     existing = {str(r.id): r for r in plan.rounds.all()}
     keep = {str(c["id"]) for c in cleaned if c["id"]}
     for round_id, round_ in existing.items():
@@ -126,6 +135,7 @@ def update_plan(plan, payload: dict):
             round_ = InterviewRound(plan=plan)
         round_.order, round_.name, round_.duration_minutes = order, c["name"], c["duration_minutes"]
         round_.mode, round_.interviewers_needed = c["mode"], c["interviewers_needed"]
+        round_.stage = c["stage"]
         round_.save()
         round_.pool.set(c["pool"])
     return plan

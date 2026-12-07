@@ -129,4 +129,4 @@ def test_blind_settings_are_editable(client_for, payload):
     assert created.status_code == 201
     assert created.data["blind_screening"] is False and created.data["reveal_stage"] == "offer"
     default = client_for("recruiter").post("/api/jobs", {**payload, "title": "Second Role"}, format="json")
-    assert default.data["blind_screening"] is True and default.data["reveal_stage"] == "interview"
+    assert default.data["blind_screening"] is True and default.data["reveal_stage"] == "technical"

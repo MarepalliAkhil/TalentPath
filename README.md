@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/MarepalliAkhil/TalentPath/actions/workflows/ci.yml/badge.svg)](https://github.com/MarepalliAkhil/TalentPath/actions/workflows/ci.yml)
 
-**One platform from job post to an employee's first week.** A candidate finds a job, applies with a resume, is screened with an explainable score, interviewed on a slot the assistant HIRA booked, sent an offer, hired with one click and onboarded, then applies for leave and checks in like any employee. Built alone as a portfolio project by Akhil Marepalli. Every person, company and job in it is fictional.
+**One platform from job post to an employee's first payslip.** A candidate finds a job, applies with a resume, is shortlisted with an explainable score, takes a timed assignment, is interviewed on a slot the assistant HIRA booked, passes an HR round, accepts an offer, uploads joining documents and becomes an employee with one confirmed action, then checks in, applies for leave and gets a payslip like any employee. Built alone as a portfolio project by Akhil Marepalli. Every person, company and job in it is fictional.
 
 **Live demo:** `https://<your-app>.vercel.app` (placeholder until deployed; see [docs/DEPLOY.md](docs/DEPLOY.md)) · **For recruiters:** `/for-recruiters` on the live site
 
@@ -10,16 +10,16 @@
 
 ## Try it
 
-Use the **Try as** buttons on the sign-in page, or sign in with any of these (password `Demo@Pass2026` for all):
+Use the **Try as** buttons on the For recruiters page (when demo mode is on), or sign in with any of these (password `Demo@Pass2026` for all). On a first sign-in HIRA offers a short tour of the screens for that role; **Take the tour again** is in the profile menu.
 
 | Role | Email | Start here |
 | --- | --- | --- |
-| Candidate | `candidate@demo.example` | My applications, career map, Ask HIRA |
-| Recruiter | `recruiter@demo.example` | Ranked candidates with explanations, pipeline board, offers |
-| Manager | `manager@demo.example` | Notes and thumbs on candidates, scorecards, leave approvals |
-| Employee | `employee@demo.example` | Leave, attendance, internal jobs, onboarding |
-| HR | `hr@demo.example` | Offers, hires, analytics, fairness check, HR settings |
-| Admin | `admin@demo.example` | Accounts, departments, locations, companies, audit log, email log (no access to candidates' documents) |
+| Candidate | `candidate@demo.example` | My applications (an assignment is open), onboarding documents, career map, Ask HIRA |
+| Recruiter | `recruiter@demo.example` | Ranked candidates with explanations, pipeline board, assignments, interviews, HIRA's briefing |
+| Manager | `manager@demo.example` | Team work time, payroll review and finalise, leave approvals, offer approvals, HIRA's team briefing |
+| Employee | `employee@demo.example` | Attendance, leave, payslips, internal jobs, onboarding |
+| HR | `hr@demo.example` | Hiring pipeline (HR round, offers, documents, Complete onboarding), analytics, fairness check, HR settings |
+| Admin | `admin@demo.example` | Accounts, departments, locations, companies, audit log, email log, everyone's work time and payroll, payroll corrections (no access to candidates' documents) |
 
 Demo data resets every night. Demo accounts cannot change passwords, invite staff or make bulk moves.
 
@@ -42,23 +42,24 @@ flowchart LR
 
 ## What it does, by product area
 
-The [For recruiters](frontend/src/pages/public/ForRecruitersPage.tsx) page maps these to public product areas of four Indian HR-tech companies (named in plain text, no claims about their systems).
+The [For recruiters](frontend/src/pages/public/ForRecruitersPage.tsx) page explains the whole flow, each role, HIRA, how it is built and its limits, with a contact form. It names no real company.
 
 **Talent experience (career site, mobility)**
 - Career site with search, clean job pages, JobPosting structured data, sitemap and robots
 - Skill-gap career map: "Jobs you're closest to" and a learning path that respects prerequisites
-- Internal mobility with a stated manager-notice rule (told at Interview, never at application)
+- Internal mobility with a stated manager-notice rule (told at Technical interview, never at application)
 - Ask HIRA: a rule-based assistant that understands typos and Hinglish and answers only from the asker's own data
 
 **Screening and recruiting automation**
 - Explainable 0-100 fit score with reason chips and "what would raise this score"
-- Blind screening that hides identity until Interview, and a counterfactual fairness test
+- Blind screening that hides identity until the Technical interview, and a counterfactual fairness test
 - Pipeline board (drag and drop plus keyboard "Move to"), server-enforced stage rules, live updates
 - HIRA scheduling: slots from interviewers' working hours, 30-minute holds, a database constraint against double booking, reminders, reschedules and replacements
+- Timed assignment round: signed single-use link inside a window, server timer, autosave, rule scoring with keyword review, rank, percentile and integrity signals labelled as signals
 - Scorecards and offers with two-step approval, a PDF letter and typed-name acceptance
 
 **Employee lifecycle (hire to onboard)**
-- One-click hire in one transaction: employee record and ID, same login, checklist, buddy, first-week plan
+- Complete onboarding in one transaction once every joining document is approved or excused: employee record and ID, same login, reporting manager, checklist, buddy, first-week plan
 - HR assistant for leave balance, holidays, onboarding and "apply leave" with a confirmation card
 - Hiring and people analytics (time to hire, funnel, offers, interviewer load, leave and attendance) with table views and CSV export
 
@@ -67,6 +68,17 @@ The [For recruiters](frontend/src/pages/public/ForRecruitersPage.tsx) page maps 
 - Approvals by reporting line with delegation and escalation after 48 hours
 - Team calendar with clash warnings that inform but never block
 - Web check-in and check-out, late and early flags, regularisation; no location tracking
+- Sign-in and sign-out times per day with hours, late, early, absent and on leave: your own, your team's, or everyone's for admin, with CSV
+
+**Payroll (calculation only, nothing is paid)**
+- Manager enters a joiner's monthly pay and sees the hourly and daily rate first; rules and rounding in one module
+- Monthly drafts from attendance and leave: paid days, loss of pay, holidays, hours, optional overtime
+- Review with reasoned adjustments, Finalise with OK, locked months with admin-approved corrections
+- Read-only payslips with a demo PDF; pay encrypted and visible only to the employee, their manager and admin
+
+**HIRA**
+- Role briefings at sign-in for recruiters, HR and managers (counts only, never names), read aloud in a female voice when the device has one
+- A guided tour of each role's screens on the first sign-in
 
 ## Stack
 

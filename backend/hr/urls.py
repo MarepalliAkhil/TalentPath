@@ -1,9 +1,32 @@
 from django.urls import path
 
-from . import views
+from . import pipeline_views, views, worktime_views
 
 urlpatterns = [
-    path("offers/<uuid:pk>/hire", views.HireView.as_view(), name="offer-hire"),
+    path("hr/pipeline", pipeline_views.HrPipelineView.as_view(), name="hr-pipeline"),
+    path("hr/pipeline/<uuid:pk>", pipeline_views.HrCandidateView.as_view(), name="hr-candidate"),
+    path("applications/<uuid:pk>/hr-outcome", pipeline_views.HrOutcomeView.as_view(), name="hr-outcome"),
+    path(
+        "applications/<uuid:pk>/onboarding/complete",
+        pipeline_views.CompleteOnboardingView.as_view(),
+        name="onboarding-complete",
+    ),
+    path("onboarding/documents", pipeline_views.MyDocumentsView.as_view(), name="onboarding-documents"),
+    path(
+        "onboarding/documents/<uuid:pk>",
+        pipeline_views.DocumentUploadView.as_view(),
+        name="onboarding-document-upload",
+    ),
+    path(
+        "onboarding/documents/<uuid:pk>/review",
+        pipeline_views.DocumentReviewView.as_view(),
+        name="onboarding-document-review",
+    ),
+    path(
+        "onboarding/documents/<uuid:pk>/file",
+        pipeline_views.DocumentFileView.as_view(),
+        name="onboarding-document-file",
+    ),
     path("onboarding/me", views.MyOnboardingView.as_view(), name="onboarding-me"),
     path("onboarding", views.OnboardingListView.as_view(), name="onboarding-list"),
     path("onboarding/<uuid:pk>", views.OnboardingDetailView.as_view(), name="onboarding-detail"),
@@ -59,4 +82,6 @@ urlpatterns = [
         name="attendance-regularisation-decide",
     ),
     path("attendance/team", views.AttendanceTeamView.as_view(), name="attendance-team"),
+    path("worktime", worktime_views.WorkTimeView.as_view(), name="worktime"),
+    path("worktime.csv", worktime_views.WorkTimeExportView.as_view(), name="worktime-csv"),
 ]

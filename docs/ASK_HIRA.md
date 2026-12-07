@@ -15,7 +15,7 @@ API: `POST /api/hira/ask` (anyone) and `POST /api/hira/message` (candidates).
 3. **Intent scoring**: weighted keywords and short phrases per intent. A skill, city or work mode in the question adds weight to job search.
 4. **Knowledge retrieval**: if no intent is clear, BM25 ranks the knowledge entries (question and keywords weighted twice, plus the answer). Too weak a match gives a polite fallback with suggestions.
 
-## What it answers
+## What she answers
 
 | Intent | Signed-in candidate | Logged-out visitor |
 | --- | --- | --- |

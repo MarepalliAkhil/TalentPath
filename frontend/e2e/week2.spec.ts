@@ -14,10 +14,10 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel('Password', { exact: false }).first().fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
-  if (/^(recruiter|admin)@/.test(email)) await dismissHiraBriefing(page);
+  if (/^(recruiter|manager|hr|admin)@/.test(email)) await dismissHiraBriefing(page);
 }
 
-/** Recruiters and HR admins get HIRA's briefing once per session; close it so it does not cover the page. */
+/** Recruiters, HR and managers get HIRA's briefing once per session; close it so it does not cover the page. */
 async function dismissHiraBriefing(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'HIRA briefing' });
   try {
@@ -80,7 +80,7 @@ test('blind candidates show a code and a redacted resume', async ({ page }) => {
   await expect(drawer.getByText(/Download original/)).toHaveCount(0);
 });
 
-test('board: drag a card from Applied to Screening', async ({ page }, testInfo) => {
+test('board: drag a card from Applied to Shortlisted, then OK', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Drag is checked on desktop; mobile uses Move to');
   await signIn(page, 'recruiter@demo.example');
   await openFirstJob(page, 'Board');
@@ -89,44 +89,61 @@ test('board: drag a card from Applied to Screening', async ({ page }, testInfo) 
   test.skip((await handle.count()) === 0, 'No Applied candidates left to drag');
   const who = (await handle.getAttribute('aria-label'))!.replace(/^Drag /, '');
   const from = (await handle.boundingBox())!;
-  const to = (await page.getByRole('region', { name: /^Screening/ }).boundingBox())!;
+  const to = (await page.getByRole('region', { name: /^Shortlisted/ }).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + 10, { steps: 5 });
   await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 15 });
   await page.mouse.up();
-  await expect(page.getByRole('status').filter({ hasText: `${who} moved to Screening.` })).toBeVisible();
+  // Every move is one action and then "Are you sure?".
+  const sure = page.getByRole('dialog', { name: `Move ${who} to Shortlisted?` });
+  await expect(sure).toBeVisible();
+  await sure.getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${who} moved to Shortlisted.` })).toBeVisible();
 });
 
-test('board: keyboard Move to, and identity revealed at Interview', async ({ page }) => {
+test('board: keyboard Move to with a confirmation, and Cancel changes nothing', async ({ page }) => {
   await signIn(page, 'recruiter@demo.example');
   await openFirstJob(page, 'Board');
   await expectAccessible(page);
-  const screening = page.getByRole('region', { name: /^Screening/ });
-  const select = screening.getByLabel(/^Move Candidate #.* to$/).first();
-  test.skip((await select.count()) === 0, 'No blind candidate waiting in Screening');
-  const label = (await select.getAttribute('id'))!;
-  const code = (await page.locator(`label[for="${label}"]`).innerText()).replace(/^Move /, '').replace(/ to$/, '');
-  const cardId = (await select.locator('xpath=ancestor::li[1]').getAttribute('data-testid'))!;
-  await select.selectOption('interview');
-  await screening.getByRole('button', { name: `Move ${code}` }).click();
-  await expect(page.getByRole('status').filter({ hasText: `${code} moved to Interview.` })).toBeVisible();
-  // This job reveals identity at Interview: the card now shows a name, not the code.
-  const card = page.getByRole('region', { name: /^Interview/ }).getByTestId(cardId);
-  await expect(card).toBeVisible();
-  await expect(card).not.toContainText('Candidate #');
+  const applied = page.getByRole('region', { name: /^Applied/ });
+  const select = applied.getByLabel(/^Move .* to$/).first();
+  test.skip((await select.count()) === 0, 'No candidate waiting in Applied');
+  const id = (await select.getAttribute('id'))!;
+  const who = (await page.locator(`label[for="${id}"]`).innerText()).replace(/^Move /, '').replace(/ to$/, '');
+  await select.selectOption('shortlisted');
+  await applied.getByRole('button', { name: `Move ${who}` }).click();
+  const sure = page.getByRole('dialog', { name: `Move ${who} to Shortlisted?` });
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sure).toHaveCount(0);
+  await select.selectOption('shortlisted');
+  await applied.getByRole('button', { name: `Move ${who}` }).click();
+  await page
+    .getByRole('dialog', { name: `Move ${who} to Shortlisted?` })
+    .getByRole('button', { name: 'OK' })
+    .click();
+  await expect(page.getByRole('status').filter({ hasText: `${who} moved to Shortlisted.` })).toBeVisible();
 });
 
-test('hiring manager adds a note at Screening', async ({ page }) => {
+test('board: identity is revealed from the Technical interview stage', async ({ page }) => {
+  await signIn(page, 'recruiter@demo.example');
+  await openFirstJob(page, 'Board');
+  const technical = page.getByRole('region', { name: /^Technical interview/ });
+  const cards = technical.locator('li[data-testid^="card-"]');
+  test.skip((await cards.count()) === 0, 'No candidates at Technical interview in this job');
+  await expect(cards.first()).not.toContainText('Candidate #');
+});
+
+test('hiring manager adds a note at Shortlisted', async ({ page }) => {
   await signIn(page, 'manager@demo.example');
   await page
     .getByRole('link', { name: /^Board for / })
     .first()
     .click();
-  const screening = page.getByRole('region', { name: /^Screening/ });
-  const details = screening.getByRole('button', { name: /^Details and notes for / }).first();
-  test.skip((await details.count()) === 0, 'No candidates in Screening for this manager');
-  await expect(screening.getByLabel(/^Move .* to$/)).toHaveCount(0); // managers do not move cards
+  const shortlisted = page.getByRole('region', { name: /^Shortlisted/ });
+  const details = shortlisted.getByRole('button', { name: /^Details and notes for / }).first();
+  test.skip((await details.count()) === 0, 'No candidates in Shortlisted for this manager');
+  await expect(shortlisted.getByLabel(/^Move .* to$/)).toHaveCount(0); // managers do not move cards
   await details.click();
   const drawer = page.getByRole('dialog', { name: 'Application details' });
   const note = `Good depth on APIs (${Date.now()})`;

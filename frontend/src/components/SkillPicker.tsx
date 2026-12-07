@@ -64,7 +64,7 @@ export function SkillPicker({
           onKeyDown={onKey}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
           aria-invalid={error ? true : undefined}
-          className="w-full rounded-xl border border-ink/15 bg-white/90 px-3 py-2.5 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
           placeholder="Type a skill, e.g. Python or JS"
         />
         <button type="button" onClick={add} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white">
@@ -97,7 +97,7 @@ export function SkillPicker({
               <button
                 type="button"
                 onClick={() => onChange(value.filter((v) => v !== skillId))}
-                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-white/70"
+                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-canvas"
                 aria-label={`Remove ${skill.name}`}
               >
                 <Icon name="close" className="h-3.5 w-3.5" />

@@ -145,22 +145,6 @@ def onboarding_scope(user):
 
 
 # ---------------------------------------------------------------- onboarding
-class HireView(PolicyAPIView):
-    policy_action = "onboarding.hire"
-
-    def post(self, request, pk):
-        from offers.services import visible_offers
-
-        offer = get_object_or_404(visible_offers(request.user), pk=pk)
-        if request.user.role == Role.RECRUITER and offer.application.job.created_by_id != request.user.id:
-            raise NotFound()
-        employee = onboarding.hire(offer, request.user, request=request)
-        employee = Employee.objects.select_related(
-            "user", "department", "location", "manager__user", "buddy__user"
-        ).get(pk=employee.pk)
-        return Response(onboarding_dict(employee, request.user), status=201)
-
-
 class MyOnboardingView(PolicyAPIView):
     policy_actions = {"GET": "onboarding.mine", "POST": "onboarding.mine"}
 
@@ -793,8 +777,8 @@ class ConfigWorkPolicyView(PolicyAPIView):
             except (InvalidOperation, ValueError):
                 errors["hr_approval_over_days"] = "Enter a number of days."
         if "internal_manager_notice" in request.data:
-            if request.data["internal_manager_notice"] not in ("interview", "offer"):
-                errors["internal_manager_notice"] = "Choose interview or offer."
+            if request.data["internal_manager_notice"] not in ("technical", "offer"):
+                errors["internal_manager_notice"] = "Choose technical or offer."
             else:
                 p.internal_manager_notice = request.data["internal_manager_notice"]
         if "weekly_off" in request.data:

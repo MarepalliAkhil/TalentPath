@@ -20,9 +20,15 @@ const PATHS: Record<
   | 'play'
   | 'volumeOff'
   | 'volume'
-  | 'download',
+  | 'download'
+  | 'chevronLeft'
+  | 'chevronRight'
+  | 'moon',
   string
 > = {
+  chevronLeft: 'm15 6-6 6 6 6',
+  chevronRight: 'm9 6 6 6-6 6',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   briefcase:
     'M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6m-12 3h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0a2 2 0 0 1 2-3h14a2 2 0 0 1 2 3M3 13h18',

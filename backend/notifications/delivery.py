@@ -10,10 +10,13 @@
 Every email is first written to the outbox (the in-app copy and the send log). Real
 providers then send it after the transaction commits, in a background thread so a request
 never waits for a mail server. Safety before anything leaves:
-- reserved demo domains (.example, .test, .invalid, .localhost) are never sent;
+- reserved and fake domains (example.com/.net/.org, .example, .test, .invalid, .localhost and
+  the seeded demo domain) are never sent: they stay in the outbox as "held";
 - EMAIL_ALLOWLIST, when set, limits real sends to the listed addresses (or @domains);
-- per recipient per hour, everyone per hour and per day caps;
-failures retry with backoff (1, 5, 15, 60 minutes) and are picked up again by the tick.
+- per recipient per hour, everyone per hour and per day caps: an email over a limit stays
+  "queued" and goes when the window frees up (Prompt 5; Gmail allows a limited number a day);
+failures retry with backoff (1, 5, 15, 60 minutes) and are picked up again by the tick (production)
+or, during local development, by the small worker `runserver` starts (start_dev_worker, EMAIL_DEV_WORKER).
 Credentials only ever come from the environment and are scrubbed from any stored error.
 """
 
@@ -37,6 +40,23 @@ log = logging.getLogger("talentpath.email")
 PROVIDERS = ("console", "smtp", "api")
 API_PROVIDERS = ("brevo", "resend")
 RESERVED_SUFFIXES = (".example", ".test", ".invalid", ".localhost")
+# Exact domains that are reserved or fake (RFC 2606 / 6761) plus the seeded demo domain.
+RESERVED_DOMAINS = (
+    "example",
+    "test",
+    "invalid",
+    "localhost",
+    "example.com",
+    "example.net",
+    "example.org",
+    "demo.example",
+)
+# Waiting for a rate-limit window: when to look again.
+LIMIT_WAIT = {
+    "Limit reached for this recipient this hour": timedelta(minutes=15),
+    "Hourly email limit reached": timedelta(minutes=10),
+    "Daily email cap reached": timedelta(hours=1),
+}
 BACKOFF_MINUTES = (1, 5, 15, 60)
 LEASE = timedelta(minutes=2)
 SAFETY_NET = timedelta(minutes=10)  # if a send thread dies, the tick picks the email up after this
@@ -91,11 +111,18 @@ def _allowed(address: str) -> bool:
     return any(entry == address or (entry.startswith("@") and entry == domain) for entry in entries)
 
 
+def is_reserved(address: str) -> bool:
+    """Reserved, fake or seeded demo domains: these never leave the outbox."""
+    domain = (address or "").strip().lower().rpartition("@")[2].rstrip(".")
+    return not domain or domain in RESERVED_DOMAINS or domain.endswith(RESERVED_SUFFIXES)
+
+
 def hold_reason(email: EmailOutbox, now=None) -> str:
-    """Why a real provider must not send this email now ("" means it may go)."""
+    """Why a real provider must not send this email now ("" means it may go). Reserved addresses
+    and the allowlist keep it in the outbox for good; the limits in LIMIT_WAIT only delay it."""
     now = now or timezone.now()
     address = email.to_email.lower()
-    if address.endswith(RESERVED_SUFFIXES):
+    if is_reserved(address):
         return "Reserved demo address: never sent"
     if not _allowed(address):
         return "Not on EMAIL_ALLOWLIST"
@@ -115,7 +142,16 @@ def hold_reason(email: EmailOutbox, now=None) -> str:
 
 # ---------------------------------------------------------------- providers
 def _from_header() -> tuple[str, str]:
-    return settings.EMAIL_FROM_NAME, settings.DEFAULT_FROM_EMAIL
+    return settings.EMAIL_FROM_NAME, settings.EMAIL_FROM_ADDRESS
+
+
+def reply_to() -> str:
+    """EMAIL_REPLY_TO, else the author email in shared/brand.json."""
+    if getattr(settings, "EMAIL_REPLY_TO", ""):
+        return settings.EMAIL_REPLY_TO
+    from core.brand import get_brand
+
+    return (get_brand().get("author") or {}).get("email", "") or settings.EMAIL_FROM_ADDRESS
 
 
 def send_smtp(email: EmailOutbox) -> None:
@@ -136,6 +172,7 @@ def send_smtp(email: EmailOutbox) -> None:
         body=email.body,
         from_email=f"{name} <{address}>",
         to=[email.to_email],
+        reply_to=[reply_to()],
         connection=conn,
     )
     if email.html_body:
@@ -150,6 +187,7 @@ def _api_payload(email: EmailOutbox, api: str) -> dict:
     if api == "brevo":
         payload = {
             "sender": {"name": name, "email": address},
+            "replyTo": {"email": reply_to()},
             "to": [{"email": email.to_email}],
             "subject": email.subject,
             "textContent": email.body,
@@ -167,6 +205,7 @@ def _api_payload(email: EmailOutbox, api: str) -> dict:
         return {k: v for k, v in payload.items() if v is not None}
     payload = {
         "from": f"{name} <{address}>",
+        "reply_to": reply_to(),
         "to": [email.to_email],
         "subject": email.subject,
         "text": email.body,
@@ -243,6 +282,16 @@ def deliver(email_id, *, from_tick: bool = False, now=None) -> str:
         _finish(email, EmailStatus.SENT, provider="console", sent_at=now)
         return EmailStatus.SENT
     reason = hold_reason(email, now)
+    if reason in LIMIT_WAIT:
+        log.info("email %s waiting: %s", email.pk, reason)
+        _finish(
+            email,
+            EmailStatus.QUEUED,
+            provider=name,
+            hold_reason=f"Waiting: {reason}",
+            next_attempt_at=now + LIMIT_WAIT[reason],
+        )
+        return EmailStatus.QUEUED
     if reason:
         log.info("email %s held: %s", email.pk, reason)
         _finish(email, EmailStatus.HELD, provider=name, hold_reason=reason)
@@ -267,7 +316,15 @@ def deliver(email_id, *, from_tick: bool = False, now=None) -> str:
         )
         return EmailStatus.QUEUED
     log.info("email %s kind=%s sent to %s via %s", email.pk, email.kind, mask(email.to_email), name)
-    _finish(email, EmailStatus.SENT, provider=name, attempts=email.attempts + 1, sent_at=now, last_error="")
+    _finish(
+        email,
+        EmailStatus.SENT,
+        provider=name,
+        attempts=email.attempts + 1,
+        sent_at=now,
+        last_error="",
+        hold_reason="",
+    )
     return EmailStatus.SENT
 
 
@@ -314,3 +371,85 @@ def status_counts() -> dict:
 
     rows = EmailOutbox.objects.values("status").annotate(n=Count("pk"))
     return {row["status"]: row["n"] for row in rows}
+
+
+# ---------------------------------------------------------------- configuration report
+def config_report() -> dict:
+    """What the delivery setup looks like, for send_test_email and the admin Email log. Only "set" or
+    "missing" for credentials, never a value; the allowlist is reported as a count."""
+    name = provider()
+    user = getattr(settings, "EMAIL_HOST_USER", "") or ""
+    from_address = getattr(settings, "EMAIL_FROM_ADDRESS", "") or ""
+    report = {
+        "env_file_loaded": bool(getattr(settings, "ENV_FILE_LOADED", False)),
+        "provider": name,
+        "allowlist_count": len(allowlist()),
+        "dev_worker": bool(getattr(settings, "EMAIL_DEV_WORKER", False)),
+        "warnings": [],
+    }
+    if name == "smtp":
+        report.update(
+            {
+                "host": settings.EMAIL_HOST,
+                "port": settings.EMAIL_PORT,
+                "tls": bool(settings.EMAIL_USE_TLS),
+                "host_user": "set" if user else "missing",
+                "host_password": "set" if getattr(settings, "EMAIL_HOST_PASSWORD", "") else "missing",
+                "from_matches_account": from_address.lower() == user.lower(),
+            }
+        )
+        if user and from_address.lower() != user.lower():
+            report["warnings"].append(
+                "EMAIL_FROM differs from EMAIL_HOST_USER: Gmail replaces the sender with the account "
+                "address or marks the email as spam. Leave EMAIL_FROM empty."
+            )
+        if settings.EMAIL_PORT == 587 and not settings.EMAIL_USE_TLS:
+            report["warnings"].append("Port 587 needs EMAIL_USE_TLS=true.")
+    elif name == "api":
+        report["api_provider"] = settings.EMAIL_API_PROVIDER or "missing"
+        report["api_key"] = "set" if settings.EMAIL_API_KEY else "missing"
+    if report["allowlist_count"]:
+        report["warnings"].append(
+            f"EMAIL_ALLOWLIST is set: only {report['allowlist_count']} address(es) or domain(s) receive "
+            "real email; everyone else's emails are held. Remove the line from backend\\.env to email "
+            "all real users."
+        )
+    if name == "console":
+        report["warnings"].append("EMAIL_PROVIDER is console: emails are logged here but nothing is sent.")
+    return report
+
+
+# ---------------------------------------------------------------- local development worker
+_worker_started = False
+
+
+def start_dev_worker() -> bool:
+    """Local development has no cron calling the tick, so emails that are queued (a retry after a
+    failure, one waiting for a rate-limit window, one whose send thread died in a restart) would wait
+    for ever. `runserver` calls this once (notifications.apps) to send them every
+    EMAIL_WORKER_SECONDS. Returns False when it is off or already running."""
+    global _worker_started
+    if _worker_started or not getattr(settings, "EMAIL_DEV_WORKER", False):
+        return False
+    _worker_started = True
+    seconds = max(5, int(getattr(settings, "EMAIL_WORKER_SECONDS", 30)))
+
+    def loop():
+        import time
+
+        time.sleep(3)  # let the server finish starting
+        while True:
+            try:
+                sent = retry_due()
+                if sent:
+                    log.info("email worker: %s queued email(s) processed", sent)
+            except Exception:  # never let the worker die; the next round tries again
+                log.exception("email worker round failed")
+            finally:
+                close_old_connections()
+                connection.close()
+            time.sleep(seconds)
+
+    threading.Thread(target=loop, name="email-dev-worker", daemon=True).start()
+    log.info("email worker: sending queued emails every %s s (EMAIL_DEV_WORKER)", seconds)
+    return True

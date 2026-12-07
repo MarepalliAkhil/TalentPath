@@ -3,20 +3,22 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { HiraAvatar } from '@/components/HiraAvatar';
+import { WhenVisible } from '@/components/motion';
 import { Button, EmptyState, ErrorNote, PageHeader, PageLoader, Pager, SelectField, StatTile, TextField } from '@/components/ui';
 import { api, qs } from '@/lib/api';
-import { assistant, brand } from '@/lib/brand';
+import { assistant } from '@/lib/brand';
 import { formatDate } from '@/lib/format';
-import { useDocumentTitle, useMediaQuery } from '@/lib/hooks';
+import { useStill } from '@/lib/appearance';
+import { useDocumentTitle } from '@/lib/hooks';
 import { ist } from '@/lib/interviews';
 import type { HiraItem, HiraSummary, Paginated } from '@/lib/types';
 
 const SERIES = [
-  { key: 'scheduled', label: 'Scheduled', color: brand.colors.primary },
-  { key: 'rescheduled', label: 'Reschedules and replacements', color: brand.colors.accent },
-  { key: 'reminders', label: 'Reminders', color: brand.colors.inkSoft },
-  { key: 'chased', label: 'Scorecards chased', color: brand.colors.warning },
-  { key: 'needs_you', label: 'Flagged for you', color: brand.colors.danger },
+  { key: 'scheduled', label: 'Scheduled', color: 'rgb(var(--c-primary))' },
+  { key: 'rescheduled', label: 'Reschedules and replacements', color: 'rgb(var(--c-accent))' },
+  { key: 'reminders', label: 'Reminders', color: 'rgb(var(--c-indigo))' },
+  { key: 'chased', label: 'Scorecards chased', color: 'rgb(var(--c-warning))' },
+  { key: 'needs_you', label: 'Flagged for you', color: 'rgb(var(--c-danger))' },
 ] as const;
 
 function dayLabel(iso: string) {
@@ -25,7 +27,7 @@ function dayLabel(iso: string) {
 
 function ActionsByDay({ summary }: { summary: HiraSummary }) {
   const [view, setView] = useState<'chart' | 'table'>('chart');
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reduced = useStill();
   const rows = summary.by_day.map((d) => ({ ...d, day: dayLabel(d.date) }));
   return (
     <section className="glass rounded-xl2 p-5" aria-labelledby="by-day-heading">
@@ -44,24 +46,26 @@ function ActionsByDay({ summary }: { summary: HiraSummary }) {
       </div>
       {view === 'chart' ? (
         <figure>
-          <div
-            className="h-72 w-full"
-            role="img"
-            aria-label="Stacked bar chart of HIRA actions per day. Switch to the table for the exact numbers."
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 8, left: -16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={brand.colors.canvasDeep} />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: brand.colors.muted }} interval="preserveStartEnd" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: brand.colors.muted }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                {SERIES.map((s) => (
-                  <Bar key={s.key} dataKey={s.key} name={s.label} stackId="day" fill={s.color} isAnimationActive={!reduced} />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <WhenVisible className="h-72 w-full">
+            <div
+              className="h-72 w-full"
+              role="img"
+              aria-label="Stacked bar chart of HIRA actions per day. Switch to the table for the exact numbers."
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 8, left: -16 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--c-ink) / 0.12)" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'rgb(var(--c-muted))' }} interval="preserveStartEnd" />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'rgb(var(--c-muted))' }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  {SERIES.map((s) => (
+                    <Bar key={s.key} dataKey={s.key} name={s.label} stackId="day" fill={s.color} isAnimationActive={!reduced} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </WhenVisible>
           <figcaption className="mt-2 text-xs text-muted">
             Each bar is one IST calendar day. Counts come from HIRA's activity log.
           </figcaption>
@@ -131,7 +135,7 @@ function NeedsYou({ items }: { items: HiraItem[] }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Nothing needs you right now. HIRA will flag anything it cannot solve.</p>
+        <p className="text-sm text-muted">Nothing needs you right now. HIRA will flag anything she cannot solve.</p>
       )}
     </section>
   );
@@ -157,11 +161,11 @@ export function HiraActivityPage() {
     <>
       <PageHeader
         title="HIRA activity"
-        intro={`What ${assistant.display} did for you: every action is logged, and anything it could not solve is listed under Needs you.`}
-        actions={<HiraAvatar pose="explain" size={56} />}
+        intro={`What ${assistant.display} did for you: every action is logged, and anything she could not solve is listed under Needs you.`}
+        actions={<HiraAvatar pose="report" size={64} float />}
       />
       {summary.isPending && <PageLoader />}
-      {summary.isError && <ErrorNote>We could not load HIRA's activity.</ErrorNote>}
+      {summary.isError && <ErrorNote onRetry={() => void summary.refetch()}>We could not load HIRA's activity.</ErrorNote>}
       {k && summary.data && (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

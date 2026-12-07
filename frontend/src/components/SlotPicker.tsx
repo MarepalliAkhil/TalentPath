@@ -66,7 +66,7 @@ export function SlotPicker({
             <label
               key={slot.id}
               className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${
-                chosen === slot.id ? 'border-primary bg-primary-soft' : 'border-ink/15 bg-white/80 hover:border-primary'
+                chosen === slot.id ? 'border-primary bg-primary-soft' : 'border-ink/15 bg-white hover:border-primary'
               }`}
             >
               <input

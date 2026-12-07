@@ -1,0 +1,106 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, signedInApi } from './fixtures';
+import { axeViolations, mockApi, renderApp, setViewport } from './utils';
+
+/** Prompt 7: white frosted glass layout, empty versus failed data, the email setup summary. */
+
+describe('glass layout', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('floats the sidebar and the top bar as glass panels and marks the current page', async () => {
+    mockApi(signedInApi);
+    const { container } = renderApp('/recruiter', 'recruiter');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(nav.closest('aside')).toHaveClass('sidebar');
+    expect(container.querySelector('header')).toHaveClass('glass-panel');
+    const current = within(nav).getByRole('link', { name: 'Overview' });
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(current).toHaveClass('nav-item');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe('overview counts', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('counts technical interviews and HR rounds as "In interviews"', async () => {
+    mockApi({
+      ...signedInApi,
+      '/api/dashboard/summary': {
+        role: 'hr',
+        applications_total: 9,
+        applications_by_status: { applied: 2, technical: 4, hr_round: 3 },
+        jobs_by_status: { open: 1 },
+      },
+    });
+    renderApp('/hr', 'hr');
+    const tile = (await screen.findByText('In interviews')).parentElement as HTMLElement;
+    await waitFor(() => expect(tile).toHaveTextContent('7'));
+  });
+});
+
+describe('empty is not an error', () => {
+  beforeEach(() => setViewport(390));
+
+  it('a candidate with no applications sees the next step', async () => {
+    mockApi(signedInApi);
+    renderApp('/candidate', 'candidate');
+    expect(await screen.findByText("You haven't applied yet")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a failed load says so and Try again loads it again', async () => {
+    let fail = true;
+    const routes: Record<string, unknown> = { ...signedInApi };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url;
+      const path = url.split('?')[0];
+      if (path === '/api/applications' && fail)
+        return new Response(JSON.stringify({ detail: 'Server error' }), { status: 500, headers: { 'content-type': 'application/json' } });
+      if (!(path in routes)) return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify(routes[path]), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderApp('/candidate', 'candidate');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We could not load your applications.');
+    expect(screen.queryByText("You haven't applied yet")).not.toBeInTheDocument();
+    fail = false;
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText("You haven't applied yet")).toBeInTheDocument();
+  });
+});
+
+describe('admin email log', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('shows the delivery setup as set or missing, and the warnings', async () => {
+    mockApi({
+      ...signedInApi,
+      '/api/outbox': {
+        ...page([]),
+        provider: 'smtp',
+        counts: { sent: 0 },
+        config: {
+          env_file_loaded: true,
+          provider: 'smtp',
+          allowlist_count: 1,
+          dev_worker: true,
+          host_user: 'set',
+          host_password: 'set',
+          from_matches_account: true,
+          warnings: ['EMAIL_ALLOWLIST is set: only 1 address(es) or domain(s) receive real email.'],
+        },
+      },
+    });
+    renderApp('/admin/outbox', 'admin');
+    const setup = await screen.findByRole('region', { name: 'Delivery setup' });
+    expect(setup).toHaveTextContent('app password set');
+    expect(setup).toHaveTextContent('allowlist: 1');
+    expect(setup).toHaveTextContent('EMAIL_ALLOWLIST is set');
+    expect(screen.getByText('No emails yet')).toBeInTheDocument();
+  });
+});

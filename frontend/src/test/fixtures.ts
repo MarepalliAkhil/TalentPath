@@ -62,7 +62,7 @@ export const signedInApi = {
 };
 
 export const EXPECTED_NAV = {
-  candidate: ['My applications', 'Browse jobs', 'Career map', 'Notifications', 'Profile'],
+  candidate: ['My applications', 'Onboarding', 'Browse jobs', 'Career map', 'Notifications', 'Profile'],
   recruiter: [
     'Overview',
     'My jobs',
@@ -74,6 +74,8 @@ export const EXPECTED_NAV = {
     'Approvals',
     'Team calendar',
     'Attendance',
+    'Work time',
+    'Payroll',
     'Onboarding',
     'Policies and holidays',
     'Notifications',
@@ -88,6 +90,8 @@ export const EXPECTED_NAV = {
     'Approvals',
     'Team calendar',
     'Attendance',
+    'Work time',
+    'Payroll',
     'Onboarding',
     'Policies and holidays',
     'Notifications',
@@ -102,6 +106,8 @@ export const EXPECTED_NAV = {
     'Approvals',
     'Team calendar',
     'Attendance',
+    'Work time',
+    'Payroll',
     'Onboarding',
     'Policies and holidays',
     'Notifications',
@@ -110,6 +116,7 @@ export const EXPECTED_NAV = {
   hr: [
     'Overview',
     'All jobs',
+    'Hiring pipeline',
     'Offers',
     'HIRA activity',
     'Analytics',
@@ -118,6 +125,8 @@ export const EXPECTED_NAV = {
     'Approvals',
     'Team calendar',
     'Attendance',
+    'Work time',
+    'Payroll',
     'Onboarding',
     'Policies and holidays',
     'Fairness check',
@@ -125,5 +134,5 @@ export const EXPECTED_NAV = {
     'Notifications',
     'Profile',
   ],
-  admin: ['Overview', 'People', 'Organisation', 'Audit log', 'Email log', 'Notifications', 'Profile'],
+  admin: ['Overview', 'Work time', 'Payroll', 'People', 'Organisation', 'Audit log', 'Email log', 'Notifications', 'Profile'],
 } as const;

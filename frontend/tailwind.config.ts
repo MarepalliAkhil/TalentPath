@@ -2,32 +2,56 @@ import type { Config } from 'tailwindcss';
 import plugin from 'tailwindcss/plugin';
 import brand from '../shared/brand.json';
 
+/*
+ * Design tokens (docs/DESIGN.md). Every colour is a CSS variable so one class works in light mode, dark
+ * mode and on a photo:
+ *   --t-<name>  the theme value (brand.json in light mode, src/index.css `.dark` in dark mode);
+ *   --c-<name>  what utilities read: the theme value, except text colours directly on a background
+ *               photo, which `.on-photo` swaps for light ones (glass, inputs and badges switch back).
+ * `white` is the surface colour (white, or deep navy in dark mode); `snow` is always white.
+ */
 const kebab = (key: string) => key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
 };
 
-const entries = Object.entries(brand.colors);
-const colors = Object.fromEntries(entries.map(([key]) => [kebab(key), `rgb(var(--c-${kebab(key)}) / <alpha-value>)`]));
-const cssVars = Object.fromEntries(entries.map(([key, hex]) => [`--c-${kebab(key)}`, rgb(hex)]));
+const palette: Record<string, string> = { ...brand.colors, white: '#FFFFFF', indigo: '#3B3F9E' };
+const names = Object.keys(palette).map(kebab);
+const colors = Object.fromEntries(names.map((name) => [name, `rgb(var(--c-${name}) / <alpha-value>)`]));
+const themeVars = Object.fromEntries(Object.entries(palette).map(([key, hex]) => [`--t-${kebab(key)}`, rgb(hex)]));
+const useVars = Object.fromEntries(names.map((name) => [`--c-${name}`, `var(--t-${name})`]));
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
-      colors,
+      colors: { ...colors, snow: '#FFFFFF', night: '#0B1220' },
       fontFamily: {
-        sans: ['"Segoe UI Variable Text"', '"SF Pro Text"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Segoe UI Variable Display"', '"SF Pro Display"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Inter Variable"', 'Inter', '"Segoe UI Variable Text"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '"Inter Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        glass: '0 1px 0 rgb(255 255 255 / 0.7) inset, 0 12px 40px -12px rgb(11 27 43 / 0.18)',
-        lift: '0 18px 50px -20px rgb(11 27 43 / 0.35)',
+        card: '0 1px 2px rgb(8 14 28 / 0.08)',
+        glass: '0 18px 48px -18px rgb(8 14 28 / 0.45), 0 2px 6px rgb(8 14 28 / 0.08)',
+        lift: '0 24px 56px -20px rgb(8 14 28 / 0.55)',
+        glow: '0 0 0 1px rgb(var(--c-primary) / 0.35), 0 12px 32px -12px rgb(var(--c-primary) / 0.55)',
       },
-      borderRadius: { xl2: '1.25rem' },
-      keyframes: { sheet: { from: { transform: 'translateY(16px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } } },
+      // Glass corners: 20 px for cards and panels (xl2), 12 px for controls (xl).
+      borderRadius: { xl2: '1.25rem', xl: '0.75rem' },
+      keyframes: {
+        sheet: { from: { transform: 'translateY(16px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
+        shimmer: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(100%)' } },
+        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
+        toast: { from: { transform: 'translateY(12px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
+      },
+      animation: {
+        shimmer: 'shimmer 1.6s ease-in-out infinite',
+        float: 'float 4.5s ease-in-out infinite',
+        toast: 'toast 0.28s ease-out both',
+      },
     },
   },
-  plugins: [plugin(({ addBase }) => addBase({ ':root': cssVars }))],
+  plugins: [plugin(({ addBase }) => addBase({ ':root': { ...themeVars, ...useVars } }))],
 } satisfies Config;

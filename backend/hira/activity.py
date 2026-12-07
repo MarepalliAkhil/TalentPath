@@ -19,12 +19,22 @@ from .models import NEEDS_YOU_ACTIONS, BriefingState, HiraAction, HiraActivity
 DEFAULT_LOOKBACK = timedelta(days=7)
 # Which counts the briefing reports, in this order.
 BRIEFING_COUNTS = [
+    (HiraAction.ASSIGNMENT_SENT, "sent {n} assignment{s}"),
+    (HiraAction.ASSIGNMENT_AUTO_SCORED, "received and auto-scored {n} assignment{s}"),
     (HiraAction.INTERVIEW_SCHEDULED, "scheduled {n} interview{s}"),
+    (HiraAction.HR_ROUND_SCHEDULED, "scheduled {n} HR round{s}"),
     (HiraAction.RESCHEDULE_HANDLED, "handled {n} reschedule{s}"),
     (HiraAction.INTERVIEWER_REPLACED, "replaced {n} interviewer{s}"),
     (HiraAction.SCORECARD_CHASED, "chased {n} overdue scorecard{s}"),
     (HiraAction.REMINDER_SENT, "sent {n} reminder{s}"),
+    (HiraAction.DOCUMENT_SUBMITTED, "logged {n} document upload{s}"),
+    (HiraAction.ONBOARDING_COMPLETED, "saw {n} onboarding{s} completed"),
 ]
+# How each kind of Needs you item is counted in the spoken sentence.
+NEEDS_WORDS = {
+    HiraAction.ASSIGNMENT_REVIEW: "short-answer review",
+    HiraAction.DOCUMENT_SUBMITTED: "document to review",
+}
 ATTENTION_FOR = {
     HiraAction.NO_SLOTS: "no_slots",
     HiraAction.REPLACEMENT_FAILED: "replacement_failed",
@@ -75,6 +85,19 @@ def scoped(user):
 
 
 def _still_open(row: HiraActivity) -> bool:
+    if row.action == HiraAction.ASSIGNMENT_REVIEW:
+        from assessments.services import pending_review
+
+        application = row.application
+        attempt = getattr(application, "assignment_attempt", None) if application else None
+        return bool(attempt and application.status == "assignment" and pending_review(attempt))
+    if row.action == HiraAction.DOCUMENT_SUBMITTED:
+        application = row.application
+        return bool(
+            application
+            and application.status == "onboarding"
+            and application.documents.filter(kind=row.reason_code, status="submitted").exists()
+        )
     interview = row.interview
     if interview is None:
         return False
@@ -114,17 +137,37 @@ def item_dict(row: HiraActivity) -> dict:
         "application": str(row.application_id) if row.application_id else None,
         "candidate": candidate_label(row.application),
         "interview": str(interview.id) if interview else None,
-        "round": interview.round.name if interview else "",
+        "round": interview.round.name if interview else (NEEDS_WORDS.get(row.action, "")),
         "created_at": row.created_at.isoformat(),
-        "link": f"/recruiter/jobs/{job.id}/applications?open={row.application_id}" if job else "",
+        "link": _link(row),
     }
+
+
+def _link(row: HiraActivity) -> str:
+    if row.action == HiraAction.DOCUMENT_SUBMITTED or (
+        row.interview is not None and row.interview.round.stage == "hr"
+    ):
+        return f"/hr/pipeline/{row.application_id}"
+    if row.action == HiraAction.ASSIGNMENT_REVIEW:
+        return f"/recruiter/applications/{row.application_id}/assignment"
+    job = row.job
+    return f"/recruiter/jobs/{job.id}/applications?open={row.application_id}" if job else ""
+
+
+def _mine(row: HiraActivity, user) -> bool:
+    """Documents are HR's to review; short answers are the job's recruiter's."""
+    if row.action == HiraAction.DOCUMENT_SUBMITTED:
+        return user.role == Role.HR
+    if row.action == HiraAction.ASSIGNMENT_REVIEW:
+        return row.job is not None and row.job.created_by_id == user.id
+    return True
 
 
 def needs_you(user) -> list[HiraActivity]:
     seen, out = set(), []
     for row in scoped(user).filter(needs_you=True).order_by("-created_at"):
-        key = (row.action, row.interview_id, row.subject_user_id)
-        if key in seen:
+        key = (row.action, row.interview_id, row.subject_user_id, row.application_id, row.reason_code)
+        if key in seen or not _mine(row, user):
             continue
         seen.add(key)
         if _still_open(row):
@@ -136,17 +179,21 @@ def _plural(template: str, n: int) -> str:
     return template.format(n=n, s="" if n == 1 else "s")
 
 
-def briefing_message(counts: dict, needs: int) -> str:
+def briefing_message(counts: dict, needs: int, kinds: Counter | None = None) -> str:
     """Counts only: never names, so it is safe to read aloud."""
     parts = [_plural(t, counts.get(a, 0)) for a, t in BRIEFING_COUNTS if counts.get(a, 0)]
     if parts:
-        text = "While you were away, HIRA " + (
+        text = "While you were away, she " + (
             ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
         )
     else:
-        text = "While you were away, HIRA had nothing new to report"
+        text = "While you were away, she had nothing new to report"
     if needs:
-        text += f"; {needs} item{'s' if needs != 1 else ''} need{'s' if needs == 1 else ''} you."
+        text += f"; {needs} item{'s' if needs != 1 else ''} need{'s' if needs == 1 else ''} you"
+        named = [
+            _plural(f"{{n}} {NEEDS_WORDS[a]}{{s}}", n) for a, n in (kinds or {}).items() if a in NEEDS_WORDS
+        ]
+        text += (", including " + " and ".join(named) + ".") if named else "."
     else:
         text += "; nothing needs you right now."
     return text
@@ -156,14 +203,28 @@ def briefing(user, now=None) -> dict:
     now = now or timezone.now()
     state = BriefingState.objects.filter(user=user).first()
     since = state.last_seen_at if state else now - DEFAULT_LOOKBACK
+    from .reports import role_report
+
+    report = role_report(user, since, now)
     counts = Counter(scoped(user).filter(created_at__gt=since).values_list("action", flat=True))
     items = needs_you(user)
-    message = briefing_message(counts, len(items))
+    activity_text = (
+        briefing_message(counts, len(items), Counter(r.action for r in items))
+        if user.role
+        in (
+            Role.RECRUITER,
+            Role.HR,
+        )
+        else ""
+    )
+    message = " ".join(t for t in ((report or {}).get("text", ""), activity_text) if t)
     return {
         "since": since.isoformat(),
         "counts": {a.value: counts.get(a, 0) for a, _ in BRIEFING_COUNTS},
         "needs_you_count": len(items),
         "needs_you": [item_dict(r) for r in items[:5]],
+        "report": report,
+        "activity": activity_text,
         "message": message,
         "spoken": message,
     }
@@ -174,7 +235,8 @@ def mark_seen(user, now=None) -> None:
 
 
 CHART_GROUPS = {
-    "scheduled": (HiraAction.INTERVIEW_SCHEDULED,),
+    "scheduled": (HiraAction.INTERVIEW_SCHEDULED, HiraAction.HR_ROUND_SCHEDULED),
+    "assignments": (HiraAction.ASSIGNMENT_SENT, HiraAction.ASSIGNMENT_AUTO_SCORED),
     "rescheduled": (HiraAction.RESCHEDULE_HANDLED, HiraAction.INTERVIEWER_REPLACED),
     "chased": (HiraAction.SCORECARD_CHASED,),
     "reminders": (HiraAction.REMINDER_SENT,),
@@ -210,6 +272,11 @@ def summary(user, days: int = 14, now=None) -> dict:
             "replacements": by_action.get(HiraAction.INTERVIEWER_REPLACED, 0),
             "chased": by_action.get(HiraAction.SCORECARD_CHASED, 0),
             "reminders": by_action.get(HiraAction.REMINDER_SENT, 0),
+            "assignments_sent": by_action.get(HiraAction.ASSIGNMENT_SENT, 0),
+            "assignments_scored": by_action.get(HiraAction.ASSIGNMENT_AUTO_SCORED, 0),
+            "hr_rounds": by_action.get(HiraAction.HR_ROUND_SCHEDULED, 0),
+            "documents": by_action.get(HiraAction.DOCUMENT_SUBMITTED, 0),
+            "onboardings": by_action.get(HiraAction.ONBOARDING_COMPLETED, 0),
             "needs_you": len(open_items),
         },
         "by_day": [{"date": d.isoformat(), **series[d]} for d in dates],

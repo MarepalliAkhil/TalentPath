@@ -27,6 +27,7 @@ urlpatterns = [
     path("interviews/<uuid:pk>/reschedule", views.RescheduleView.as_view(), name="interview-reschedule"),
     path("interviews/<uuid:pk>/decline", views.DeclineView.as_view(), name="interview-decline"),
     path("interviews/<uuid:pk>/no-show", views.NoShowView.as_view(), name="interview-no-show"),
+    path("interviews/<uuid:pk>/link", views.MeetingLinkView.as_view(), name="interview-link"),
     path("interviews/<uuid:pk>/calendar.ics", views.CalendarView.as_view(), name="interview-calendar"),
     path("interviews/<uuid:pk>/scorecards", views.ScorecardView.as_view(), name="interview-scorecards"),
     path("schedule/<str:token>", views.ScheduleLinkView.as_view(), name="schedule-link"),

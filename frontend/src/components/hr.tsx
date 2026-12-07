@@ -264,7 +264,7 @@ function TaskRow({ task, onChanged }: { task: OnboardingTask; onChanged: () => v
   });
   const action = task.kind === 'acknowledge' ? 'I have read and accept' : task.kind === 'upload' ? 'Upload and mark done' : 'Mark done';
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3 sm:flex-row sm:items-start sm:justify-between">
+    <li className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white p-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex gap-3">
         <span
           aria-hidden="true"

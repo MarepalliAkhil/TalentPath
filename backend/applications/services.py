@@ -10,26 +10,23 @@ from notifications.services import notify, push_realtime
 from .blind import is_blind, maybe_auto_reveal
 from .models import Application, ApplicationEvent, ApplicationNote, NoteKind, RejectionReason
 from .models import ApplicationStatus as S
+from .pipeline import BULK_TARGETS, NOTE_STAGES, TRANSITIONS, WITHDRAWABLE, check_order, check_preconditions
 from .resume import CONTENT_TYPES, ResumeError, inspect_resume, safe_filename
 
-# Staff moves in week 1. "hired" is reserved for week 3 (offer -> one-click hire).
-STAFF_TRANSITIONS = {
-    S.APPLIED: {S.SCREENING, S.REJECTED},
-    S.SCREENING: {S.INTERVIEW, S.REJECTED},
-    S.INTERVIEW: {S.OFFER, S.REJECTED},
-    S.OFFER: {S.REJECTED},
-}
-WITHDRAWABLE = {S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER}
-BULK_TARGETS = {S.SCREENING, S.REJECTED}
-HM_NOTE_STAGES = {S.SCREENING, S.INTERVIEW}
+STAFF_TRANSITIONS = TRANSITIONS  # older imports
+HM_NOTE_STAGES = NOTE_STAGES
 
-# Customer-safe stage words for candidates.
+# Customer-safe stage words for candidates (D-27): no scores, no internal wording.
 CANDIDATE_STATUS_WORDS = {
     S.APPLIED: "Received",
-    S.SCREENING: "Under review",
-    S.INTERVIEW: "Interview stage",
+    S.SHORTLISTED: "Under review",
+    S.ASSIGNMENT: "Assignment",
+    S.TECHNICAL: "Interview stage",
+    S.SELECTED: "Moving to the HR round",
+    S.HR_ROUND: "HR round",
     S.OFFER: "Offer stage",
-    S.HIRED: "Hired",
+    S.ONBOARDING: "Onboarding",
+    S.HIRED: "Joined",
     S.REJECTED: "Not progressing",
     S.WITHDRAWN: "Withdrawn",
 }
@@ -202,14 +199,27 @@ def rejection_message(application) -> str:
 
 
 def move_application(
-    application, new_status: str, actor, *, silent=False, reason: str = "", note: str = "", request=None
+    application,
+    new_status: str,
+    actor,
+    *,
+    silent=False,
+    reason: str = "",
+    note: str = "",
+    request=None,
+    checks: bool = True,
 ):
+    """Move one application one step (D-88). The order is always enforced; `checks=False` skips the
+    "is the assignment finished / feedback complete" preconditions and is used only by the seed,
+    which then writes those records itself. Who may move is checked by the views (pipeline.authorize).
+    """
     old = application.status
-    if new_status not in STAFF_TRANSITIONS.get(old, set()):
-        raise ValidationError({"status": f"Cannot move an application from {old} to {new_status}."})
+    check_order(application, new_status)
+    if checks:
+        check_preconditions(application, new_status)
     if new_status == S.REJECTED:
         if reason not in RejectionReason.values:
-            raise ValidationError({"reason": "Choose a reason for not moving forward."})
+            raise ValidationError({"reason": "Choose a reason for rejecting."})
         application.rejection_reason = reason
         application.rejection_note = (note or "").strip()[:2000]
         application.save(update_fields=["rejection_reason", "rejection_note", "updated_at"])
@@ -221,6 +231,8 @@ def move_application(
     from growth.services import internal_stage_notice
 
     internal_stage_notice(application, new_status)
+    if new_status == S.SELECTED:
+        _tell_hr(application, silent)
     if not silent:
         label = CANDIDATE_STATUS_WORDS.get(new_status, S(new_status).label)
         body = (
@@ -242,19 +254,35 @@ def move_application(
     return application
 
 
+def _tell_hr(application, silent: bool) -> None:
+    """A candidate was selected: every HR person sees them in the Sent to HR queue."""
+    if silent:
+        return
+    for person in User.objects.filter(role=Role.HR, is_active=True):
+        notify(
+            person,
+            kind="sent_to_hr",
+            title=f"Sent to HR: {application.candidate.full_name} for {application.job.title}",
+            body="The recruiter selected this candidate after the technical interview. "
+            "Schedule the HR round.",
+            link=f"/hr/pipeline/{application.id}",
+        )
+
+
 @transaction.atomic
 def bulk_move(applications, new_status: str, actor, *, reason: str = "", note: str = "", request=None):
     """All or nothing: every application must allow the move."""
+    from .pipeline import authorize
+
     if new_status not in BULK_TARGETS:
-        raise ValidationError({"status": "Bulk moves can go to Screening or Not selected only."})
+        raise ValidationError({"status": "Bulk moves can go to Shortlisted or Rejected only."})
     problems = [
-        app.candidate_code
-        for app in applications
-        if new_status not in STAFF_TRANSITIONS.get(app.status, set())
+        app.candidate_code for app in applications if new_status not in TRANSITIONS.get(app.status, ())
     ]
     if problems:
         raise ValidationError({"status": f"Cannot move {', '.join(problems)} to {new_status}."})
     for app in applications:
+        authorize(actor, app, new_status)
         move_application(app, new_status, actor, reason=reason, note=note, request=request)
     return applications
 
@@ -269,9 +297,11 @@ def add_note(application, author, *, body: str = "", vote: str = "", request=Non
     if len(body) > 2000:
         raise ValidationError({"body": "Keep notes under 2000 characters."})
     if author.role == Role.MANAGER and application.status not in HM_NOTE_STAGES:
-        raise ValidationError({"status": "Hiring managers add notes at the Screening and Interview stages."})
+        raise ValidationError(
+            {"status": "Managers add notes at the Shortlisted, Assignment and Technical interview stages."}
+        )
     if vote and author.role != Role.MANAGER:
-        raise ValidationError({"vote": "Thumbs up or down is for the hiring manager."})
+        raise ValidationError({"vote": "Thumbs up or down is for the manager."})
     note = ApplicationNote.objects.create(
         application=application,
         author=author,

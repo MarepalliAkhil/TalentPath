@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader, PageLoader, Pager } from '@/components/ui';
+import { ErrorNote, PageHeader, PageLoader, Pager } from '@/components/ui';
 import { api, qs } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
 import type { AuditEntry, Paginated } from '@/lib/types';
@@ -13,7 +13,8 @@ export function AuditPage() {
     <>
       <PageHeader title="Audit log" intro="Sensitive actions: sign-ins, account changes, resume views and downloads, status changes." />
       {log.isPending && <PageLoader />}
-      <div className="glass overflow-x-auto rounded-xl2">
+      {log.isError && <ErrorNote onRetry={() => void log.refetch()}>We could not load the audit log.</ErrorNote>}
+      <div className="glass overflow-x-auto rounded-xl2" role="region" aria-label="Audit log (scrolls sideways)" tabIndex={0}>
         <table className="w-full min-w-[44rem] text-left text-sm">
           <caption className="sr-only">Audit events, newest first</caption>
           <thead className="text-muted">

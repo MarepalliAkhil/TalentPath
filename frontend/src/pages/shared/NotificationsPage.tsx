@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, PageLoader } from '@/components/ui';
+import { Button, EmptyState, ErrorNote, PageHeader, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -34,6 +34,7 @@ export function NotificationsPage() {
         }
       />
       {list.isPending && <PageLoader />}
+      {list.isError && <ErrorNote onRetry={() => void list.refetch()}>We could not load your notifications.</ErrorNote>}
       {list.data?.results.length === 0 && <EmptyState title="You are all caught up" />}
       <ul className="flex flex-col gap-2">
         {list.data?.results.map((n) => (

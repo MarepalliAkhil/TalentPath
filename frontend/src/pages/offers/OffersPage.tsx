@@ -21,7 +21,7 @@ export function OffersPage() {
   });
   const meLabel = user?.role === 'recruiter' ? 'Ready for you' : 'Awaiting my approval';
   const tabClass = (active: boolean) =>
-    `min-h-10 rounded-full px-4 text-sm font-semibold ${active ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft hover:text-ink'}`;
+    `min-h-10 rounded-full px-4 text-sm font-semibold ${active ? 'bg-ink text-white' : 'bg-white text-ink-soft hover:text-ink'}`;
 
   return (
     <>
@@ -51,7 +51,7 @@ export function OffersPage() {
         </button>
       </div>
       {offers.isPending && <PageLoader />}
-      {offers.isError && <ErrorNote>We could not load offers.</ErrorNote>}
+      {offers.isError && <ErrorNote onRetry={() => void offers.refetch()}>We could not load offers.</ErrorNote>}
       {offers.data?.results.length === 0 && <EmptyState title="No offers here" />}
       <ul className="flex flex-col gap-3">
         {offers.data?.results.map((offer) => {

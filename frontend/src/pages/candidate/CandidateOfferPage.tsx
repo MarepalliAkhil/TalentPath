@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Icon } from '@/components/Icon';
 import { TermsList } from '@/components/TermsList';
 import { Button, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField, TextField } from '@/components/ui';
@@ -25,9 +26,14 @@ export function CandidateOfferPage() {
     void client.invalidateQueries({ queryKey: ['my-offers'] });
   };
   const accept = useMutation({
-    mutationFn: () => api<CandidateOffer>(`/offers/${id}/accept`, { method: 'POST', body: { typed_name: typed } }),
-    onSuccess: done,
+    mutationFn: () => api<CandidateOffer>(`/offers/${id}/accept`, { method: 'POST', body: { typed_name: typed, confirm: true } }),
+    onSuccess: () => {
+      setAsking(false);
+      done();
+    },
+    onError: () => setAsking(false),
   });
+  const [asking, setAsking] = useState(false);
   const decline = useMutation({
     mutationFn: () => api<CandidateOffer>(`/offers/${id}/decline`, { method: 'POST', body: { reason } }),
     onSuccess: done,
@@ -38,7 +44,7 @@ export function CandidateOfferPage() {
   const data = offer.data;
   const submitAccept = (event: FormEvent) => {
     event.preventDefault();
-    accept.mutate();
+    setAsking(true); // one button, then "Are you sure?"
   };
 
   return (
@@ -55,7 +61,15 @@ export function CandidateOfferPage() {
       <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">
         Demo: this is a fictional offer from a fictional company. Nothing here is a real offer of employment.
       </p>
-      {accept.isSuccess && <SuccessNote>Congratulations! You accepted the offer. The recruiter has been told.</SuccessNote>}
+      {accept.isSuccess && (
+        <SuccessNote>
+          Congratulations! You accepted the offer. Next, upload your joining documents on{' '}
+          <Link to="/candidate/onboarding" className="font-semibold underline">
+            Onboarding
+          </Link>
+          .
+        </SuccessNote>
+      )}
       {decline.isSuccess && <SuccessNote>You declined the offer. Thank you for letting us know.</SuccessNote>}
       <section className="glass mt-4 rounded-xl2 p-5" aria-labelledby="terms-heading">
         <h2 id="terms-heading" className="mb-2 font-display text-xl font-semibold text-ink">
@@ -92,6 +106,17 @@ export function CandidateOfferPage() {
               Accept offer
             </Button>
           </form>
+          {asking && (
+            <ConfirmDialog
+              title="Accept this offer?"
+              okLabel="OK, accept"
+              busy={accept.isPending}
+              onCancel={() => setAsking(false)}
+              onConfirm={() => accept.mutate()}
+            >
+              Your application moves to Onboarding and HR asks for your joining documents.
+            </ConfirmDialog>
+          )}
           <div className="mt-6 border-t border-ink/10 pt-4">
             {declining ? (
               <form

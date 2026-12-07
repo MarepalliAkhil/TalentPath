@@ -195,10 +195,13 @@ def test_plan_can_be_edited_and_hira_switched_off(plan_job, users, interviewers)
             "name": "HR chat",
             "duration_minutes": 30,
             "mode": "phone",
+            "stage": "hr",
             "interviewers_needed": 1,
             "pool": [str(users["hr"].id)],
         },
     ]
+    no_hr = client.put(f"/api/jobs/{plan_job.id}/interview-plan", {"rounds": rounds[:1]}, format="json")
+    assert no_hr.status_code == 400 and "HR round" in str(no_hr.data)
     response = client.put(
         f"/api/jobs/{plan_job.id}/interview-plan", {"hira_enabled": False, "rounds": rounds}, format="json"
     )
@@ -235,11 +238,13 @@ def test_default_plan_is_built_from_the_job(make_job, interviewers, users):
 
     job = make_job(title="Default Plan Job")
     plan = get_plan(job)
-    names = list(plan.rounds.values_list("name", flat=True))
-    assert names == ["Technical 1", "Technical 2", "Hiring manager", "HR"]
-    assert list(plan.rounds.get(name="Hiring manager").pool.all()) == [users["manager"]]
-    assert set(plan.rounds.get(name="Technical 1").pool.all()) == set(interviewers)
-    assert plan.rounds.get(name="Technical 2").interviewers_needed == 2
+    rounds = list(plan.rounds.all())
+    assert [(r.name, r.stage) for r in rounds] == [("Technical interview", "technical"), ("HR round", "hr")]
+    technical, hr_round = rounds
+    pool = list(technical.pool.all())
+    assert users["manager"] in pool and set(interviewers) <= set(pool)  # the job's manager plus tagged people
+    assert technical.interviewers_needed == 2
+    assert list(hr_round.pool.all()) == [users["hr"]]
 
 
 @pytest.mark.django_db
@@ -316,11 +321,11 @@ def test_blind_until_offer_keeps_interview_surfaces_blind(plan_job, apply_as, us
 
 
 @pytest.mark.django_db
-def test_interviews_wait_at_screening(plan_job, apply_as, users):
+def test_interviews_wait_for_the_technical_interview_stage(plan_job, apply_as, users):
     from applications.services import move_application
 
     application = apply_as(users["candidate"], plan_job)
-    move_application(application, "screening", users["recruiter"], silent=True)
+    move_application(application, "shortlisted", users["recruiter"], silent=True)
     assert not application.interviews.exists()
     assert not InterviewPlan.objects.filter(job=plan_job, hira_enabled=False).exists()
     response = as_user(users["recruiter"]).post(f"/api/applications/{application.id}/interviews/propose")

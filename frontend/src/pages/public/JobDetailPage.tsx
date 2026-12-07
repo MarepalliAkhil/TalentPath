@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { Icon } from '@/components/Icon';
-import { buttonClass, Chip, PageLoader } from '@/components/ui';
+import { buttonClass, Chip, ErrorNote, PageLoader } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useSeo } from '@/lib/hooks';
@@ -60,7 +60,7 @@ function CompanyBlock({ company }: { company: NonNullable<PublicJob['company']> 
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold text-white"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold text-snow"
           style={{ background: company.logo_color }}
         >
           {company.logo_initials}
@@ -119,7 +119,8 @@ export function JobDetailPage() {
 
   if (job.isPending) return <PageLoader />;
   if (job.error instanceof ApiError && job.error.status === 404) return <NotFoundPage />;
-  if (!job.data) return <p role="alert">We could not load this job. Please refresh.</p>;
+  if (!job.data)
+    return <ErrorNote onRetry={() => void job.refetch()}>We could not load this job.</ErrorNote>;
   const j = job.data;
 
   let cta = (
@@ -135,7 +136,7 @@ export function JobDetailPage() {
     <article className="grid gap-8 lg:grid-cols-[1fr_20rem]">
       <div>
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
-          <Link to="/jobs" className="hover:text-primary-strong">
+          <Link to="/jobs" className="underline underline-offset-2 hover:text-primary-strong">
             Jobs
           </Link>{' '}
           / <span aria-current="page">{j.department.name}</span>

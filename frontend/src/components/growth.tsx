@@ -131,7 +131,7 @@ export function LearningPath({ steps }: { steps: PathStep[] }) {
   return (
     <ol className="space-y-2">
       {steps.map((step, i) => (
-        <li key={step.slug} className="flex gap-3 rounded-xl border border-ink/10 bg-white/70 p-3">
+        <li key={step.slug} className="flex gap-3 rounded-xl border border-ink/10 bg-white p-3">
           <span
             aria-hidden="true"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white"

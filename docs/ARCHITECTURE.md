@@ -24,7 +24,8 @@ flowchart LR
 | `org` | Companies (fictional only, checked by `fictional.py`), departments, locations, job levels, skills taxonomy with synonyms (`resolve_skill`) |
 | `jobs` | Job model (company, team, responsibilities, qualifications, benefits, CTC range, screening questions), status rules, role scoping, public career API, SEO and JSON-LD |
 | `files` | `StoredFile`: zlib-compressed, AES-GCM encrypted bytes in PostgreSQL (free mode) |
-| `applications` | Resume validation and extraction, applications with the encrypted application form and drafts (`form.py`; the scorer never reads it), status history, dashboard summary |
+| `applications` | Resume validation and extraction, applications with the encrypted application form and drafts (`form.py`; the scorer never reads it), status history, dashboard summary; the pipeline rules (`pipeline.py`: stage order, who controls each stage, preconditions) |
+| `assessments` | Assignment templates (seeded), per-job assignment settings, attempts with a signed single-use link, window, server timer, autosave, auto-submit, rule scoring with review override, analysis (Prompt 2) |
 | `notifications` | In-app notifications, email outbox and send log, delivery through console, SMTP or Brevo/Resend with limits and retries (`delivery.py`, `docs/EMAIL.md`), branded templates (`templates.py`), WebSocket consumer and tickets, demo inbox |
 | `seeding` | `seed` and `bootstrap_admin` commands, synthetic PDF/DOCX generators |
 
@@ -109,3 +110,18 @@ e2e/          Playwright smoke tests (desktop and 390 px)
 | 3: HIRA reminders | `core/tasks.run_tick`, notification service, WebSocket push |
 | 3: hire to onboard | `hired` status reserved; `employee` role and dashboard exist |
 | 4: analytics | Status history and audit log give the raw events |
+
+## Prompt 2 additions
+
+- `applications/pipeline.py` is the one place that knows the stage order and who
+  may move what; services and views call `authorize()` and
+  `check_preconditions()`, and `core/confirm.py` requires `confirm: true` on
+  every stage-changing call.
+- `hr/documents.py` (joining documents), `hr/hr_round.py` (HR round outcome) and
+  `hr/pipeline_views.py` (HR queue, candidate page, Complete onboarding).
+- `interviews` rounds carry a stage (technical or HR); `coordinator.py` starts and
+  cancels rounds per stage and validates meeting links.
+- Frontend: `components/ConfirmDialog.tsx` (OK and Cancel for every action),
+  `components/pipeline.tsx` (`StageActions`, `SendAssignmentDialog`),
+  `pages/assignments/`, `pages/hr/HrPipelinePage.tsx`,
+  `pages/hr/HrCandidatePage.tsx`, `pages/candidate/CandidateOnboardingPage.tsx`.

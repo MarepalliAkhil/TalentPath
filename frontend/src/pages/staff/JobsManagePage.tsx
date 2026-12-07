@@ -61,7 +61,7 @@ export function JobsManagePage({ scope }: { scope: 'mine' | 'all' }) {
               setStatus(tab.value);
               setPage(1);
             }}
-            className={`min-h-10 rounded-full px-4 text-sm font-semibold ${status === tab.value ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft hover:text-ink'}`}
+            className={`min-h-10 rounded-full px-4 text-sm font-semibold ${status === tab.value ? 'bg-ink text-white' : 'bg-white text-ink-soft hover:text-ink'}`}
           >
             {tab.label}
           </button>

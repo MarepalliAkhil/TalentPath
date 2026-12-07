@@ -16,7 +16,7 @@ def ask(client, message):
 def other_app(make_user, open_job, pdf_bytes):
     stranger = make_user("candidate", name="Zara Stranger")
     app = apply_to_job(candidate=stranger, job=open_job, filename="z.pdf", data=pdf_bytes)
-    move_application(app, "screening", open_job.created_by)
+    move_application(app, "shortlisted", open_job.created_by)
     add_note(app, open_job.hiring_manager, body="Internal: very strong", vote="up")
     return app
 

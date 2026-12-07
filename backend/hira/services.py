@@ -16,7 +16,7 @@ from .engine import Context, Understanding, understand
 from .models import KnowledgeEntry
 
 LOCATION_ALIASES = {"bangalore": "bengaluru", "remote india": "remote-india", "wfh": "remote-india"}
-ACTIVE = {S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER}
+ACTIVE = {S.APPLIED, S.SHORTLISTED, S.ASSIGNMENT, S.TECHNICAL, S.SELECTED, S.HR_ROUND, S.OFFER, S.ONBOARDING}
 
 PUBLIC_CHIPS = [
     "Find React jobs in Hyderabad",

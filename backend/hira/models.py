@@ -36,6 +36,14 @@ class HiraAction(models.TextChoices):
     SCORECARD_OVERDUE = "scorecard_overdue", "Flagged feedback overdue for 48 hours"
     RESCHEDULE_LIMIT = "reschedule_limit", "Candidate reached the reschedule limit"
     MANUAL_SCHEDULED = "manual_scheduled", "Recorded a manual schedule"
+    # Prompt 2: assignment round, HR round and onboarding documents.
+    ASSIGNMENT_SENT = "assignment_sent", "Sent an assignment"
+    ASSIGNMENT_SUBMITTED = "assignment_submitted", "Received an assignment submission"
+    ASSIGNMENT_AUTO_SCORED = "assignment_auto_scored", "Auto-scored an assignment"
+    ASSIGNMENT_REVIEW = "assignment_review", "Short answers waiting for review"
+    HR_ROUND_SCHEDULED = "hr_round_scheduled", "Scheduled an HR round"
+    DOCUMENT_SUBMITTED = "document_submitted", "Document waiting for HR review"
+    ONBOARDING_COMPLETED = "onboarding_completed", "Onboarding completed"
 
 
 # Actions that put an item on a person's "Needs you" list while it stays unresolved.
@@ -44,6 +52,8 @@ NEEDS_YOU_ACTIONS = (
     HiraAction.REPLACEMENT_FAILED,
     HiraAction.SCORECARD_OVERDUE,
     HiraAction.RESCHEDULE_LIMIT,
+    HiraAction.ASSIGNMENT_REVIEW,
+    HiraAction.DOCUMENT_SUBMITTED,
 )
 
 

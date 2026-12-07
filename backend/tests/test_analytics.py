@@ -16,11 +16,35 @@ from applications.models import ApplicationStatus as S
 
 PATHS = {
     # name: (source, [(status, day)]) — day 0 is the application day
-    "a1": ("referral", [(S.SCREENING, 2), (S.INTERVIEW, 5), (S.OFFER, 10), (S.HIRED, 12)]),
-    "a2": ("job_board", [(S.SCREENING, 4), (S.INTERVIEW, 10)]),
-    "a3": ("career_site", [(S.SCREENING, 6), (S.REJECTED, 7)]),
+    "a1": (
+        "referral",
+        [
+            (S.SHORTLISTED, 2),
+            (S.ASSIGNMENT, 3),
+            (S.TECHNICAL, 5),
+            (S.SELECTED, 7),
+            (S.HR_ROUND, 8),
+            (S.OFFER, 10),
+            (S.ONBOARDING, 11),
+            (S.HIRED, 12),
+        ],
+    ),
+    "a2": ("job_board", [(S.SHORTLISTED, 4), (S.ASSIGNMENT, 6), (S.TECHNICAL, 10)]),
+    "a3": ("career_site", [(S.SHORTLISTED, 6), (S.REJECTED, 7)]),
     "a4": ("career_site", []),
-    "a5": ("referral", [(S.SCREENING, 2), (S.INTERVIEW, 4), (S.OFFER, 8), (S.HIRED, 16)]),
+    "a5": (
+        "referral",
+        [
+            (S.SHORTLISTED, 2),
+            (S.ASSIGNMENT, 3),
+            (S.TECHNICAL, 4),
+            (S.SELECTED, 5),
+            (S.HR_ROUND, 6),
+            (S.OFFER, 8),
+            (S.ONBOARDING, 10),
+            (S.HIRED, 16),
+        ],
+    ),
 }
 
 
@@ -56,7 +80,9 @@ def hiring(users, make_job, make_user, org):
     for name, (source, steps) in PATHS.items():
         make_app(mine, make_user(Role.CANDIDATE, name=f"Cand {name}"), source, steps, base)
     for n in range(3):
-        make_app(theirs, make_user(Role.CANDIDATE, name=f"Other {n}"), "job_board", [(S.SCREENING, 1)], base)
+        make_app(
+            theirs, make_user(Role.CANDIDATE, name=f"Other {n}"), "job_board", [(S.SHORTLISTED, 1)], base
+        )
     return {"mine": mine, "theirs": theirs, "other_recruiter": other_recruiter, "other_hm": other_hm}
 
 
@@ -83,23 +109,31 @@ def test_time_to_hire_and_time_in_stage(hiring, users):
     tth = {r["measure"]: r["days"] for r in data["time_to_hire"]["rows"]}
     assert tth == {"Median": 14.0, "80th percentile": 15.2, "Hires": 2}
     assert "Median time to hire is 14 days" in data["time_to_hire"]["summary"]
-    screening = next(r for r in data["time_in_stage"]["rows"] if r["stage"] == "Screening")
-    assert screening == {"stage": "Screening", "median": 2.5, "p80": 4.2, "count": 4}
+    shortlisted = next(r for r in data["time_in_stage"]["rows"] if r["stage"] == "Shortlisted")
+    assert shortlisted == {"stage": "Shortlisted", "median": 1.0, "p80": 1.4, "count": 4}
+    technical = next(r for r in data["time_in_stage"]["rows"] if r["stage"] == "Technical interview")
+    assert technical == {"stage": "Technical interview", "median": 1.5, "p80": 1.8, "count": 2}
 
 
 @pytest.mark.django_db
 def test_funnel_conversion(hiring, users):
     rows = {r["stage"]: r for r in sections(as_user(users["recruiter"]))["funnel"]["rows"]}
-    assert [rows[s]["reached"] for s in ("Applied", "Screening", "Interview", "Offer", "Hired")] == [
-        5,
-        4,
-        3,
-        2,
-        2,
+    stages = [
+        "Applied",
+        "Shortlisted",
+        "Assignment",
+        "Technical interview",
+        "Selected (sent to HR)",
+        "HR round",
+        "Offer",
+        "Onboarding",
+        "Employee",
     ]
+    assert [r["stage"] for r in sections(as_user(users["recruiter"]))["funnel"]["rows"]] == stages
+    assert [rows[s]["reached"] for s in stages] == [5, 4, 3, 3, 2, 2, 2, 2, 2]
     assert rows["Applied"]["conversion"] is None
-    assert rows["Screening"]["conversion"] == 80.0 and rows["Interview"]["conversion"] == 75.0
-    assert rows["Offer"]["conversion"] == 66.7 and rows["Hired"]["conversion"] == 100.0
+    assert rows["Shortlisted"]["conversion"] == 80.0 and rows["Assignment"]["conversion"] == 75.0
+    assert rows["Selected (sent to HR)"]["conversion"] == 66.7 and rows["Employee"]["conversion"] == 100.0
 
 
 @pytest.mark.django_db
@@ -166,7 +200,7 @@ def test_csv_export_matches_the_table_and_scope(hiring, users):
     assert response.status_code == 200 and response["Content-Type"].startswith("text/csv")
     lines = response.content.decode().strip().splitlines()
     assert lines[0] == "Stage,Applications reaching it,% of previous stage"
-    assert lines[1] == "Applied,5," and lines[2] == "Screening,4,80.0"
+    assert lines[1] == "Applied,5," and lines[2] == "Shortlisted,4,80.0"
     other = as_user(hiring["other_recruiter"]).get("/api/analytics/hiring/funnel.csv").content.decode()
     assert other.splitlines()[1] == "Applied,3,"
     assert as_user(users["recruiter"]).get("/api/analytics/hiring/nope.csv").status_code == 404

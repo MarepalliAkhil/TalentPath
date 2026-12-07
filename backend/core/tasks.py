@@ -26,6 +26,9 @@ def run_tick(now=None) -> dict:
     from notifications.delivery import retry_due
 
     tasks["emails_retried"] = retry_due(now)
+    from assessments.services import tick as assignment_tick
+
+    tasks["assignments_closed"] = assignment_tick(now)
     return {"ran_at": now.isoformat(), "tasks": tasks}
 
 

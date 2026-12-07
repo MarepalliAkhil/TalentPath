@@ -1,5 +1,5 @@
-"""Offers: final round first, approval order, PDF letter, accept/decline,
-expiry, revoke, encryption at rest and candidate isolation."""
+"""Offers (Prompt 2: drafted and sent by HR after a passed HR round): approval order, PDF letter,
+accept (moves to Onboarding) and decline, expiry, revoke, encryption at rest and candidate isolation."""
 
 from datetime import timedelta
 
@@ -39,47 +39,42 @@ def terms(**extra):
 
 
 @pytest.fixture
-def finalist(plan_job, users, apply_as, interviewers, run_round):
-    """A candidate at Interview who passed both rounds (HIRA off so nothing is auto-proposed)."""
-    from applications.services import move_application
-
+def finalist(plan_job, users, apply_as, interviewers, to_hr_round):
+    """A candidate at the HR round who passed it (HIRA off so nothing is auto-proposed)."""
     InterviewPlan.objects.filter(job=plan_job).update(hira_enabled=False)
     application = apply_as(users["candidate"], plan_job)
-    move_application(application, "screening", users["recruiter"], silent=True)
-    move_application(application, "interview", users["recruiter"], silent=True)
-    plan = InterviewPlan.objects.get(job=plan_job)
-    run_round(application, plan.rounds.get(order=1), interviewers[:1])
-    run_round(application, plan.rounds.get(order=2), interviewers[1:3])
-    application.refresh_from_db()
-    return application
+    return to_hr_round(application, outcome="passed", interviewers=interviewers[:2])
 
 
 def draft(finalist, users, **extra):
-    response = as_user(users["recruiter"]).post(
+    response = as_user(users["hr"]).post(
         f"/api/applications/{finalist.id}/offers", terms(**extra), format="json"
     )
     assert response.status_code == 201, response.data
     return Offer.objects.get(pk=response.data["id"])
 
 
-@pytest.mark.django_db
-def test_offer_needs_the_final_round_passed(plan_job, users, apply_as, interviewers, run_round):
-    from applications.services import move_application
+SEND = {"confirm": True}
 
+
+@pytest.mark.django_db
+def test_offer_needs_a_passed_hr_round_and_only_hr_drafts(
+    plan_job, users, apply_as, interviewers, to_hr_round
+):
     InterviewPlan.objects.filter(job=plan_job).update(hira_enabled=False)
     application = apply_as(users["candidate"], plan_job)
-    move_application(application, "screening", users["recruiter"], silent=True)
-    move_application(application, "interview", users["recruiter"], silent=True)
-    run_round(application, InterviewPlan.objects.get(job=plan_job).rounds.get(order=1), interviewers[:1])
-    response = as_user(users["recruiter"]).post(
-        f"/api/applications/{application.id}/offers", terms(), format="json"
-    )
-    assert response.status_code == 400 and "final interview round" in str(response.data)
+    to_hr_round(application, interviewers=interviewers[:2])
+    url = f"/api/applications/{application.id}/offers"
+    assert (
+        as_user(users["recruiter"]).post(url, terms(), format="json").status_code == 403
+    )  # HR drafts offers
+    response = as_user(users["hr"]).post(url, terms(), format="json")
+    assert response.status_code == 400 and "HR round outcome" in str(response.data)
 
 
 @pytest.mark.django_db
 def test_terms_are_validated(finalist, users):
-    client = as_user(users["recruiter"])
+    client = as_user(users["hr"])
     today = today_ist(timezone.now())
     bad = client.post(
         f"/api/applications/{finalist.id}/offers",
@@ -101,8 +96,9 @@ def test_approval_order_hiring_manager_then_hr(finalist, users):
         as_user(users["manager"]),
         as_user(users["hr"]),
     )
-    assert recruiter.post(f"/api/offers/{offer.id}/send").status_code == 400  # not approved yet
-    assert recruiter.post(f"/api/offers/{offer.id}/submit").data["approval_step"] == "manager"
+    assert admin.post(f"/api/offers/{offer.id}/send", SEND, format="json").status_code == 400  # not approved
+    assert recruiter.post(f"/api/offers/{offer.id}/submit").status_code == 403  # HR runs offers now
+    assert admin.post(f"/api/offers/{offer.id}/submit").data["approval_step"] == "manager"
     assert admin.post(f"/api/offers/{offer.id}/approve").status_code == 400  # HR waits for the manager
     assert recruiter.post(f"/api/offers/{offer.id}/approve").status_code == 403  # policy
     step = manager.post(f"/api/offers/{offer.id}/approve").data
@@ -117,7 +113,7 @@ def test_approval_order_hiring_manager_then_hr(finalist, users):
 @pytest.mark.django_db
 def test_either_approver_can_reject_with_a_reason_and_the_recruiter_edits(finalist, users):
     offer = draft(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/submit")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/submit")
     manager = as_user(users["manager"])
     assert (
         manager.post(f"/api/offers/{offer.id}/reject", {"reason": "too low"}, format="json").status_code
@@ -130,16 +126,14 @@ def test_either_approver_can_reject_with_a_reason_and_the_recruiter_edits(finali
         rejected.data["status"] == "rejected"
         and rejected.data["rejected"]["reason"] == "Fixed pay is below band."
     )
-    edited = as_user(users["recruiter"]).patch(
-        f"/api/offers/{offer.id}", {"fixed_pay": 2600000}, format="json"
-    )
+    edited = as_user(users["hr"]).patch(f"/api/offers/{offer.id}", {"fixed_pay": 2600000}, format="json")
     assert (
         edited.status_code == 200
         and edited.data["status"] == "draft"
         and edited.data["terms"]["fixed_pay"] == 2600000
     )
     # HR can reject too, at its own step.
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/submit")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/submit")
     manager.post(f"/api/offers/{offer.id}/approve")
     hr = as_user(users["hr"]).post(
         f"/api/offers/{offer.id}/reject", {"reason": "Joining date clashes with a freeze."}, format="json"
@@ -149,7 +143,7 @@ def test_either_approver_can_reject_with_a_reason_and_the_recruiter_edits(finali
 
 def approved(finalist, users, **extra):
     offer = draft(finalist, users, **extra)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/submit")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/submit")
     as_user(users["manager"]).post(f"/api/offers/{offer.id}/approve")
     as_user(users["hr"]).post(f"/api/offers/{offer.id}/approve")
     return offer
@@ -158,7 +152,7 @@ def approved(finalist, users, **extra):
 @pytest.mark.django_db
 def test_sending_generates_a_branded_demo_pdf_and_moves_to_offer(finalist, users):
     offer = approved(finalist, users)
-    sent = as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    sent = as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     assert sent.status_code == 200 and sent.data["status"] == "sent" and sent.data["has_letter"]
     finalist.refresh_from_db()
     assert finalist.status == "offer"
@@ -174,7 +168,7 @@ def test_sending_generates_a_branded_demo_pdf_and_moves_to_offer(finalist, users
 @pytest.mark.django_db
 def test_candidate_accepts_by_typing_their_full_name(finalist, users):
     offer = approved(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     received = []
     offer_accepted.connect(
         lambda sender, offer, **kw: received.append(offer.id), weak=False, dispatch_uid="t-accept"
@@ -187,8 +181,13 @@ def test_candidate_accepts_by_typing_their_full_name(finalist, users):
         wrong = client.post(f"/api/offers/{offer.id}/accept", {"typed_name": "Someone Else"}, format="json")
         assert wrong.status_code == 400
         name = "  " + users["candidate"].full_name.upper() + " "
+        unconfirmed = client.post(f"/api/offers/{offer.id}/accept", {"typed_name": name}, format="json")
+        assert unconfirmed.status_code == 400 and "confirm" in unconfirmed.data
         ok = client.post(
-            f"/api/offers/{offer.id}/accept", {"typed_name": name}, format="json", REMOTE_ADDR="203.0.113.7"
+            f"/api/offers/{offer.id}/accept",
+            {"typed_name": name, "confirm": True},
+            format="json",
+            REMOTE_ADDR="203.0.113.7",
         )
         assert ok.status_code == 200 and ok.data["status"] == "accepted"
     finally:
@@ -199,14 +198,15 @@ def test_candidate_accepts_by_typing_their_full_name(finalist, users):
     )
     assert received == [offer.id]
     finalist.refresh_from_db()
-    assert finalist.status == "offer"  # "Hired" stays reserved for week 3B
+    assert finalist.status == "onboarding"  # accepting moves the candidate to Onboarding (Prompt 2)
+    assert finalist.documents.count() >= 8  # the joining documents list is ready
     assert as_user(users["candidate"]).post(f"/api/offers/{offer.id}/decline").status_code == 400
 
 
 @pytest.mark.django_db
 def test_candidate_can_decline_with_a_reason(finalist, users):
     offer = approved(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     response = as_user(users["candidate"]).post(
         f"/api/offers/{offer.id}/decline", {"reason": "Accepted elsewhere"}, format="json"
     )
@@ -218,14 +218,16 @@ def test_candidate_can_decline_with_a_reason(finalist, users):
 @pytest.mark.django_db
 def test_offers_expire_and_cannot_be_accepted_afterwards(finalist, users):
     offer = approved(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     offer.refresh_from_db()
     assert services.expire_offers(timezone.now()) == 0
     assert services.expire_offers(timezone.now() + timedelta(days=9)) == 1
     offer.refresh_from_db()
     assert offer.status == OfferStatus.EXPIRED and offer.expired_at
     response = as_user(users["candidate"]).post(
-        f"/api/offers/{offer.id}/accept", {"typed_name": users["candidate"].full_name}, format="json"
+        f"/api/offers/{offer.id}/accept",
+        {"typed_name": users["candidate"].full_name, "confirm": True},
+        format="json",
     )
     assert response.status_code == 400
 
@@ -233,10 +235,12 @@ def test_offers_expire_and_cannot_be_accepted_afterwards(finalist, users):
 @pytest.mark.django_db
 def test_accepting_a_lapsed_offer_marks_it_expired(finalist, users):
     offer = approved(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     Offer.objects.filter(pk=offer.pk).update(expires_on=today_ist(timezone.now()) - timedelta(days=1))
     response = as_user(users["candidate"]).post(
-        f"/api/offers/{offer.id}/accept", {"typed_name": users["candidate"].full_name}, format="json"
+        f"/api/offers/{offer.id}/accept",
+        {"typed_name": users["candidate"].full_name, "confirm": True},
+        format="json",
     )
     assert response.status_code == 400
     offer.refresh_from_db()
@@ -244,10 +248,15 @@ def test_accepting_a_lapsed_offer_marks_it_expired(finalist, users):
 
 
 @pytest.mark.django_db
-def test_recruiter_revokes_with_a_reason(finalist, users):
+def test_hr_revokes_with_a_reason(finalist, users):
     offer = approved(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
-    client = as_user(users["recruiter"])
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
+    reason = {"reason": "Role was put on hold by finance."}
+    assert (
+        as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/revoke", reason, format="json").status_code
+        == 403
+    )
+    client = as_user(users["hr"])
     assert client.post(f"/api/offers/{offer.id}/revoke", {"reason": "no"}, format="json").status_code == 400
     response = client.post(
         f"/api/offers/{offer.id}/revoke", {"reason": "Role was put on hold by finance."}, format="json"
@@ -256,7 +265,7 @@ def test_recruiter_revokes_with_a_reason(finalist, users):
     assert as_user(users["candidate"]).get(f"/api/offers/{offer.id}").data["status"] == "revoked"
     # A new offer can be drafted after a revoke.
     assert (
-        as_user(users["recruiter"])
+        as_user(users["hr"])
         .post(f"/api/applications/{finalist.id}/offers", terms(), format="json")
         .status_code
         == 201
@@ -283,10 +292,10 @@ def test_candidates_see_only_their_own_sent_offers(finalist, users, make_user):
     candidate = as_user(users["candidate"])
     assert candidate.get(f"/api/offers/{offer.id}").status_code == 404  # drafts are internal
     assert candidate.get(f"/api/offers/{offer.id}/letter").status_code == 404
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/submit")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/submit")
     as_user(users["manager"]).post(f"/api/offers/{offer.id}/approve")
     as_user(users["hr"]).post(f"/api/offers/{offer.id}/approve")
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/send")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/send", SEND, format="json")
     assert candidate.get(f"/api/offers/{offer.id}").status_code == 200
     stranger = as_user(make_user(Role.CANDIDATE))
     assert stranger.get(f"/api/offers/{offer.id}").status_code == 404
@@ -303,7 +312,7 @@ def test_candidates_see_only_their_own_sent_offers(finalist, users, make_user):
 @pytest.mark.django_db
 def test_approval_queues(finalist, users):
     offer = draft(finalist, users)
-    as_user(users["recruiter"]).post(f"/api/offers/{offer.id}/submit")
+    as_user(users["hr"]).post(f"/api/offers/{offer.id}/submit")
     assert [o["id"] for o in as_user(users["manager"]).get("/api/offers?awaiting=me").data["results"]] == [
         str(offer.id)
     ]

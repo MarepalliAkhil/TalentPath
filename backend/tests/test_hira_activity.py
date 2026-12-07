@@ -49,8 +49,8 @@ def test_briefing_counts_come_from_the_log(pending_interview, users):
     assert data["counts"]["reschedule_handled"] == 2
     assert data["counts"]["scorecard_chased"] == 3
     assert data["needs_you_count"] == 1 and data["needs_you"][0]["action"] == "no_slots"
-    assert data["message"] == (
-        "While you were away, HIRA scheduled 5 interviews, handled 2 reschedules and chased 3 overdue "
+    assert data["activity"] == (
+        "While you were away, she scheduled 5 interviews, handled 2 reschedules and chased 3 overdue "
         "scorecards; "
         "1 item needs you."
     )
@@ -82,7 +82,8 @@ def test_marking_seen_starts_the_next_briefing_from_now(pending_interview, users
     seed_log(pending_interview, {HiraAction.INTERVIEW_SCHEDULED: 1})
     data = client.get("/api/hira/briefing").data
     assert data["counts"]["interview_scheduled"] == 1
-    assert data["message"].startswith("While you were away, HIRA scheduled 1 interview;")
+    assert data["activity"].startswith("While you were away, she scheduled 1 interview;")
+    assert data["message"].endswith(data["activity"])
 
 
 @pytest.mark.django_db
@@ -92,7 +93,11 @@ def test_briefing_and_activity_are_scoped_to_your_jobs(pending_interview, users,
     assert other.get("/api/hira/briefing").data["counts"]["interview_scheduled"] == 0
     assert other.get("/api/hira/activity").data["results"] == []
     assert as_user(users["hr"]).get("/api/hira/briefing").data["counts"]["interview_scheduled"] == 3
-    for role in ("candidate", "manager", "employee"):
+    # Since Prompt 3 managers get a team briefing (no activity log); candidates and employees none.
+    manager = as_user(users["manager"]).get("/api/hira/briefing").data
+    assert manager["counts"]["interview_scheduled"] == 0 and manager["activity"] == ""
+    assert manager["report"]["role"] == "manager"
+    for role in ("candidate", "employee"):
         assert as_user(users[role]).get("/api/hira/briefing").status_code == 403
 
 

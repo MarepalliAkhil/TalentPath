@@ -258,7 +258,7 @@ export interface WorkPolicy {
   min_team_available_pct: number;
   escalate_after_hours: number;
   /** Week 4A: when an internal applicant's reporting manager is told. */
-  internal_manager_notice?: 'interview' | 'offer';
+  internal_manager_notice?: 'technical' | 'offer';
 }
 
 export interface Policies {

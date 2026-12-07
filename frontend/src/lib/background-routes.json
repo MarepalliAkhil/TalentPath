@@ -1,0 +1,21 @@
+{
+  "note": "Which background photo each page uses (docs/DESIGN.md). Read by src/lib/images.ts and by public/boot.js (through vite.config.ts) to preload it. First match wins; a path ending in * matches that prefix.",
+  "default": "bg-dashboard",
+  "routes": [
+    ["/", "bg-home"],
+    ["/login", "bg-auth"],
+    ["/register", "bg-auth"],
+    ["/forgot-password", "bg-auth"],
+    ["/reset-password", "bg-auth"],
+    ["/for-recruiters", "bg-recruiters"],
+    ["/jobs*", "bg-home"],
+    ["/terms", "bg-home"],
+    ["/privacy", "bg-home"],
+    ["/demo-inbox", "bg-home"],
+    ["/schedule/*", "bg-home"],
+    ["/assignment/*", "bg-home"],
+    ["/candidate/onboarding", "bg-onboarding"],
+    ["/welcome", "bg-onboarding"],
+    ["/onboarding*", "bg-onboarding"]
+  ]
+}

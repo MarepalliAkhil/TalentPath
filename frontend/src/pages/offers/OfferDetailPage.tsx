@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { OfferBadge } from '@/components/OfferBadge';
 import { OfferForm } from '@/components/OfferForm';
 import { draftBody, draftFrom, type OfferDraft } from '@/lib/offers';
 import { TermsList } from '@/components/TermsList';
-import { Button, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField } from '@/components/ui';
+import { Button, buttonClass, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -76,22 +77,18 @@ export function OfferDetailPage() {
   };
   const act = useMutation({
     mutationFn: ({ name, reason }: { name: string; reason?: string }) =>
-      api<StaffOffer>(`/offers/${id}/${name}`, { method: 'POST', body: reason ? { reason } : {} }),
+      api<StaffOffer>(`/offers/${id}/${name}`, {
+        method: 'POST',
+        // Sending moves the candidate to Offer: the API asks for the same explicit yes as the dialog.
+        body: name === 'send' ? { confirm: true } : reason ? { reason } : {},
+      }),
     onSuccess: (data) => {
       update(data);
       setAsking(null);
+      setConfirmSend(false);
     },
   });
-  const [confirmHire, setConfirmHire] = useState(false);
-  const hire = useMutation({
-    mutationFn: () => api<{ employee: { id: string; code: string; name: string } }>(`/offers/${id}/hire`, { method: 'POST', body: {} }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['offer', id] });
-      void client.invalidateQueries({ queryKey: ['offers'] });
-      void client.invalidateQueries({ queryKey: ['onboarding'] });
-      setConfirmHire(false);
-    },
-  });
+  const [confirmSend, setConfirmSend] = useState(false);
   const edit = useMutation({
     mutationFn: (draft: OfferDraft) => api<StaffOffer>(`/offers/${id}`, { method: 'PATCH', body: draftBody(draft) }),
     onSuccess: (data) => {
@@ -224,14 +221,14 @@ export function OfferDetailPage() {
           </Button>
         )}
         {o.actions.send && (
-          <Button onClick={() => act.mutate({ name: 'send' })} disabled={act.isPending}>
-            Send to candidate
+          <Button onClick={() => setConfirmSend(true)} disabled={act.isPending}>
+            Send offer
           </Button>
         )}
-        {o.actions.hire && (
-          <Button onClick={() => setConfirmHire(true)} disabled={hire.isPending}>
-            Hire
-          </Button>
+        {o.actions.onboarding && o.pipeline_link && (
+          <Link to={o.pipeline_link} className={buttonClass('primary')}>
+            Review documents and complete onboarding
+          </Link>
         )}
         {o.actions.revoke && (
           <Button variant="ghost" onClick={() => setAsking('revoke')}>
@@ -239,26 +236,17 @@ export function OfferDetailPage() {
           </Button>
         )}
       </div>
-      {confirmHire && (
-        <Dialog title={`Hire ${who}?`} onClose={() => setConfirmHire(false)}>
-          <p className="text-sm text-ink-soft">In one step TalentPath will:</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
-            <li>move the application to Hired and create the employee record with an employee ID;</li>
-            <li>switch the same login to the employee role (audited);</li>
-            <li>credit leave prorated from the joining date;</li>
-            <li>build the onboarding checklist, pick a buddy and plan the first week;</li>
-            <li>politely withdraw their other open applications and reduce this job’s openings (it closes when filled).</li>
-          </ul>
-          {hire.isError && <ErrorNote>{errorText(hire.error)}</ErrorNote>}
-          <div className="mt-4 flex gap-2">
-            <Button onClick={() => hire.mutate()} disabled={hire.isPending}>
-              {hire.isPending ? 'Hiring…' : 'Hire now'}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirmHire(false)}>
-              Cancel
-            </Button>
-          </div>
-        </Dialog>
+      {confirmSend && (
+        <ConfirmDialog
+          title={`Send the offer to ${who}?`}
+          okLabel="OK, send it"
+          busy={act.isPending}
+          error={act.isError ? errorText(act.error) : undefined}
+          onCancel={() => setConfirmSend(false)}
+          onConfirm={() => act.mutate({ name: 'send' })}
+        >
+          They get an email and a notification with the offer letter, and the candidate moves from the HR round to Offer.
+        </ConfirmDialog>
       )}
       {asking && (
         <ReasonDialog

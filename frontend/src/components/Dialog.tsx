@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { ModalBackdrop, ModalPanel } from './motion';
 
 // Only the topmost open dialog reacts to Escape.
 const openDialogs: string[] = [];
@@ -43,44 +44,45 @@ export function Dialog({
     };
   }, [id]);
 
-  const layout =
-    variant === 'drawer'
-      ? 'fixed inset-y-0 right-0 w-full max-w-2xl overflow-y-auto rounded-none sm:rounded-l-xl2'
-      : 'relative mx-auto mt-[8vh] max-h-[84vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl2';
-
+  const drawer = variant === 'drawer';
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-ink/50" aria-hidden="true" onClick={onClose} />
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        aria-describedby={description ? `${id}-desc` : undefined}
-        className={`glass bg-white p-5 shadow-lift sm:p-6 ${layout}`}
+      <ModalBackdrop onClick={onClose} />
+      <ModalPanel
+        from={drawer ? 'right' : 'center'}
+        className={drawer ? 'absolute inset-y-0 right-0 w-full max-w-2xl' : 'relative mx-auto mt-[8vh] w-[calc(100%-2rem)] max-w-lg'}
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 id={`${id}-title`} className="font-display text-xl font-semibold text-ink">
-              {title}
-            </h2>
-            {description && (
-              <p id={`${id}-desc`} className="mt-1 text-sm text-muted">
-                {description}
-              </p>
-            )}
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${id}-title`}
+          aria-describedby={description ? `${id}-desc` : undefined}
+          className={`glass p-5 shadow-lift sm:p-6 ${drawer ? 'h-full overflow-y-auto rounded-none sm:rounded-l-xl2' : 'max-h-[84vh] overflow-y-auto rounded-xl2'}`}
+        >
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 id={`${id}-title`} className="font-display text-xl font-semibold text-ink">
+                {title}
+              </h2>
+              {description && (
+                <p id={`${id}-desc`} className="mt-1 text-sm text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-ink/5"
+            >
+              <Icon name="close" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-ink/5"
-          >
-            <Icon name="close" />
-          </button>
+          {children}
         </div>
-        {children}
-      </div>
+      </ModalPanel>
     </div>
   );
 }

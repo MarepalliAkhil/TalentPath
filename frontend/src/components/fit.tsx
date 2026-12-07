@@ -25,7 +25,7 @@ const CHIP_STYLE: Record<FitChip['kind'], string> = {
   positive: 'border-success/30 bg-success-soft text-success',
   gap: 'border-danger/30 bg-danger-soft text-danger',
   bonus: 'border-primary/30 bg-primary-soft text-primary-strong',
-  info: 'border-ink/15 bg-white/70 text-ink-soft',
+  info: 'border-ink/15 bg-white text-ink-soft',
 };
 const CHIP_PREFIX: Record<FitChip['kind'], string> = { positive: '✓', gap: '✕', bonus: '+', info: 'i' };
 

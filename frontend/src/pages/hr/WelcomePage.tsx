@@ -8,6 +8,7 @@ import { brand } from '@/lib/brand';
 import { firstName } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
 import { day, type Onboarding } from '@/lib/hr';
+import { HiraAvatar } from '@/components/HiraAvatar';
 
 /** First login after one-click hire: checklist, buddy, manager and the first-week plan. */
 export function WelcomePage() {
@@ -37,6 +38,7 @@ export function WelcomePage() {
   return (
     <>
       <PageHeader
+        actions={<HiraAvatar pose="celebrate" size={80} float priority />}
         title={`Welcome to ${brand.employerName}, ${firstName(e.name)}`}
         intro={
           <>

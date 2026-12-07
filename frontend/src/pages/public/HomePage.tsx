@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { JobCard } from '@/components/JobCard';
 import { Icon } from '@/components/Icon';
-import { buttonClass, Button } from '@/components/ui';
+import { Reveal } from '@/components/motion';
+import { buttonClass, Button, ErrorNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import { brand } from '@/lib/brand';
 import { useSeo } from '@/lib/hooks';
@@ -28,7 +29,7 @@ function JourneyLine() {
           strokeLinecap="round"
         />
         {[20, 160, 300, 440, 580].map((x, i) => (
-          <circle key={x} cx={x} cy={[60, 25, 55, 30, 35][i]} r="8" fill={i === 4 ? 'rgb(var(--c-accent))' : 'white'} stroke="rgb(var(--c-primary))" strokeWidth="3" />
+          <circle key={x} cx={x} cy={[60, 25, 55, 30, 35][i]} r="8" fill={i === 4 ? 'rgb(var(--c-accent))' : 'rgb(var(--c-white))'} stroke="rgb(var(--c-primary))" strokeWidth="3" />
         ))}
       </svg>
       <figcaption id="journey-caption">
@@ -59,9 +60,9 @@ export function HomePage() {
 
   return (
     <>
-      <section className="grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+      <section className="grid min-h-[calc(100dvh-9rem)] gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-sm font-semibold text-primary-strong">
+          <p className="glass-strong inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold text-primary-strong">
             Careers at {brand.employerName}
           </p>
           <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
@@ -71,7 +72,9 @@ export function HomePage() {
             Search open roles, apply in a few minutes and see exactly where your application stands. We look at your
             skills, not your surname, photo or college.
           </p>
-          <form role="search" onSubmit={onSearch} className="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row">
+          {/* The job search sits on a glass card over the photo. */}
+          <div className="glass-strong mt-6 max-w-xl rounded-xl2 p-3 sm:p-4">
+          <form role="search" onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="home-search" className="sr-only">
               Search jobs by title or keyword
             </label>
@@ -80,19 +83,19 @@ export function HomePage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Try “React”, “Data” or “Sales”"
-              className="min-h-12 flex-1 rounded-xl border border-ink/15 bg-white/90 px-4 text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="min-h-12 flex-1 rounded-xl border border-ink/15 bg-white px-4 text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
             <Button type="submit" className="min-h-12">
               <Icon name="search" /> Search jobs
             </Button>
           </form>
           {departments.data && departments.data.length > 0 && (
-            <ul className="mt-5 flex flex-wrap gap-2" aria-label="Browse by department">
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Browse by department">
               {departments.data.map((d) => (
                 <li key={d.slug}>
                   <Link
                     to={`/jobs?department=${d.slug}`}
-                    className="inline-flex min-h-9 items-center rounded-full border border-ink/10 bg-white/70 px-3 text-sm font-medium text-ink-soft hover:border-primary hover:text-primary-strong"
+                    className="inline-flex min-h-9 items-center rounded-full border border-ink/10 bg-white px-3 text-sm font-medium text-ink-soft hover:border-primary hover:text-primary-strong"
                   >
                     {d.name}
                   </Link>
@@ -100,6 +103,7 @@ export function HomePage() {
               ))}
             </ul>
           )}
+          </div>
         </div>
         <JourneyLine />
       </section>
@@ -114,10 +118,13 @@ export function HomePage() {
           </Link>
         </div>
         {latest.isPending && <p className="text-muted">Loading roles…</p>}
+        {latest.isError && <ErrorNote onRetry={() => void latest.refetch()}>We could not load the latest roles.</ErrorNote>}
         {latest.data && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {latest.data.results.map((job) => (
-              <JobCard key={job.slug} job={job} headingLevel="h3" />
+            {latest.data.results.map((job, i) => (
+              <Reveal key={job.slug} index={i}>
+                <JobCard job={job} headingLevel="h3" />
+              </Reveal>
             ))}
           </div>
         )}

@@ -6,19 +6,21 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { HiraAvatar } from './HiraAvatar';
+import { CountUp } from './motion';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-strong shadow-lift',
-  secondary: 'bg-white/80 text-ink border border-ink/15 hover:border-primary hover:text-primary-strong',
-  ghost: 'text-ink-soft hover:bg-ink/5',
-  danger: 'bg-danger text-white hover:brightness-95',
+  primary: 'bg-primary text-white shadow-card hover:bg-primary-strong hover:shadow-glow',
+  secondary: 'glass-pill text-ink shadow-card hover:border-primary hover:text-primary-strong',
+  ghost: 'btn-ghost text-ink-soft hover:bg-ink/5',
+  danger: 'bg-danger text-white shadow-card hover:brightness-95',
 };
 
 // eslint-disable-next-line react-refresh/only-export-components -- class helper for Link buttons
 export function buttonClass(variant: Variant = 'primary', extra = '') {
-  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${extra}`;
+  return `press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-[transform,box-shadow,background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${extra}`;
 }
 
 export function Button({
@@ -46,7 +48,9 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: R
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        <h1 data-tour="page-title" className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem] sm:leading-9">
+          {title}
+        </h1>
         {intro && <p className="mt-1 max-w-2xl text-muted">{intro}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -62,30 +66,46 @@ interface FieldShellProps {
   required?: boolean;
 }
 
+/** Labels up to this length float on the input's top edge; longer ones stay above it (no overlap). */
+const FLOAT_LIMIT = 34;
+
 function FieldShell({ label, error, hint, children, required }: FieldShellProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  const floating = label.length <= FLOAT_LIMIT;
+  const labelNode = (
+    <label htmlFor={id} className={floating ? 'float-label' : 'text-sm font-medium text-ink'}>
+      {label}
+      {required && (
+        <span className="text-danger" aria-hidden="true">
+          {' '}
+          *
+        </span>
+      )}
+    </label>
+  );
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden="true">
-            {' '}
-            *
-          </span>
-        )}
-      </label>
-      {children({ id, describedBy, invalid: Boolean(error) })}
+      {floating ? (
+        <div className="field mt-2">
+          {labelNode}
+          {children({ id, describedBy, invalid: Boolean(error) })}
+        </div>
+      ) : (
+        <>
+          {labelNode}
+          {children({ id, describedBy, invalid: Boolean(error) })}
+        </>
+      )}
       {hint && (
         <p id={hintId} className="text-xs text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm font-medium text-danger">
+        <p id={errorId} className="field-error text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -94,7 +114,7 @@ function FieldShell({ label, error, hint, children, required }: FieldShellProps)
 }
 
 const inputBase =
-  'w-full rounded-xl border bg-white/90 px-3 py-2.5 text-ink placeholder:text-muted/80 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
+  'field-glass min-h-12 w-full rounded-xl border px-3 py-2.5 text-ink placeholder:text-muted/80 transition-shadow focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
 
 export function TextField({
   label,
@@ -122,6 +142,7 @@ export function TextAreaField({
   label,
   error,
   hint,
+  className = '',
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: string }) {
   return (
@@ -131,7 +152,7 @@ export function TextAreaField({
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={`${inputBase} min-h-32 ${invalid ? 'border-danger' : 'border-ink/15'}`}
+          className={`${inputBase} min-h-32 ${invalid ? 'border-danger' : 'border-ink/15'} ${className}`}
           {...props}
         />
       )}
@@ -165,10 +186,17 @@ export function SelectField({
 
 const STATUS_STYLES: Record<string, string> = {
   applied: 'bg-primary-soft text-primary-strong',
+  shortlisted: 'bg-warning-soft text-warning',
+  assignment: 'bg-warning-soft text-warning',
+  technical: 'bg-accent-soft text-accent',
+  selected: 'bg-accent-soft text-accent',
+  hr_round: 'bg-accent-soft text-accent',
+  offer: 'bg-success-soft text-success',
+  onboarding: 'bg-success-soft text-success',
+  hired: 'bg-success-soft text-success',
+  // offer badges reuse these two
   screening: 'bg-warning-soft text-warning',
   interview: 'bg-accent-soft text-accent',
-  offer: 'bg-success-soft text-success',
-  hired: 'bg-success-soft text-success',
   rejected: 'bg-canvas-deep text-muted',
   withdrawn: 'bg-canvas-deep text-muted',
   draft: 'bg-canvas-deep text-ink-soft',
@@ -188,7 +216,7 @@ export function StatusBadge({ status, label }: { status: string; label: string }
 
 export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-ink/10 bg-white/70 px-2.5 py-1 text-xs font-medium text-ink-soft">
+    <span className="inline-flex items-center rounded-full border border-ink/10 bg-white px-2.5 py-1 text-xs font-medium text-ink-soft">
       {children}
     </span>
   );
@@ -196,27 +224,53 @@ export function Chip({ children }: { children: ReactNode }) {
 
 export function PageLoader({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-muted">
-      <span
-        className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent motion-reduce:animate-none"
-        aria-hidden="true"
-      />
-      <span>{label}…</span>
+    <div role="status" aria-live="polite" className="flex min-h-40 flex-col gap-4 py-2">
+      <span className="sr-only">{label}…</span>
+      <span className="flex items-center gap-3" aria-hidden="true">
+        <HiraAvatar pose="thinking" size={44} />
+        <span className="skeleton h-8 w-2/5" />
+      </span>
+      <span className="skeleton h-4 w-3/5" aria-hidden="true" />
+      <span className="grid gap-3 sm:grid-cols-3" aria-hidden="true">
+        <span className="skeleton h-24" />
+        <span className="skeleton h-24" />
+        <span className="skeleton h-24" />
+      </span>
+      <span className="skeleton h-40" aria-hidden="true" />
     </div>
   );
 }
 
-export function ErrorNote({ children }: { children: ReactNode }) {
+/**
+ * An error message. With `onRetry` it is a loading failure (as opposed to an empty result, which is an
+ * EmptyState) and offers "Try again", which reloads only what failed.
+ */
+export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <div role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
-      {children}
+    <div
+      role="alert"
+      className="animate-toast flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger shadow-card"
+    >
+      <div>{children}</div>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="press inline-flex min-h-10 items-center rounded-xl border border-danger/40 bg-white px-3 font-semibold text-danger hover:bg-danger-soft"
+        >
+          Try again
+        </button>
+      )}
     </div>
   );
 }
 
 export function SuccessNote({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-success">
+    <div
+      role="status"
+      className="animate-toast rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-success shadow-card"
+    >
       {children}
     </div>
   );
@@ -258,9 +312,11 @@ export function Pager({
 
 export function StatTile({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="glass rounded-xl2 p-4">
+    <div className="glass lift rounded-xl2 p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 font-display text-3xl font-semibold text-ink">{value}</p>
+      <p className="mt-1 font-display text-3xl font-semibold tabular-nums text-ink">
+        <CountUp value={value} />
+      </p>
     </div>
   );
 }

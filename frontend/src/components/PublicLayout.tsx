@@ -1,18 +1,25 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { brand } from '@/lib/brand';
+import { backgroundFor } from '@/lib/images';
 import { AskHira } from './AskHira';
+import { Backdrop } from './Backdrop';
 import { BrandMark } from './BrandMark';
+import { PageTransition } from './motion';
 import { buttonClass } from './ui';
 
 export function PublicLayout() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const background = backgroundFor(pathname, 'bg-home');
   return (
     <div className="aurora flex min-h-dvh flex-col">
+      {/* The home page crossfades slowly to two more photos as it scrolls. */}
+      <Backdrop name={background} crossfade={pathname === '/' ? ['bg-recruiters', 'bg-onboarding'] : []} />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="glass-bar sticky top-0 z-20">
+      <header className="glass-panel sticky top-3 z-20 mx-3 mt-3">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
           <Link to="/" className="rounded-lg" aria-label={`${brand.name} home`}>
             <BrandMark />
@@ -51,10 +58,12 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:py-12">
-        <Outlet />
+      <main id="main" tabIndex={-1} className="on-photo mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:py-12">
+        <PageTransition id={pathname}>
+          <Outlet />
+        </PageTransition>
       </main>
-      <footer className="border-t border-ink/10 bg-white/40">
+      <footer className="glass-panel mx-3 mb-3">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
           <p>
             {brand.name} · {brand.tagline}

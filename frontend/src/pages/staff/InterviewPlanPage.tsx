@@ -15,6 +15,7 @@ interface RoundDraft {
   name: string;
   duration_minutes: number;
   mode: InterviewMode;
+  stage: 'technical' | 'hr';
   interviewers_needed: number;
   pool: string[];
 }
@@ -44,6 +45,7 @@ export function InterviewPlanPage() {
           name: r.name,
           duration_minutes: r.duration_minutes,
           mode: r.mode,
+          stage: r.stage ?? 'technical',
           interviewers_needed: r.interviewers_needed,
           pool: (r.pool ?? []).map((p) => p.id),
         })),
@@ -122,6 +124,14 @@ export function InterviewPlanPage() {
                       </option>
                     ))}
                   </SelectField>
+                  <SelectField
+                    label="Stage"
+                    value={round.stage}
+                    onChange={(e) => set(index, { stage: e.target.value as RoundDraft['stage'] })}
+                  >
+                    <option value="technical">Technical interview (recruiter)</option>
+                    <option value="hr">HR round (HR)</option>
+                  </SelectField>
                   <SelectField label="Mode" value={round.mode} onChange={(e) => set(index, { mode: e.target.value as InterviewMode })}>
                     {MODES.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -151,7 +161,7 @@ export function InterviewPlanPage() {
                       aria-label={`Pool for ${round.name}`}
                     >
                       {people.data.results.map((p) => (
-                        <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-white">
+                        <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-canvas">
                           <input
                             type="checkbox"
                             className="h-4 w-4 accent-primary"
@@ -199,7 +209,12 @@ export function InterviewPlanPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              onClick={() => setRounds([...rounds, { name: '', duration_minutes: 45, mode: 'video', interviewers_needed: 1, pool: [] }])}
+              onClick={() =>
+                setRounds([
+                  ...rounds,
+                  { name: '', duration_minutes: 45, mode: 'video', stage: 'technical', interviewers_needed: 1, pool: [] },
+                ])
+              }
               disabled={rounds.length >= 6}
             >
               Add a round

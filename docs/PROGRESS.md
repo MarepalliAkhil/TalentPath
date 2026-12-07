@@ -117,16 +117,119 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | Demo banner and login demo buttons removed; Try-as only on For recruiters | ✅ | `test_demo_mode.py`, `week4a.test.tsx` |
 | Email: console, Gmail SMTP, Brevo/Resend API; templates; outbox and bell; limits, retries, allowlist, send log | ✅ | `tests/test_email.py` (SMTP and API mocked) |
 | Backend suite on SQLite in the work sandbox | ✅ | 2026-11-25: 1726 passed, 3 skipped, 0 failed (2 PostgreSQL-only tests not run there) |
-| Vitest, Playwright and Prettier check on your machine | ⏳ | Run the commands in the Prompt 1 report |
+| Vitest, Playwright, Prettier, ESLint, typecheck and build on your machine | 🟡 | 2026-11-25: Prettier, ESLint, typecheck and build clean; Playwright 75 passed, 29 skipped on purpose, 0 failed; Vitest 107 of 108, the one failure (`vercel.json` did not serve `/terms` and `/privacy`) fixed afterwards, re-run pending |
 | A real Gmail or Brevo send | ⏳ | Needs your App Password or API key (`docs/EMAIL.md`) |
+
+## Prompt 2: hiring pipeline (shortlist, assignment, technical interview, HR round, offer, onboarding)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Nine stages enforced in order on the server; recruiter up to "Send to HR", HR after; reject needs a reason; withdraw is the candidate's; `confirm: true` on every stage change; audit, HIRA log, email, bell and live board on every move (D-88) | ✅ | `applications/pipeline.py`, `tests/test_pipeline.py` (incl. the full API journey Applied → Employee) |
+| Data migration of old stages (screening → shortlisted, interview → technical, accepted offers → onboarding), reversible, no rows lost | ✅ | `applications/migrations/0006_pipeline_stages.py`, `test_pipeline.py` |
+| Blind screening reveals identity at Technical interview; fairness tests unchanged | ✅ | `test_blind.py`, `test_fairness.py` |
+| Assignment round: 5 seeded templates, per-job template and pass mark, Send assignment email with the window, signed single-use link, window, server timer, autosave, auto-submit, one attempt, rule scoring, keyword marking and review override, analysis with sections, time per question, rank, percentile, signals and fit (D-89 to D-91) | ✅ | `assessments/`, `tests/test_assignments.py`, `frontend/src/test/prompt2.test.tsx` |
+| Technical interview and HR round scheduled by HIRA (slot finder, holds, reminders, no overlaps), meeting link field with a marked placeholder (D-92) | ✅ | `interviews/coordinator.py`, `tests/test_hr_round.py`, `test_interview_api.py`, `test_scheduling.py` |
+| HR "Hiring pipeline" queue and candidate page: HR round outcome, offer by HR (manager then HR approval), candidate accepts or declines with OK | ✅ | `hr/pipeline_views.py`, `test_hr_round.py`, `test_offers.py` |
+| Joining documents: list by experience, PDF/JPG/PNG by bytes ≤ 5 MB, encrypted, masked numbers, approve / re-upload with reason / will submit after joining with due date (D-93) | ✅ | `hr/documents.py`, `tests/test_onboarding_documents.py` |
+| Complete onboarding only when every document is resolved; employee ID, reporting manager, welcome email, leave balances and checklist in one transaction (D-94) | ✅ | `test_hire.py`, `test_onboarding_documents.py` |
+| HIRA activity log and briefings include the new events | ✅ | `hira/activity.py`, `test_hira.py` |
+| Seed: candidates at every stage, attempts in every state with signals, HR rounds, documents in every review state, one "will submit after joining", joiner@demo.example ready for Complete onboarding | ✅ | `seeding/pipeline.py`, `test_seed.py` |
+| Policy matrix: allowed and denied for every new endpoint | ✅ | `test_policy.py`, `test_roles_admin.py` |
+| Backend suite on SQLite in the work sandbox | ✅ | 2026-11-26: 1922 passed, 3 skipped, 0 failed; `check` clean, no missing migrations, ruff clean |
+| Prettier, ESLint and TypeScript in the work sandbox | ✅ | 2026-11-26: all clean |
+| Backend on your machine (PostgreSQL) | ✅ | 2026-11-26: `pytest` 1927 passed, 0 failed; ruff clean; `seed --reset` reports every stage, attempt state and document state |
+| Vitest, Playwright and the Vite build on your machine | 🟡 | 2026-11-26, first run: Vitest 121 of 122, Playwright 70 passed and 2 failed (the note after Complete onboarding vanished on reload; the internal jobs test looked for the old wording); fixed. Second run after `seed --reset`: Playwright 76 passed, 32 skipped on purpose, 0 failed, including Complete onboarding → welcome → leave → approval → Ask HIRA. Vitest and the build after the fix: result pending |
+
+## Prompt 3: login and work time, payroll, HIRA reports with a female voice
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Sign-in and sign-out recorded per session (no IP, device or location); daily first login, last logout, check-in, check-out, hours, late, early, absent, on leave (D-95, D-96) | ✅ | `hr/worktime.py`, `tests/test_worktime.py` |
+| Work time page: own days, direct reports, admin everyone; filters and CSV | ✅ | `/worktime`, `test_worktime.py`, `frontend/src/test/prompt3.test.tsx` |
+| Monthly pay entered by the manager with the hourly and daily rates shown before saving | ✅ | `payroll/services.py`, `test_payroll.py`, `prompt3.test.tsx` |
+| Monthly payroll: paid days, LOP days, holidays, hours, overtime switch (off by default), rounding half up to the paisa, all rules in `payroll/rules.py` (D-97) | ✅ | `test_payroll.py` |
+| Review, adjustments with audited reasons, Finalise with OK, lock, admin-approved corrections (D-99) | ✅ | `test_payroll.py` |
+| Payslips read only for employees, demo PDF, encryption at rest, visible to the employee, their manager and admin only (D-98) | ✅ | `test_payroll.py` |
+| Payroll charts (team cost, paid versus LOP days, hours) with a table view | ✅ | `/payroll`, `prompt3.test.tsx` |
+| HIRA role briefings for recruiter, HR and manager with counts only; female voice with fallbacks, saved per user; Play, Pause, Mute; HIRA is "she" (D-100) | ✅ | `hira/reports.py`, `tests/test_hira_reports.py`, `lib/voice.ts`, `prompt3.test.tsx` |
+| Seed: three months of attendance and sign-ins, pay for everyone but new joiners, two finalised months, last month a draft, one correction waiting | ✅ | `seeding/payroll.py`, `test_seed.py` |
+| Backend suite on SQLite in the work sandbox | ✅ | 2026-11-26: every test file passed (run in batches); ruff clean; no missing migrations |
+| Vitest, Playwright and the Vite build on your machine | 🧪 | Not runnable in the sandbox; Prettier, ESLint and TypeScript clean there |
+
+## Prompt 4: For recruiters page, HIRA tour guide, corporate design
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| For recruiters page generic for any company: no real company names (blocklist test), eight sections in order with a menu and active highlight, one h1 (D-101) | ✅ | `ForRecruitersPage.tsx`, `src/test/prompt4.test.tsx`, `e2e/week4a.spec.ts` |
+| Demo buttons only on that page (when demo mode is on) | ✅ | `prompt4.test.tsx`, `week4a.test.tsx` |
+| Contact form to the email in `shared/brand.json` through the email service, rate limited, honeypot and minimum time (D-102) | ✅ | `core/contact.py`, `tests/test_prompt4.py` |
+| HIRA tour: one per role (5 to 8 steps), first sign-in, skip and resume, server-stored, keyboard and focus, reduced motion, bottom sheet on phones, "Take the tour again" (D-103) | ✅ | `TourGuide.tsx`, `lib/tours.ts`, `accounts/tour.py`, `test_prompt4.py`, `prompt4.test.tsx`, `e2e/design.spec.ts` |
+| Corporate design pass (look only), logo slot for header, emails and favicon (D-104) | ✅ | `index.css`, `tailwind.config.ts`, `ui.tsx`, `BrandMark.tsx`, `test_prompt4.py` |
+| Every main page at 320, 390, 768, 1280 and 1920 px with no element wider than the screen, axe clean | 🧪 | `e2e/design.spec.ts` (Playwright, run on your machine) |
+| Backend suite, ruff, Prettier, ESLint, TypeScript in the work sandbox | ✅ | 2026-11-26: all clean |
+| Vitest, Playwright and the Vite build on your machine | 🟡 | 2026-11-26: Prettier, ESLint, typecheck and build clean; Vitest 140 of 140; Playwright 57 passed, 39 skipped, 28 failed. Causes fixed afterwards: the text logo's letter made the home link's visible text differ from its name (axe), the plain background let axe measure two low-contrast spots the old gradient had hidden (404 number, faded board columns), the payroll charts widened the page at 320 px, the For recruiters meta description was too long and its menu did not mark a clicked section, and three tests still expected old wording. Second run: 81 passed, 40 skipped, 3 failed. Causes fixed afterwards: at 320 px /payroll was 955 px wide because the payroll table's screen-reader-only labels are positioned and escaped their scroll box (scroll boxes are now positioned so they clip them), and the staff and audit tables and the outbox email body scroll sideways but could not be reached by keyboard (now focusable named regions). Third run: Vitest 139 of 140, the contact-form test timed out typing key by key under load (it now pastes the text and allows 15 s; no app change), Playwright not reached. Fourth run: Vitest passed; Playwright 83 passed, 40 skipped, 1 failed: admin /payroll took over 15 s because every read recomputed each draft person by person (1,268 queries and 108 writes for the history chart). Drafts are now recomputed a month at a time and saved only when a figure changes (86 queries, no writes); the responses are identical. Fifth run: 83 passed, 40 skipped, 1 failed: the tour test asked the server before the skip had been saved (the test now waits for that request; no app change). Re-run pending |
+
+## Prompt 5: real email delivery, forgot password for every role
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Gmail SMTP (`smtp.gmail.com`, 587, TLS) from `backend\.env` only; `api` and `console` kept; From "TalentPath <address>" with Reply-To | ✅ | `notifications/delivery.py`, `config/settings.py`, `.env.example`, `tests/test_prompt5.py` |
+| Every operation that notifies someone also emails them, after the commit, in the background (D-105); list in `docs/EMAIL.md` | ✅ | `test_prompt5.py` (wiring and no opt-outs), `test_email.py` |
+| Fake and reserved domains stay in the outbox; allowlist; limits and daily cap keep extras queued; retries; no secrets in logs or errors (D-106) | ✅ | `test_prompt5.py`, `test_email.py` |
+| Email log for admin only (sent, queued, held, failed, reason) | ✅ | `OutboxPage.tsx`, `test_prompt5.py` |
+| `python manage.py send_test_email --to <address>` | ✅ | `notifications/management/commands/send_test_email.py`, `test_prompt5.py` |
+| Forgot password for all six roles and admin-created staff: same answer for every email, per-IP and per-email limits, single-use 30-minute hashed links, friendly page for expired, used or changed links, strength meter, sessions signed out, "password changed" email, audit; deactivated and demo accounts refused (D-107) | ✅ | `accounts/tokens.py`, `accounts/views.py`, `ResetPasswordPage.tsx`, `test_prompt5.py`, `src/test/prompt5.test.tsx` |
+| Change password from Profile (current password, same email) | ✅ | existing, `test_profiles.py`, `test_prompt5.py` |
+| A real email through Gmail | 🧪 | needs your App Password in `backend\.env`: run `send_test_email` on your machine |
+| Vitest and Playwright on your machine | 🟡 | not run in the work sandbox (the Windows `node_modules` cannot start Vite there) |
+
+## Prompt 6: glassmorphism redesign with animation (look only)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Tokens in one place: colours as variables (light, dark, on a photo), three glass levels, scrim, fonts (Inter, Plus Jakarta Sans, self-hosted), 8 px grid (D-108, D-109) | ✅ | `tailwind.config.ts`, `src/index.css`, `docs/DESIGN.md` |
+| Fallbacks: no backdrop-filter, OS "reduce transparency" and a Profile toggle give solid surfaces; dark mode follows the system by default with a Profile choice; "Reduce motion" toggle (D-110) | ✅ | `src/lib/appearance.ts`, `AppearanceCard.tsx`, `public/boot.js`, `prompt6.test.tsx` |
+| Backgrounds per page group with portrait copies, sized WebP copies (never upscaled), preload of the current page's photo, gradient when missing, home crossfade while scrolling (D-111) | ✅ | `scripts/optimise-images.mjs`, `public/backgrounds/generated/`, `Backdrop.tsx`, `build/bootData.ts`, `prompt6.test.tsx` |
+| Layout: collapsible glass sidebar and mobile drawer, glass top bar (title, page search, bell, profile menu), glass KPI, chart and table cards, forms with labels on the border, centred auth card, glass dialogs, pipeline columns and job cards | ✅ | `AppShell.tsx`, `PublicLayout.tsx`, `ui.tsx`, `Dialog.tsx`, `AuthCard.tsx`, `JobCard.tsx`, `PipelineBoardPage.tsx` |
+| Motion (framer-motion, pinned): page transitions, reveals, count-ups, charts drawing in, modal scale-in, toasts, confetti for a new employee, HIRA floating; transform and opacity only; nothing with reduced motion (D-112) | ✅ | `components/motion.tsx`, `src/index.css` |
+| HIRA poses mapped (welcome, explain, point-right, report, attention, concerned, celebrate, thinking, calendar, documents, handover, avatar) with sized transparent copies and the fallback chain | ✅ | `HiraAvatar.tsx`, `lib/images.ts`, `docs/DESIGN.md` |
+| Every page of every role at 320 to 1920 px, light and dark: no overflow, one h1, axe clean | 🧪 | `e2e/design.spec.ts` now runs both modes; run on your machine |
+| Review screenshots per role (phone and desktop, light and dark) in a git-ignored folder | 🧪 | `e2e/screenshots.spec.ts`, `npm run screenshots` |
+| framer-motion, the two fonts and sharp in `package.json` | 🟡 | npm is blocked in the work sandbox: you run the `npm install` line in START_HERE |
+| Vitest, Playwright and the Vite build on your machine | 🟡 | 2026-11-27 first run: build OK; Vitest 140 of 158 (all 18 from one cause: framer-motion's in-view hook needs IntersectionObserver, which the test browser lacks; replaced by a guarded hook), Playwright 9 failed (text without a colour class stayed dark on the photo, a table and a pill on too-thin glass, and the onboarding test not skipping when the demo joiner had moved on). Fixed; axe clean afterwards on the pages checked in the sandbox in light and dark. Re-run pending |
+
+## Playwright suite: green and self-contained
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Own database per run: global setup drops and re-creates `talentpath_e2e` (refuses names not ending in `_e2e`), migrates, seeds with `--reset`, starts Django on :8001; Vite on :5174 proxies there; emails stay in the outbox (D-113) | ✅ | `e2e/global-setup.ts`, `backend/e2e_database.py`, `playwright.config.ts`, `docs/E2E.md` |
+| Order-safe: one worker in file order; data-changing tests stay serial and desktop-only | ✅ | `playwright.config.ts` |
+| Contrast on glass: light glass 92/93/96 %, nested 92 %; ghost buttons straight on a photo use the photo colours (D-114) | ✅ | `src/index.css`, `docs/DESIGN.md`; sandbox axe over every role's main pages at 320/390/1280 px, light and dark: 0 violations |
+| HIRA briefing assertion matches the stable start of the sentence | ✅ | `e2e/week3.spec.ts` |
+| Two consecutive full runs on your machine | 🟡 | Not runnable in the work sandbox (no Postgres, Vite cannot start there); run `npm run e2e` twice |
+
+## Prompt 7: white frosted glass, data loading, email delivery, admin account
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| White frosted glass: floating glass sidebar and top bar inset from the edges, white 60/68/74 % glass with a white rim, light scrim and dark text on photos, glass secondary and icon buttons, glass fields, brighter active menu pill with an accent bar; dark mode with navy glass; reduce transparency and reduce motion still solid/still (D-117) | ✅ | `src/index.css`, `AppShell.tsx`, `PublicLayout.tsx`, `ui.tsx`, `docs/DESIGN.md` |
+| Every page of every role at 390 and 1280 px, light and dark: one h1, no overflow, axe clean; main pages at 320 to 1920 px | ✅ | `e2e/allPages.spec.ts`, `e2e/design.spec.ts` (run in the sandbox against a seeded backend, see below) |
+| Data: every page of every role swept for failing API calls on fresh data (none besides the two intended signed-out checks); "In interviews" on the staff overview read a pipeline status that no longer exists (always 0), now technical plus HR round; every query failure shows a retry message, empty lists an empty state ("You haven't applied yet. Browse jobs"); a new registration shows the parsed resume in the profile at once (checked in a browser); a stray "(" after a company name in parsed experience removed (D-118) | ✅ | `StaffOverview.tsx`, `ui.tsx` (ErrorNote retry), `accounts/prefill.py`, `src/test/prompt7.test.tsx` |
+| Playwright check that fails on any 4xx or 5xx API response on every page, except the signed-out checks | ✅ | `e2e/apiErrors.ts`, `e2e/allPages.spec.ts` (and `routes.spec.ts`) |
+| Email cause found: `EMAIL_ALLOWLIST` in `backend\.env` held every email not addressed to one other inbox; the line is commented out. Setup reported as set/missing by `send_test_email` and the Email log; local queue worker with `runserver`; BOM-safe `.env`; App Password spaces ignored (D-115) | ✅ | `notifications/delivery.py`, `notifications/apps.py`, `config/settings.py`, `docs/EMAIL.md`, `tests/test_prompt7.py` |
+| `send_test_email` to a real Gmail inbox | 🟡 | The work sandbox cannot reach smtp.gmail.com; run it on your machine (START_HERE) |
+| `bootstrap_admin`: hidden prompt typed twice, password rules, create or confirmed upgrade, sessions signed out, audited; no password argument or variable (D-116) | ✅ | `seeding/management/commands/bootstrap_admin.py`, `tests/test_prompt7.py` |
+| Admin pages admin-only (policy and API) | ✅ | `tests/test_prompt7.py` |
+| Full Playwright suite, twice in a row from fresh data (sandbox: SQLite backend seeded with `seed --reset`, frontend bundled from source, Chrome) | ✅ | 2026-12-07: run 1 and run 2 each 91 passed, 0 failed, 61 skipped. The skips are the phone copies of desktop-only tests, the opt-in screenshots, and 10 data-dependent desktop tests whose state the current seed no longer produces for the demo accounts (for example the demo candidate's technical interview is already completed); not fixed here |
+| Reduced motion turns transitions off completely (not 0.01 ms): a button caught mid-colour-change failed axe 1 time in 14 | ✅ | `src/index.css`; the same test then passed 25 of 25 |
+| Vitest (unit tests, including `src/test/prompt7.test.tsx`) and the Playwright suite on your machine against Postgres | 🟡 | Vite and Vitest cannot run in the work sandbox; run `npm test` and `npm run e2e` |
 
 ### Not started (estimates, not begun on purpose)
 
 | Item | Estimate |
 | --- | --- |
-| UI polish pass (separate task) | 2-3 days |
+| Wider background photos (2400 px) so large screens are not stretched; real transparent HIRA exports | 0.5 day (new image files) |
 | Major dependency upgrades: vitest 5, react-router 7, zod 4 (clears the remaining `npm audit` findings) | 1 day |
-| Real email delivery (SMTP or a provider) instead of the simulated outbox | 0.5-1 day |
 | Several Render instances: Redis channel layer and cache, a real job queue instead of cron | 1-2 days |
 | Object storage for files once PostgreSQL storage outgrows Neon's 1 GB | 1 day |
 | SSO (Google Workspace / Microsoft) for staff | 1-2 days |

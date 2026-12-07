@@ -22,7 +22,7 @@ type Values = {
   required_skills: string[];
   nice_to_have_skills: string[];
   blind_screening: boolean;
-  reveal_stage: 'interview' | 'offer';
+  reveal_stage: 'technical' | 'offer';
   audience: 'both' | 'external' | 'internal';
 };
 
@@ -39,7 +39,7 @@ const EMPTY: Values = {
   required_skills: [],
   nice_to_have_skills: [],
   blind_screening: true,
-  reveal_stage: 'interview',
+  reveal_stage: 'technical',
   audience: 'both',
 };
 
@@ -367,7 +367,7 @@ export function JobFormPage() {
                 disabled={!values.blind_screening}
                 onChange={(e) => set('reveal_stage', e.target.value as Values['reveal_stage'])}
               >
-                <option value="interview">Interview</option>
+                <option value="technical">Technical interview</option>
                 <option value="offer">Offer</option>
               </SelectField>
             </div>

@@ -18,15 +18,18 @@ const OUTCOME: Record<string, string> = { passed: 'Passed', not_passed: 'Not rec
 function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; appId: string; onClose: () => void }) {
   const client = useQueryClient();
   const people = useQuery({ queryKey: ['interviewers'], queryFn: () => api<{ results: Interviewer[] }>('/interviewers') });
-  const first = data.rounds.find((r) => r.outcome !== 'passed') ?? data.rounds[0];
+  // Only the rounds of the stage the candidate is in (technical interview or HR round).
+  const rounds = data.rounds.filter((r) => !data.stage || !r.round.stage || r.round.stage === data.stage);
+  const first = rounds.find((r) => r.outcome !== 'passed') ?? rounds[0];
   const [round, setRound] = useState(first?.round.id ?? '');
   const [when, setWhen] = useState('');
+  const [link, setLink] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
   const save = useMutation({
     mutationFn: () =>
       api(`/applications/${appId}/interviews/manual`, {
         method: 'POST',
-        body: { round_id: round, starts_at: istInputToIso(when), interviewer_ids: chosen },
+        body: { round_id: round, starts_at: istInputToIso(when), interviewer_ids: chosen, meeting_link: link || undefined },
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['application-interviews', appId] });
@@ -46,18 +49,25 @@ function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; a
         className="flex flex-col gap-3"
       >
         <SelectField label="Round" value={round} onChange={(e) => setRound(e.target.value)}>
-          {data.rounds.map((r) => (
+          {rounds.map((r) => (
             <option key={r.round.id} value={r.round.id}>
               {r.round.name} ({r.round.duration_minutes} min)
             </option>
           ))}
         </SelectField>
         <TextField label="Start (IST)" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required />
+        <TextField
+          label="Meeting link (optional)"
+          type="url"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          hint="Paste a Google Meet, Teams or Zoom link. Without one, the email carries a clearly marked placeholder."
+        />
         <fieldset>
           <legend className="mb-1 text-sm font-medium text-ink">Interviewers (pool members first)</legend>
           <div className="grid max-h-48 gap-1 overflow-y-auto rounded-xl bg-canvas p-2" role="group" aria-label="Interviewers" tabIndex={0}>
             {options.map((p) => (
-              <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-white">
+              <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-canvas">
                 <input
                   type="checkbox"
                   className="h-4 w-4 accent-primary"
@@ -101,7 +111,56 @@ function DraftOffer({ appId, designation, onClose }: { appId: string; designatio
 }
 
 /** Rounds, interviews and scorecard summaries for one application (inside the application drawer). */
-export function InterviewPanel({ appId, jobTitle }: { appId: string; jobTitle: string }) {
+function MeetingLink({ interviewId, appId }: { interviewId: string; appId: string }) {
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const save = useMutation({
+    mutationFn: () => api(`/interviews/${interviewId}/link`, { method: 'POST', body: { meeting_link: link } }),
+    onSuccess: () => {
+      setOpen(false);
+      void client.invalidateQueries({ queryKey: ['application-interviews', appId] });
+    },
+  });
+  if (!open) {
+    return (
+      <Button variant="ghost" className="min-h-9 px-2 text-xs" onClick={() => setOpen(true)}>
+        Add the real meeting link
+      </Button>
+    );
+  }
+  return (
+    <form
+      className="mt-2 flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <TextField label="Google Meet, Teams or Zoom link" type="url" value={link} onChange={(e) => setLink(e.target.value)} required />
+      {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={save.isPending}>
+          Save and email everyone
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function InterviewPanel({
+  appId,
+  jobTitle,
+  canOffer: offerAllowed = false,
+}: {
+  appId: string;
+  jobTitle: string;
+  /** HR only, after a passed HR round (decided by the HR page). */
+  canOffer?: boolean;
+}) {
   const { user } = useAuth();
   const client = useQueryClient();
   const [manual, setManual] = useState(false);
@@ -118,9 +177,9 @@ export function InterviewPanel({ appId, jobTitle }: { appId: string; jobTitle: s
   if (data.isError || !data.data) return <ErrorNote>Could not load interviews.</ErrorNote>;
   const d = data.data;
   const canOffer =
-    (user?.role === 'recruiter' || user?.role === 'hr') &&
-    d.final_round_passed &&
-    ['interview', 'offer'].includes(d.status) &&
+    offerAllowed &&
+    user?.role === 'hr' &&
+    ['hr_round', 'offer'].includes(d.status) &&
     (!d.offer || ['revoked', 'declined', 'expired'].includes(d.offer.status));
 
   return (
@@ -133,7 +192,8 @@ export function InterviewPanel({ appId, jobTitle }: { appId: string; jobTitle: s
           <li key={round.id} className="rounded-xl bg-canvas p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-semibold text-ink">
-                {round.order}. {round.name}{' '}
+                {round.order}. {round.name}
+                {round.stage_label ? ` (${round.stage_label})` : ''}{' '}
                 <span className="font-normal text-muted">
                   · {round.mode_label}, {round.duration_minutes} min
                 </span>
@@ -154,6 +214,19 @@ export function InterviewPanel({ appId, jobTitle }: { appId: string; jobTitle: s
               </p>
             )}
             {interview?.status === 'pending' && <p className="text-muted">{interview.slots.length} slots offered to the candidate.</p>}
+            {interview?.meeting_link && (
+              <p className="text-muted">
+                {interview.meeting_link.startsWith('https://meet.example/') ? 'Placeholder meeting link (simulated)' : 'Meeting link: '}
+                {!interview.meeting_link.startsWith('https://meet.example/') && (
+                  <a href={interview.meeting_link} className="font-semibold text-primary-strong underline" target="_blank" rel="noreferrer">
+                    {interview.meeting_link}
+                  </a>
+                )}
+              </p>
+            )}
+            {d.can_schedule && interview && ['pending', 'scheduled'].includes(interview.status) && interview.mode === 'video' && (
+              <MeetingLink interviewId={interview.id} appId={appId} />
+            )}
             {interview?.attention_label && (
               <p className="mt-1 rounded-lg bg-accent-soft px-2 py-1 text-xs font-semibold text-accent">
                 Needs you: {interview.attention_label}

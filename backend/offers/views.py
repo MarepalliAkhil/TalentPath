@@ -7,6 +7,7 @@ from accounts.models import Role
 from applications.blind import is_blind
 from applications.services import staff_visible_applications
 from core.audit import audit
+from core.confirm import require_confirm
 from core.utils import IgnoreClientContentNegotiation, paginate
 from core.views import PolicyAPIView
 from files.storage import read_file
@@ -66,7 +67,7 @@ def _terms(offer) -> dict:
 
 def staff_offer_dict(offer, viewer) -> dict:
     job = offer.application.job
-    is_owner = viewer.role == Role.HR or job.created_by_id == viewer.id
+    is_owner = viewer.role == Role.HR  # HR drafts, sends and revokes offers (Prompt 2)
     step = offer.approval_step
     can_approve = offer.status == OfferStatus.PENDING_APPROVAL and (
         (step == ApprovalStep.MANAGER and viewer.role == Role.MANAGER and job.hiring_manager_id == viewer.id)
@@ -119,13 +120,13 @@ def staff_offer_dict(offer, viewer) -> dict:
                 OfferStatus.SENT,
                 OfferStatus.REJECTED,
             ),
-            # One-click hire (week 3B): accepted, still at Offer, not yet an employee.
-            "hire": is_owner
-            and viewer.role in (Role.RECRUITER, Role.HR)
+            # Onboarding (Prompt 2): HR reviews documents and completes onboarding on the HR page.
+            "onboarding": viewer.role == Role.HR
             and offer.status == OfferStatus.ACCEPTED
-            and offer.application.status == "offer"
+            and offer.application.status == "onboarding"
             and hired is None,
         },
+        "pipeline_link": f"/hr/pipeline/{offer.application_id}" if viewer.role == Role.HR else None,
     }
 
 
@@ -172,10 +173,7 @@ class ApplicationOfferCreateView(PolicyAPIView):
     policy_action = "offers.create"
 
     def post(self, request, pk):
-        qs = staff_visible_applications(request.user)
-        if request.user.role == Role.RECRUITER:
-            qs = qs.filter(job__created_by=request.user)
-        application = get_object_or_404(qs, pk=pk)
+        application = get_object_or_404(staff_visible_applications(request.user), pk=pk)
         offer = services.create_draft(application, request.user, _payload(request), request=request)
         return Response(staff_offer_dict(offer, request.user), status=status.HTTP_201_CREATED)
 
@@ -226,6 +224,7 @@ class OfferActionView(PolicyAPIView):
         if name in ("accept", "decline"):
             offer = get_object_or_404(services.visible_offers(user), pk=pk)
             if name == "accept":
+                require_confirm(request)
                 offer = services.accept(offer, user, str(data.get("typed_name") or ""), request=request)
             else:
                 offer = services.decline(offer, user, str(data.get("reason") or ""), request=request)
@@ -238,6 +237,7 @@ class OfferActionView(PolicyAPIView):
         elif name == "reject":
             offer = services.reject(offer, user, str(data.get("reason") or ""), request=request)
         elif name == "send":
+            require_confirm(request)
             offer = services.send(offer, user, request=request)
         else:
             offer = services.revoke(offer, user, str(data.get("reason") or ""), request=request)

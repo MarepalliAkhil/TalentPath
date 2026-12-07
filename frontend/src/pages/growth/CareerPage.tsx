@@ -70,7 +70,7 @@ export function CareerPage() {
         </h2>
         {map.data && <p className="mb-3 text-sm text-muted">Based on {SOURCE_LABEL[map.data.source]}.</p>}
         {map.isPending && <PageLoader />}
-        {map.isError && <ErrorNote>We could not load your map.</ErrorNote>}
+        {map.isError && <ErrorNote onRetry={() => void map.refetch()}>We could not load your map.</ErrorNote>}
         {map.data && map.data.jobs.length === 0 && (
           <EmptyState title="No map yet">Add your resume above and your closest jobs appear here.</EmptyState>
         )}

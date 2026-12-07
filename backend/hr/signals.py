@@ -1,4 +1,4 @@
-"""Listens to `offers.events.offer_accepted`: tells HR the hire is ready (one click on the offer)."""
+"""Listens to `offers.events.offer_accepted`: tells HR the joining documents are on their way (Prompt 2)."""
 
 from django.dispatch import receiver
 
@@ -15,9 +15,8 @@ def ready_to_hire(sender, offer, **kwargs):
         notify(
             admin,
             kind="ready_to_hire",
-            title=f"Ready to hire: {offer.application.candidate.full_name} for {job.title}",
-            body="The offer was accepted. Choose Hire on the offer to create the employee record "
-            "and onboarding.",
-            link=f"/offers/{offer.id}",
-            email=False,
+            title=f"Offer accepted: {offer.application.candidate.full_name} for {job.title}",
+            body="The candidate is at Onboarding. Review the joining documents, then choose Complete "
+            "onboarding.",
+            link=f"/hr/pipeline/{offer.application_id}",
         )

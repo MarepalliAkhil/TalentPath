@@ -38,7 +38,7 @@ export function SummaryView({ summary }: { summary: ScorecardSummary }) {
 
 export function CardView({ card, heading }: { card: ScorecardItem; heading: string }) {
   return (
-    <article className="rounded-xl2 border border-ink/10 bg-white/80 p-4">
+    <article className="rounded-xl2 border border-ink/10 bg-white p-4">
       <h3 className="font-semibold text-ink">
         {heading} · <span className="text-primary-strong">{card.recommendation_label}</span>
       </h3>

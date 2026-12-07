@@ -19,7 +19,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 
 const nullableInt = (v: string) => (v.trim() === '' ? null : Number(v));
 
-/** Leave rules are data: hr_admin edits them here, the engine applies them. */
+/** Leave rules are data: HR edits them here, the engine applies them. */
 function LeaveTypeEditor({ lt }: { lt: LeaveTypeConfig }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ function LeaveTypeEditor({ lt }: { lt: LeaveTypeConfig }) {
     save.mutate();
   };
   return (
-    <li className="rounded-xl border border-ink/10 bg-white/70 p-4">
+    <li className="rounded-xl border border-ink/10 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold text-ink">
@@ -154,7 +154,7 @@ function WorkPolicyForm({ wp }: { wp: WorkPolicy }) {
     hr_approval_over_days: String(wp.hr_approval_over_days),
     min_team_available_pct: String(wp.min_team_available_pct),
     escalate_after_hours: String(wp.escalate_after_hours),
-    internal_manager_notice: wp.internal_manager_notice ?? 'interview',
+    internal_manager_notice: wp.internal_manager_notice ?? 'technical',
     weekly_off: wp.weekly_off,
   });
   const save = useMutation({
@@ -240,7 +240,7 @@ function WorkPolicyForm({ wp }: { wp: WorkPolicy }) {
         error={fields.internal_manager_notice}
         hint="Never at application time."
       >
-        <option value="interview">Interview</option>
+        <option value="technical">Technical interview</option>
         <option value="offer">Offer</option>
       </SelectField>
       <fieldset className="sm:col-span-3">
@@ -331,7 +331,7 @@ export function HrSettingsPage() {
   const query = useQuery({ queryKey: KEY, queryFn: () => api<HrConfig>('/hr/config') });
   const [picked, setPicked] = useState('');
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not load HR settings.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load HR settings.</ErrorNote>;
   const config = query.data;
   const location =
     picked || config.locations.find((l) => config.leave_types.some((t) => t.location === l.id))?.id || config.locations[0]?.id || '';

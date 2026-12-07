@@ -42,6 +42,7 @@ ENDPOINTS = [
     E("auth.refresh", "post", "/api/auth/refresh"),
     E("auth.me", "get", "/api/auth/me"),
     E("auth.password_reset", "post", "/api/auth/password-reset"),
+    E("auth.password_reset_check", "get", "/api/auth/password-reset/check"),
     E("auth.password_reset_confirm", "post", "/api/auth/password-reset/confirm"),
     E("profile.read", "get", "/api/profile"),
     E("profile.update", "patch", "/api/profile"),
@@ -105,7 +106,45 @@ ENDPOINTS = [
     E("offers.letter", "get", "/api/offers/{offer}/letter"),
     E("offers.mine", "get", "/api/my/offers"),
     # week 3B: hire to onboard, leave, team calendar, attendance, HR settings
-    E("onboarding.hire", "post", "/api/offers/{offer}/hire"),
+    # Prompt 2: assignment round, HR pipeline, joining documents, Complete onboarding
+    E("onboarding.complete", "post", "/api/applications/{app}/onboarding/complete"),
+    E("onboarding.documents", "get", "/api/onboarding/documents"),
+    E("onboarding.documents", "post", "/api/onboarding/documents/{doc}"),
+    E("onboarding.review", "post", "/api/onboarding/documents/{doc}/review"),
+    E("onboarding.document_file", "get", "/api/onboarding/documents/{doc}/file"),
+    E("hr.pipeline", "get", "/api/hr/pipeline"),
+    E("hr.pipeline", "get", "/api/hr/pipeline/{app}"),
+    E("contact.send", "post", "/api/contact"),
+    E("tour.state", "get", "/api/tour"),
+    E("tour.state", "post", "/api/tour"),
+    E("worktime.read", "get", "/api/worktime"),
+    E("worktime.read", "get", "/api/worktime.csv"),
+    E("payroll.read", "get", "/api/payroll"),
+    E("payroll.read", "get", "/api/payroll/history"),
+    E("payroll.pay", "get", "/api/payroll/pay/{emp}"),
+    E("payroll.pay", "put", "/api/payroll/pay/{emp}"),
+    E("payroll.pay", "post", "/api/payroll/pay/{emp}/preview"),
+    E("payroll.review", "patch", "/api/payroll/lines/{pline}"),
+    E("payroll.review", "post", "/api/payroll/lines/{pline}/corrections"),
+    E("payroll.review", "post", "/api/payroll/runs/{prun}/finalise"),
+    E("payroll.corrections", "post", "/api/payroll/corrections/{pcorr}/decide"),
+    E("payroll.payslips", "get", "/api/payroll/payslips"),
+    E("payroll.payslip", "get", "/api/payroll/payslips/{pline}"),
+    E("payroll.payslip", "get", "/api/payroll/payslips/{pline}/pdf"),
+    E("payroll.config", "get", "/api/payroll/policies"),
+    E("payroll.config", "put", "/api/payroll/policies/{location}"),
+    E("applications.hr_outcome", "post", "/api/applications/{app}/hr-outcome"),
+    E("interviews.link", "post", "/api/interviews/{interview}/link"),
+    E("assignments.templates", "get", "/api/assignment-templates"),
+    E("assignments.config_read", "get", "/api/jobs/{job}/assignment"),
+    E("assignments.config_update", "put", "/api/jobs/{job}/assignment"),
+    E("assignments.send", "post", "/api/applications/{app}/assignment/send"),
+    E("assignments.read", "get", "/api/applications/{app}/assignment"),
+    E("assignments.review", "post", "/api/applications/{app}/assignment/review"),
+    E("assignments.take", "get", "/api/assignment/{atoken}"),
+    E("assignments.take", "post", "/api/assignment/{atoken}/start"),
+    E("assignments.take", "post", "/api/assignment/{atoken}/answers"),
+    E("assignments.take", "post", "/api/assignment/{atoken}/submit"),
     E("onboarding.mine", "get", "/api/onboarding/me"),
     E("onboarding.mine", "post", "/api/onboarding/me"),
     E("onboarding.list", "get", "/api/onboarding"),
@@ -250,7 +289,38 @@ def world(users, org, skills, application, team):
         reason="Forgot",
     )
     holiday = Holiday.objects.create(location=me.location, date=date(2030, 8, 15), name="Independence Day")
+    from assessments import services as assessments
+    from assessments.models import AssignmentAttempt, AssignmentTemplate
+    from hr.models import OnboardingDocument
+
+    template = AssignmentTemplate.objects.get(slug="coding-concepts")
+    attempt = AssignmentAttempt.objects.create(
+        application=application,
+        template=template,
+        template_name=template.name,
+        questions=template.questions,
+        duration_minutes=30,
+        pass_percent=60,
+        window_start=timezone.now() + timedelta(days=1),
+        window_end=timezone.now() + timedelta(days=1, hours=8),
+        max_score=23,
+    )
+    doc = OnboardingDocument.objects.create(application=application, kind="pan")
+    from hr.models import Employee
+    from payroll import services as payroll
+
+    for emp in Employee.objects.filter(manager=team["boss"]):
+        payroll.set_pay(emp, users["manager"], "44000")
+    prun = payroll.runs_for(users["manager"], date(2026, 3, 1), date(2026, 4, 15))[0]
+    prun = payroll.finalise(prun, users["manager"], today=date(2026, 4, 15))
+    pline = prun.lines.get(employee=me)
+    pcorr = payroll.request_correction(pline, users["manager"], amount="100", reason="Missed allowance")
     return {
+        "prun": prun.id,
+        "pline": pline.id,
+        "pcorr": pcorr.id,
+        "doc": doc.id,
+        "atoken": assessments.issue_link(attempt),
         "emp": me.id,
         "task": task.id,
         "leave": leave.id,
@@ -352,12 +422,18 @@ def test_unknown_action_is_denied():
         ("interviews.confirm", {"candidate"}),
         ("interviews.reschedule", {"candidate"}),
         ("scorecards.submit", {"recruiter", "manager", "employee", "hr"}),
-        ("hira.briefing", {"recruiter", "hr"}),
+        ("hira.briefing", {"recruiter", "manager", "hr"}),
+        ("payroll.corrections", {"admin"}),
+        ("payroll.config", {"hr", "admin"}),
+        ("payroll.payslips", {"recruiter", "manager", "employee", "hr"}),
         ("hira.activity", {"recruiter", "hr"}),
-        ("offers.create", {"recruiter", "hr"}),
+        ("offers.create", {"hr"}),
+        ("offers.update", {"hr"}),
+        ("offers.submit", {"hr"}),
+        ("offers.revoke", {"hr"}),
         ("offers.approve", {"manager", "hr"}),
         ("offers.reject", {"manager", "hr"}),
-        ("offers.send", {"recruiter", "hr"}),
+        ("offers.send", {"hr"}),
         ("offers.decline", {"candidate", "employee"}),
         ("offers.mine", {"candidate", "employee"}),
         ("users.create", {"admin"}),
@@ -374,7 +450,17 @@ def test_unknown_action_is_denied():
         ("applications.list_mine", {"candidate"}),
         ("applications.status", {"recruiter", "hr"}),
         ("auth.register", {"anonymous"}),
-        ("onboarding.hire", {"recruiter", "hr"}),
+        ("onboarding.complete", {"hr"}),
+        ("onboarding.review", {"hr"}),
+        ("onboarding.documents", {"candidate"}),
+        ("onboarding.document_file", {"candidate", "hr"}),
+        ("hr.pipeline", {"hr"}),
+        ("applications.hr_outcome", {"hr"}),
+        ("interviews.link", {"recruiter", "hr"}),
+        ("assignments.send", {"recruiter", "hr"}),
+        ("assignments.review", {"recruiter", "hr"}),
+        ("assignments.config_update", {"recruiter", "hr"}),
+        ("assignments.read", {"recruiter", "manager", "hr"}),
         ("analytics.read", {"recruiter", "manager", "hr"}),
         ("internal.apply", {"employee"}),
         ("internal.jobs", {"employee"}),

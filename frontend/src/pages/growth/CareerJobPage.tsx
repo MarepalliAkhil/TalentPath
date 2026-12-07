@@ -47,7 +47,7 @@ export function CareerJobPage() {
   const query = useQuery({ queryKey: ['career-map', id], queryFn: () => api<JobMap>(`/career/map/${id}`) });
   useDocumentTitle(query.data ? `Skill map: ${query.data.job.title}` : 'Skill map');
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not find this job for you.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not find this job for you.</ErrorNote>;
   const data = query.data;
   const job = data.job;
   return (

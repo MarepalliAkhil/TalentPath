@@ -12,7 +12,7 @@ export function OnboardingDetailPage() {
   const query = useQuery({ queryKey: ['onboarding-detail', id], queryFn: () => api<Onboarding>(`/onboarding/${id}`) });
   useDocumentTitle(query.data ? `Onboarding: ${query.data.employee.name}` : 'Onboarding');
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not find this person’s onboarding.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not find this person’s onboarding.</ErrorNote>;
   const data = query.data;
   const e = data.employee;
   return (

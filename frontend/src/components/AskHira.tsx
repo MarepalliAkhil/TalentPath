@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { assistant } from '@/lib/brand';
 import type { HiraReply } from '@/lib/types';
 import { HrCardView } from './hr';
+import { HiraAvatar } from './HiraAvatar';
 import { Icon } from './Icon';
 import { errorText } from '@/lib/pipeline';
 import { Button } from './ui';
@@ -178,22 +179,24 @@ export function AskHira() {
       <button
         ref={launcher}
         type="button"
+        data-tour="ask-hira"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={open ? `${titleId}-panel` : undefined}
-        className="fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full bg-ink px-4 font-semibold text-white shadow-lift hover:bg-ink-soft"
+        className="press fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r from-[#3B3F9E] to-[#0B6E78] py-1 pl-1 pr-4 font-semibold text-snow shadow-lift transition-shadow hover:shadow-glow"
       >
-        <Icon name="chat" /> Ask {assistant.name}
+        <HiraAvatar pose="avatar" size={40} /> Ask {assistant.name}
       </button>
       {open && (
         <div
           id={`${titleId}-panel`}
           role="dialog"
           aria-labelledby={titleId}
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-xl2 border border-white/70 bg-canvas shadow-lift motion-safe:animate-[sheet_200ms_ease-out] sm:inset-x-auto sm:bottom-20 sm:right-4 sm:w-96 sm:rounded-xl2"
+          className="glass-strong fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-xl2 shadow-lift motion-safe:animate-[sheet_200ms_ease-out] sm:inset-x-auto sm:bottom-20 sm:right-4 sm:w-96 sm:rounded-xl2"
         >
           <div className="flex items-start justify-between gap-2 border-b border-ink/10 p-4">
-            <div>
+            <HiraAvatar pose={ask.isPending ? 'thinking' : 'avatar'} size={44} />
+            <div className="mr-auto">
               <h2 id={titleId} className="font-display text-lg font-semibold text-ink">
                 Ask {assistant.name}
               </h2>
@@ -243,14 +246,26 @@ export function AskHira() {
               <div key={turn.id} className={turn.from === 'you' ? 'ml-8 text-right' : 'mr-4'}>
                 <p className="sr-only">{turn.from === 'you' ? 'You said:' : `${assistant.name} said:`}</p>
                 <div
-                  className={`inline-block rounded-xl px-3 py-2 text-left text-sm ${turn.from === 'you' ? 'bg-ink text-white' : 'bg-white/80 text-ink'}`}
+                  className={`inline-block rounded-xl px-3 py-2 text-left text-sm ${turn.from === 'you' ? 'bg-ink text-white' : 'bg-white text-ink'}`}
                 >
                   {turn.text}
                   {turn.reply && <ReplyBody reply={turn.reply} onChip={send} onSent={(t) => add({ from: 'hira', text: t })} />}
                 </div>
               </div>
             ))}
-            {ask.isPending && <p className="text-sm text-muted">{assistant.name} is thinking…</p>}
+            {ask.isPending && (
+              <p className="flex items-center gap-1 text-sm text-muted">
+                <span className="mr-1">{assistant.name} is thinking…</span>
+                {[0, 1, 2].map((n) => (
+                  <span
+                    key={n}
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-muted motion-safe:animate-pulse"
+                    style={{ animationDelay: `${n * 150}ms` }}
+                  />
+                ))}
+              </p>
+            )}
           </div>
           <form onSubmit={onSubmit} className="flex gap-2 border-t border-ink/10 p-3">
             <label htmlFor={`${titleId}-input`} className="sr-only">

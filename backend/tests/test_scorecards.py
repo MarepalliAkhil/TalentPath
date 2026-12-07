@@ -171,8 +171,8 @@ def test_negative_feedback_does_not_start_another_round(
     from applications.services import move_application
 
     InterviewPlan.objects.filter(job=plan_job).update(hira_enabled=False)
-    move_application(application, "screening", users["recruiter"], silent=True)
-    move_application(application, "interview", users["recruiter"], silent=True)
+    for stage in ("shortlisted", "assignment", "technical"):
+        move_application(application, stage, users["recruiter"], silent=True, checks=False)
     InterviewPlan.objects.filter(job=plan_job).update(hira_enabled=True)
     tech, _ = rounds(plan_job)
     interview = run_round(application, tech, interviewers[:1], recommendation="no")

@@ -29,8 +29,6 @@ from applications.services import (
     add_candidate_message,
     add_note,
     apply_to_job,
-    move_application,
-    withdraw_application,
 )
 from core.brand import get_brand
 from files.models import StoredFile
@@ -50,29 +48,22 @@ from seeding.people import seed_people
 from seeding.resumes import resume_lines
 
 DEFAULT_DEMO_PASSWORD = "Demo@Pass2026"
-PATHS = {
-    S.APPLIED: [],
-    S.SCREENING: [S.SCREENING],
-    S.INTERVIEW: [S.SCREENING, S.INTERVIEW],
-    S.OFFER: [S.SCREENING, S.INTERVIEW, S.OFFER],
-    S.REJECTED: [S.SCREENING, S.REJECTED],
-}
-# Week 2 top-up: the stage each extra application ends in, cycling per job.
+# Week 2 top-up: the stage each extra application ends in, cycling per job (Prompt 2 stages).
 STAGE_CYCLE = [
     S.APPLIED,
-    S.SCREENING,
+    S.SHORTLISTED,
     S.REJECTED,
-    S.INTERVIEW,
+    S.ASSIGNMENT,
     S.APPLIED,
-    S.SCREENING,
-    S.OFFER,
+    S.TECHNICAL,
+    S.HR_ROUND,
     S.WITHDRAWN,
     S.APPLIED,
     S.REJECTED,
-    S.SCREENING,
-    S.INTERVIEW,
-    S.APPLIED,
-    S.SCREENING,
+    S.SHORTLISTED,
+    S.SELECTED,
+    S.ASSIGNMENT,
+    S.SHORTLISTED,
     S.APPLIED,
 ]
 REJECT_REASONS = ["skills_gap", "experience_gap", "stronger_fit", "interview_outcome", "no_response"]
@@ -114,6 +105,12 @@ class Command(BaseCommand):
         from seeding.companies import seed_prompt1
 
         prompt1 = seed_prompt1()
+        from seeding.pipeline import seed_prompt2
+
+        prompt2 = seed_prompt2()
+        from seeding.payroll import seed_prompt3
+
+        prompt3 = seed_prompt3()
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seed complete: {Job.objects.open().count()} open jobs, "
@@ -130,11 +127,14 @@ class Command(BaseCommand):
         )
         self.stdout.write(f"Career and mobility: {growth}.")
         self.stdout.write(f"Companies and application forms: {prompt1}.")
+        self.stdout.write(f"Assignments, HR rounds and joining documents: {prompt2}.")
+        self.stdout.write(f"Login times and payroll: {prompt3}.")
         demo = people["hire_demo"]
         if not demo.get("skipped"):
             self.stdout.write(
-                f"One-click hire demo: {demo['joiner']} ({demo['email']}) accepted the {demo['job']} offer; "
-                f"joining {demo['joining']}."
+                f"Onboarding demo: {demo['joiner']} ({demo['email']}) accepted the {demo['job']} offer; "
+                f"joining {demo['joining']}. Documents are approved or excused: ready for Complete "
+                "onboarding."
             )
 
     # ------------------------------------------------------------------ reset
@@ -149,6 +149,10 @@ class Command(BaseCommand):
         Notification.objects.filter(user__in=demo_users).delete()
         EmailOutbox.objects.filter(to_email__endswith=".example").delete()
         demo_users.delete()
+        # Payroll runs of people without a manager outlive their (demo) lines: drop the empty ones.
+        from payroll.models import PayrollRun
+
+        PayrollRun.objects.filter(manager__isnull=True, lines__isnull=True).delete()
         self.stdout.write("Demo data removed.")
 
     # -------------------------------------------------------------------- org
@@ -244,7 +248,7 @@ class Command(BaseCommand):
             job = self._create_job(spec, recruiters[i % 3], manager, JobStatus.OPEN, i + 1)
             # Most jobs screen blind; every fifth does not, and a few reveal only at Offer.
             Job.objects.filter(pk=job.pk).update(
-                blind_screening=(i % 5 != 4), reveal_stage="offer" if i % 7 == 3 else "interview"
+                blind_screening=(i % 5 != 4), reveal_stage="offer" if i % 7 == 3 else "technical"
             )
             job.refresh_from_db()
             jobs.append(job)
@@ -297,7 +301,7 @@ class Command(BaseCommand):
             filename = f"{first}_{last}_resume.{'pdf' if as_pdf else 'docx'}"
             targets = D.TRACKS[track][2]
             if n == 0:
-                picks = [(0, S.INTERVIEW), (2, S.SCREENING), (3, S.APPLIED)]
+                picks = [(0, S.TECHNICAL), (2, S.ASSIGNMENT), (3, S.APPLIED)]
             else:
                 chosen = rng.sample(targets, k=min(len(targets), rng.randint(1, 3)))
                 picks = [(j, self._random_status()) for j in chosen]
@@ -318,26 +322,23 @@ class Command(BaseCommand):
 
     def _random_status(self):
         roll = self.rng.random()
-        if roll < 0.45:
-            return S.APPLIED
-        if roll < 0.70:
-            return S.SCREENING
-        if roll < 0.82:
-            return S.INTERVIEW
-        if roll < 0.87:
-            return S.OFFER
-        if roll < 0.96:
-            return S.REJECTED
+        for limit, stage in (
+            (0.40, S.APPLIED),
+            (0.58, S.SHORTLISTED),
+            (0.68, S.ASSIGNMENT),
+            (0.78, S.TECHNICAL),
+            (0.82, S.SELECTED),
+            (0.89, S.HR_ROUND),
+            (0.97, S.REJECTED),
+        ):
+            if roll < limit:
+                return stage
         return S.WITHDRAWN
 
     def _advance(self, application, target, actor, silent, reason="skills_gap"):
-        if target == S.WITHDRAWN:
-            withdraw_application(application, application.candidate)
-            return
-        for step in PATHS[target]:
-            move_application(
-                application, step, actor, silent=silent, reason=reason if step == S.REJECTED else ""
-            )
+        from seeding.pipeline import advance
+
+        advance(application, target, actor, reason=reason)
 
     # ------------------------------------------------------------- week 2
     def seed_pipeline(self, jobs):
@@ -392,7 +393,9 @@ class Command(BaseCommand):
             manager = job.hiring_manager
             if manager is None:
                 continue
-            apps = job.applications.filter(status__in=[S.SCREENING, S.INTERVIEW]).order_by("created_at")
+            apps = job.applications.filter(status__in=[S.SHORTLISTED, S.ASSIGNMENT, S.TECHNICAL]).order_by(
+                "created_at"
+            )
             for k, app in enumerate(apps[:4]):
                 if app.notes.filter(author=manager).exists():
                     continue
@@ -400,7 +403,7 @@ class Command(BaseCommand):
                 add_note(app, manager, body=body, vote=vote)
         demo = User.objects.filter(email=f"candidate@{D.DEMO_DOMAIN}").first()
         if demo:
-            app = demo.applications.filter(status__in=[S.APPLIED, S.SCREENING]).first()
+            app = demo.applications.filter(status__in=[S.APPLIED, S.SHORTLISTED]).first()
             if app and not app.notes.filter(kind=NoteKind.CANDIDATE_MESSAGE).exists():
                 add_candidate_message(app, demo, "Hello! I am available for a call any weekday after 4 pm.")
         return ApplicationNote.objects.count()

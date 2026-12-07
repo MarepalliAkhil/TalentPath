@@ -151,6 +151,28 @@ def generate_first_week(employee) -> int:
     return len(rows)
 
 
+def add_excused_documents(employee, excused) -> int:
+    """Documents HR allowed after joining stay tracked: one upload task each, due on the agreed date."""
+    from .models import DocKind
+
+    count = 0
+    start = OnboardingTask.objects.filter(employee=employee).count()
+    for n, doc in enumerate(excused, start=1):
+        OnboardingTask.objects.create(
+            employee=employee,
+            order=start + n,
+            title=f"Submit your {DocKind(doc.kind).label.lower()}",
+            description=f"Agreed with HR before joining: {doc.reason}"[:300],
+            category="documents",
+            owner_kind="employee",
+            owner=employee.user,
+            kind="upload",
+            due_on=doc.due_on,
+        )
+        count += 1
+    return count
+
+
 def _withdraw_others(application, actor) -> int:
     from applications.services import WITHDRAWABLE, _coordinate, broadcast_board
     from offers.models import LIVE_STATUSES, Offer, OfferStatus
@@ -173,16 +195,18 @@ def _withdraw_others(application, actor) -> int:
             other.job.created_by,
             kind="application_status",
             title=f"Application closed: {other.job.title}",
-            body=f"{application.candidate.full_name} joined Lumina Works through another role, "
+            body=f"{application.candidate.full_name} joined through another role, "
             "so this application was withdrawn.",
             link=f"/recruiter/jobs/{other.job_id}/board",
-            email=False,
         )
         count += 1
     return count
 
 
-def hire(offer, actor, request=None, now=None) -> Employee:
+def hire(offer, actor, request=None, now=None, manager_user=None, excused=()) -> Employee:
+    """Week 3B's hire service, now called by Complete onboarding (Prompt 2): `manager_user` is the
+    reporting manager HR chose, `excused` the documents to be submitted after joining (each becomes a
+    checklist task with its due date)."""
     from offers.models import Offer, OfferStatus
 
     now = now or timezone.now()
@@ -198,9 +222,9 @@ def hire(offer, actor, request=None, now=None) -> Employee:
         job = application.job
         if offer.status != OfferStatus.ACCEPTED:
             raise ValidationError({"status": "Only an accepted offer can be hired."})
-        if application.status != S.OFFER:
+        if application.status != S.ONBOARDING:
             raise ValidationError(
-                {"status": "This candidate has already been hired or is no longer at Offer."}
+                {"status": "This candidate has already joined or is no longer at Onboarding."}
             )
         existing = (
             Employee.objects.select_related("department", "manager__user").filter(user=candidate).first()
@@ -212,9 +236,10 @@ def hire(offer, actor, request=None, now=None) -> Employee:
             raise ValidationError({"joining_date": "The offer has no joining date."}) from exc
         department = Department.objects.filter(name=terms.get("department")).first() or job.department
         location = Location.objects.filter(name=terms.get("location")).first() or job.location
-        manager_user = User.objects.filter(
-            pk=terms.get("reporting_manager_id") or None, is_active=True
-        ).first()
+        if manager_user is None:
+            manager_user = User.objects.filter(
+                pk=terms.get("reporting_manager_id") or None, is_active=True
+            ).first()
         if manager_user is None:
             raise ValidationError({"reporting_manager": "The offer's reporting manager is no longer active."})
         manager = ensure_employee(
@@ -243,7 +268,7 @@ def hire(offer, actor, request=None, now=None) -> Employee:
         application.status = S.HIRED
         application.save(update_fields=["status", "updated_at"])
         ApplicationEvent.objects.create(
-            application=application, from_status=S.OFFER, to_status=S.HIRED, actor=actor
+            application=application, from_status=S.ONBOARDING, to_status=S.HIRED, actor=actor
         )
 
         # 2. Employee record.
@@ -263,7 +288,7 @@ def hire(offer, actor, request=None, now=None) -> Employee:
         employee.buddy = choose_buddy(department, joining, exclude_ids=(employee.id, manager.id))
         employee.save(update_fields=["buddy"])
 
-        # 3. Same login, new role (through the policy layer: this view's action is onboarding.hire).
+        # 3. Same login, new role (through the policy layer: the view's action is onboarding.complete).
         old_role = candidate.role
         candidate.role = Role.EMPLOYEE
         candidate.save(update_fields=["role"])
@@ -283,6 +308,7 @@ def hire(offer, actor, request=None, now=None) -> Employee:
 
         # 5. Checklist and first-week plan.
         tasks = generate_checklist(employee)
+        tasks += add_excused_documents(employee, excused)
         sessions = generate_first_week(employee)
 
         # 6. Other applications and the job.
@@ -296,7 +322,7 @@ def hire(offer, actor, request=None, now=None) -> Employee:
 
         from applications.services import _coordinate, broadcast_board
 
-        _coordinate(application, S.OFFER, S.HIRED, actor, True)
+        _coordinate(application, S.ONBOARDING, S.HIRED, actor, True)
         audit(
             request,
             "onboarding.hired",
@@ -343,7 +369,7 @@ def _internal_move(
     application.status = S.HIRED
     application.save(update_fields=["status", "updated_at"])
     ApplicationEvent.objects.create(
-        application=application, from_status=S.OFFER, to_status=S.HIRED, actor=actor
+        application=application, from_status=S.ONBOARDING, to_status=S.HIRED, actor=actor
     )
     employee.department, employee.location, employee.designation = department, location, designation
     employee.manager, employee.level, employee.hired_from = manager, job.level, offer
@@ -368,7 +394,7 @@ def _internal_move(
     job.save(update_fields=fields)
     from applications.services import _coordinate, broadcast_board
 
-    _coordinate(application, S.OFFER, S.HIRED, actor, True)
+    _coordinate(application, S.ONBOARDING, S.HIRED, actor, True)
     audit(
         request,
         "onboarding.internal_move",
@@ -402,7 +428,6 @@ def _move_messages(employee_id) -> None:
             title=f"{employee.name} joins your team through an internal move",
             body=f"{employee.name} moves into the role of {employee.designation}.",
             link="/team-calendar",
-            email=False,
         )
 
 
@@ -414,7 +439,8 @@ def _welcome_messages(employee_id) -> None:
     notify(
         employee.user,
         kind="welcome",
-        title=f"Welcome to Lumina Works, {employee.user.full_name.split()[0]}",
+        title=f"Welcome to {employee.company.name if employee.company_id else 'the team'}, "
+        f"{employee.user.full_name.split()[0]}",
         body=f"Your employee ID is {employee.code} and your first day is {start}. "
         "Sign in to see your checklist, your buddy and your first-week plan.",
         link="/welcome",
@@ -426,6 +452,13 @@ def _welcome_messages(employee_id) -> None:
             title=f"{employee.name} joins your team on {start}",
             body="You have onboarding tasks on their checklist.",
             link=f"/onboarding/{employee.id}",
+        )
+        notify(
+            employee.manager.user,
+            kind="pay_needed",
+            title=f"Enter {employee.name}'s monthly pay",
+            body="Payroll needs the monthly in-hand pay before the first payroll can be finalised.",
+            link="/payroll",
         )
     if employee.buddy:
         notify(
@@ -442,7 +475,6 @@ def _welcome_messages(employee_id) -> None:
             title=f"New joiner: {employee.name} ({employee.code})",
             body="HR and IT tasks are waiting on the onboarding checklist.",
             link=f"/onboarding/{employee.id}",
-            email=False,
         )
 
 

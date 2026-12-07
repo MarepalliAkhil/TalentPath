@@ -1,5 +1,6 @@
-"""One-click hire to onboard: atomic, audited role change, withdrawn applications,
-openings and job closing, buddy rules, prorated leave, checklist and first week."""
+"""Complete onboarding (Prompt 2, reusing week 3B's hire service): atomic, audited role change,
+withdrawn applications, openings and job closing, buddy rules, prorated leave, checklist and first
+week. Only HR completes onboarding, and only when every document is approved or excused."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -32,7 +33,7 @@ def accepted(users, make_job, team, pdf_bytes):
     """An accepted offer for the demo candidate, reporting to the hiring manager, joining in 3 weeks."""
     job = make_job(title="Platform Engineer")
     application = apply_to_job(candidate=users["candidate"], job=job, filename="cv.pdf", data=pdf_bytes)
-    application.status = ApplicationStatus.OFFER
+    application.status = ApplicationStatus.ONBOARDING
     application.save(update_fields=["status"])
     joining = today_ist(timezone.now()) + timedelta(days=21)
     offer = Offer(
@@ -51,16 +52,25 @@ def accepted(users, make_job, team, pdf_bytes):
         "fixed_pay": 2400000,
     }
     offer.save()
+    from hr.documents import start_onboarding
+    from hr.models import OnboardingDocument
+
+    start_onboarding(application, silent=True)
+    OnboardingDocument.objects.filter(application=application).update(status="approved")
     return offer
 
 
-def hire(offer, user):
-    return as_user(user).post(f"/api/offers/{offer.id}/hire", {}, format="json")
+def hire(offer, user, **body):
+    return as_user(user).post(
+        f"/api/applications/{offer.application_id}/onboarding/complete",
+        {"confirm": True, **body},
+        format="json",
+    )
 
 
 @pytest.mark.django_db
 def test_hire_creates_everything_in_one_go(accepted, users, team):
-    response = hire(accepted, users["recruiter"])
+    response = hire(accepted, users["hr"])
     assert response.status_code == 201, response.data
     candidate = users["candidate"]
     candidate.refresh_from_db()
@@ -114,12 +124,12 @@ def test_role_change_is_audited_and_sessions_revoked(accepted, users):
 def test_nothing_is_saved_when_a_step_fails(accepted, users):
     with mock.patch("hr.onboarding.generate_first_week", side_effect=RuntimeError("boom")):
         with pytest.raises(RuntimeError):
-            hire(accepted, users["recruiter"])
+            hire(accepted, users["hr"])
     candidate = users["candidate"]
     candidate.refresh_from_db()
     accepted.application.refresh_from_db()
     assert candidate.role == Role.CANDIDATE
-    assert accepted.application.status == ApplicationStatus.OFFER
+    assert accepted.application.status == ApplicationStatus.ONBOARDING
     assert not Employee.objects.filter(user=candidate).exists()
     assert not OnboardingTask.objects.exists()
     assert not LeaveLedger.objects.filter(employee__user=candidate).exists()
@@ -129,21 +139,23 @@ def test_nothing_is_saved_when_a_step_fails(accepted, users):
 @pytest.mark.django_db
 def test_only_accepted_offers_can_be_hired_and_only_once(accepted, users):
     Offer.objects.filter(pk=accepted.pk).update(status=OfferStatus.SENT)
-    response = hire(accepted, users["recruiter"])
+    response = hire(accepted, users["hr"])
     assert response.status_code == 400 and "accepted" in str(response.data)
 
     Offer.objects.filter(pk=accepted.pk).update(status=OfferStatus.ACCEPTED)
-    assert hire(accepted, users["recruiter"]).status_code == 201
-    again = hire(accepted, users["recruiter"])
+    assert hire(accepted, users["hr"]).status_code == 201
+    again = hire(accepted, users["hr"])
     assert again.status_code == 400
 
 
 @pytest.mark.django_db
-def test_recruiters_hire_only_for_their_own_jobs(accepted, users, make_user):
-    other = make_user(Role.RECRUITER)
-    assert hire(accepted, other).status_code == 404
-    for role in ("manager", "employee", "candidate"):
+def test_only_hr_completes_onboarding_and_only_with_confirm(accepted, users, make_user):
+    for role in ("recruiter", "manager", "employee", "candidate", "admin"):
         assert hire(accepted, users[role]).status_code == 403
+    unconfirmed = as_user(users["hr"]).post(
+        f"/api/applications/{accepted.application_id}/onboarding/complete", {}, format="json"
+    )
+    assert unconfirmed.status_code == 400 and "confirm" in unconfirmed.data
 
 
 @pytest.mark.django_db
@@ -157,7 +169,7 @@ def test_other_applications_are_withdrawn_and_the_job_closes_when_filled(
     job.openings = 1
     job.save(update_fields=["openings"])
 
-    assert hire(accepted, users["recruiter"]).status_code == 201
+    assert hire(accepted, users["hr"]).status_code == 201
     other.refresh_from_db()
     job.refresh_from_db()
     assert other.status == ApplicationStatus.WITHDRAWN
@@ -169,7 +181,7 @@ def test_other_applications_are_withdrawn_and_the_job_closes_when_filled(
 def test_openings_go_down_but_the_job_stays_open_while_seats_remain(accepted, users):
     job = accepted.application.job
     assert job.openings == 2
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     job.refresh_from_db()
     assert job.openings == 1 and job.status == JobStatus.OPEN
 
@@ -203,7 +215,7 @@ def test_buddy_rules(make_employee, hr_locations, team):
 def test_buddy_is_never_the_reporting_manager(accepted, users, team):
     # Only the manager qualifies in the department apart from the team; exclude everyone else.
     Employee.objects.exclude(pk=team["boss"].pk).update(joined_on=date(2030, 1, 1))
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     employee = Employee.objects.get(user=users["candidate"])
     assert employee.buddy is None or employee.buddy_id != employee.manager_id
 
@@ -223,7 +235,7 @@ def test_leave_is_prorated_from_the_joining_date(make_employee):
 
 @pytest.mark.django_db
 def test_hired_employee_gets_a_welcome_page_once(accepted, users):
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     client = as_user(users["candidate"])
     users["candidate"].refresh_from_db()
     data = client.get("/api/onboarding/me").data
@@ -236,7 +248,7 @@ def test_hired_employee_gets_a_welcome_page_once(accepted, users):
 
 @pytest.mark.django_db
 def test_manager_and_hr_see_progress_peers_do_not(accepted, users, team):
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     employee = Employee.objects.get(user=users["candidate"])
     assert as_user(users["manager"]).get(f"/api/onboarding/{employee.id}").status_code == 200
     assert as_user(users["hr"]).get(f"/api/onboarding/{employee.id}").status_code == 200
@@ -249,7 +261,7 @@ def test_manager_and_hr_see_progress_peers_do_not(accepted, users, team):
 
 @pytest.mark.django_db
 def test_checklist_tasks_belong_to_their_owner(accepted, users):
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     employee = Employee.objects.get(user=users["candidate"])
     mine = employee.tasks.filter(owner_kind="employee", kind="acknowledge").first()
     managers = employee.tasks.filter(owner_kind="manager").first()
@@ -275,7 +287,7 @@ def test_checklist_tasks_belong_to_their_owner(accepted, users):
 
 @pytest.mark.django_db
 def test_onboarding_finishes_when_every_task_is_done(accepted, users):
-    hire(accepted, users["recruiter"])
+    hire(accepted, users["hr"])
     employee = Employee.objects.get(user=users["candidate"])
     employee.tasks.exclude(pk=employee.tasks.first().pk).update(done_at=timezone.now())
     last = employee.tasks.filter(done_at__isnull=True).get()
@@ -288,7 +300,7 @@ def test_onboarding_finishes_when_every_task_is_done(accepted, users):
 
 
 @pytest.mark.django_db
-def test_offer_accepted_tells_hr_the_hire_is_ready(accepted, users):
+def test_offer_accepted_tells_hr_the_documents_are_coming(accepted, users):
     from notifications.models import Notification
     from offers.events import offer_accepted
 
@@ -297,11 +309,14 @@ def test_offer_accepted_tells_hr_the_hire_is_ready(accepted, users):
 
 
 @pytest.mark.django_db
-def test_offer_page_offers_hire_once(accepted, users):
-    client = as_user(users["recruiter"])
+def test_offer_page_points_hr_to_onboarding_once(accepted, users):
+    client = as_user(users["hr"])
     data = client.get(f"/api/offers/{accepted.id}").data
-    assert data["actions"]["hire"] is True and data["hired"] is None
-    assert as_user(users["manager"]).get(f"/api/offers/{accepted.id}").data["actions"]["hire"] is False
-    hire(accepted, users["recruiter"])
+    assert data["actions"]["onboarding"] is True and data["hired"] is None
+    assert data["pipeline_link"] == f"/hr/pipeline/{accepted.application_id}"
+    assert (
+        as_user(users["recruiter"]).get(f"/api/offers/{accepted.id}").data["actions"]["onboarding"] is False
+    )
+    hire(accepted, users["hr"])
     data = client.get(f"/api/offers/{accepted.id}").data
-    assert data["actions"]["hire"] is False and data["hired"]["code"].startswith("LW")
+    assert data["actions"]["onboarding"] is False and data["hired"]["code"].startswith("LW")

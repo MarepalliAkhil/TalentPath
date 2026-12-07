@@ -206,24 +206,38 @@ def test_allowlist_keeps_other_addresses_in_the_outbox(db, settings):
     assert held.hold_reason == "Not on EMAIL_ALLOWLIST" and held.status == EmailStatus.HELD
 
 
-def test_rate_limits_per_recipient_per_hour_and_per_day(db, settings):
+def test_rate_limits_and_the_daily_cap_keep_extras_queued_then_send_them(db, settings):
+    """Prompt 5: over a limit an email waits in the queue (never dropped, never held for good)."""
     for key, value in REAL.items():
         setattr(settings, key, value)
-    with mock.patch.object(delivery, "send_smtp"):
+    with mock.patch.object(delivery, "send_smtp") as send:
         results = [delivery.deliver(write(to="same@mailbox.in").pk) for _ in range(3)]
-        assert results == [EmailStatus.SENT, EmailStatus.SENT, EmailStatus.HELD]
-        assert (
-            EmailOutbox.objects.filter(hold_reason="Limit reached for this recipient this hour").count() == 1
-        )
+        assert results == [EmailStatus.SENT, EmailStatus.SENT, EmailStatus.QUEUED]
+        waiting = EmailOutbox.objects.get(hold_reason="Waiting: Limit reached for this recipient this hour")
+        assert waiting.status == EmailStatus.QUEUED and waiting.attempts == 0
+        assert waiting.next_attempt_at > timezone.now() + timedelta(minutes=10)
         assert delivery.deliver(write(to="other@mailbox.in").pk) == EmailStatus.SENT  # 3 sent this hour
-        assert delivery.deliver(write(to="third@mailbox.in").pk) == EmailStatus.HELD
-        assert EmailOutbox.objects.filter(hold_reason="Hourly email limit reached").exists()
+        assert delivery.deliver(write(to="third@mailbox.in").pk) == EmailStatus.QUEUED
+        assert EmailOutbox.objects.filter(hold_reason="Waiting: Hourly email limit reached").exists()
         EmailOutbox.objects.filter(status=EmailStatus.SENT).update(
             sent_at=timezone.now() - timedelta(hours=2)
         )
         assert delivery.deliver(write(to="fourth@mailbox.in").pk) == EmailStatus.SENT  # 4 today: cap reached
-        assert delivery.deliver(write(to="fifth@mailbox.in").pk) == EmailStatus.HELD
-        assert EmailOutbox.objects.filter(hold_reason="Daily email cap reached").exists()
+        capped = write(to="fifth@mailbox.in")
+        assert delivery.deliver(capped.pk) == EmailStatus.QUEUED
+        capped.refresh_from_db()
+        assert (
+            capped.hold_reason == "Waiting: Daily email cap reached" and capped.status == EmailStatus.QUEUED
+        )
+        assert not EmailOutbox.objects.filter(status=EmailStatus.HELD).exists()
+        sent_before = send.call_count
+        # A day later the window is free: the tick sends every waiting email, nothing is lost.
+        EmailOutbox.objects.filter(status=EmailStatus.SENT).update(sent_at=timezone.now() - timedelta(days=2))
+        delivery.retry_due(timezone.now() + timedelta(hours=2))
+    assert send.call_count == sent_before + 3
+    assert EmailOutbox.objects.filter(status=EmailStatus.SENT).count() == 7
+    capped.refresh_from_db()
+    assert capped.status == EmailStatus.SENT and capped.hold_reason == ""
 
 
 def test_failures_retry_with_backoff_then_give_up_and_never_store_secrets(db, settings):

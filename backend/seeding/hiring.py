@@ -23,6 +23,7 @@ from interviews.models import (
     InterviewAssignment,
     InterviewerProfile,
     InterviewStatus,
+    RoundStage,
     Scorecard,
     SlotStatus,
 )
@@ -136,9 +137,9 @@ def past_round(
     return interview
 
 
-def _cancel_pending(application):
+def _cancel_pending(application, stage=RoundStage.TECHNICAL):
     for interview in application.interviews.filter(
-        status__in=[InterviewStatus.PENDING, InterviewStatus.SCHEDULED]
+        status__in=[InterviewStatus.PENDING, InterviewStatus.SCHEDULED], round__stage=stage
     ):
         coordinator.cancel(interview, reason="seed_history")
 
@@ -160,9 +161,12 @@ def _book_first(interview):
 
 
 def pass_all_rounds(application, *, start_days_ago=12):
+    """Every technical interview round, finished with positive feedback."""
     _cancel_pending(application)
     plan = coordinator.get_plan(application.job)
-    for n, round_ in enumerate(plan.rounds.all()):
+    for n, round_ in enumerate(plan.rounds.filter(stage=RoundStage.TECHNICAL)):
+        if application.interviews.filter(round=round_, status=InterviewStatus.COMPLETED).exists():
+            continue
         past_round(application, round_, days_ago=start_days_ago - 2 * n, hour=11 + n, offset=n)
 
 
@@ -182,7 +186,7 @@ def seed_interviews(staff: dict) -> dict:
     }
     employee = staff["employee"]
     apps = list(
-        Application.objects.filter(status=S.INTERVIEW, candidate__email__endswith=D.CANDIDATE_DOMAIN)
+        Application.objects.filter(status=S.TECHNICAL, candidate__email__endswith=D.CANDIDATE_DOMAIN)
         .select_related("job", "candidate")
         .order_by("created_at", "id")
     )
@@ -266,9 +270,9 @@ def seed_interviews(staff: dict) -> dict:
                 people=[employee],
                 missing=1,
             )
-    # The demo candidate: passed every round on their Interview-stage job (ready for an offer).
+    # The demo candidate: passed the technical interview (ready for "Selected, send to HR").
     if demo_candidate:
-        for application in demo_candidate.applications.filter(status=S.INTERVIEW):
+        for application in demo_candidate.applications.filter(status=S.TECHNICAL):
             pass_all_rounds(application)
     # Chase and flag overdue scorecards now, as the cron job would.
     counts.update({f"scorecards_{k}": v for k, v in coordinator.chase_scorecards(timezone.now()).items()})
@@ -303,37 +307,41 @@ OFFER_STATES = [
 
 
 def seed_offers(staff: dict) -> dict:
-    """Offers in every state, on Offer-stage applications whose rounds all passed (idempotent)."""
+    """Offers in every state, drafted by HR after a passed HR round (idempotent). Sending moves the
+    candidate to Offer; accepting moves them to Onboarding."""
+    from seeding.pipeline import advance, past_hr_round
+
     if Offer.objects.filter(application__candidate__email__endswith=D.CANDIDATE_DOMAIN).exists():
         return {"skipped": True}
     admin = staff["hr"]
     today = today_ist(timezone.now())
-    apps = list(
-        Application.objects.filter(status=S.OFFER, candidate__email__endswith=D.CANDIDATE_DOMAIN)
-        .select_related("job", "job__level", "job__hiring_manager", "candidate")
-        .order_by("created_at", "id")
+    base = Application.objects.filter(candidate__email__endswith=D.CANDIDATE_DOMAIN).select_related(
+        "job", "job__level", "job__hiring_manager", "candidate"
     )
+    apps = list(base.filter(status=S.HR_ROUND).order_by("created_at", "id"))[: len(OFFER_STATES)]
     if len(apps) < len(OFFER_STATES):
-        # Top up from candidates at Interview so every state is shown.
+        # Top up from technical-interview candidates without feedback yet, so every state is shown.
         extra = (
-            Application.objects.filter(status=S.INTERVIEW, candidate__email__endswith=D.CANDIDATE_DOMAIN)
+            base.filter(status=S.TECHNICAL)
             .exclude(interviews__scorecards__isnull=False)
-            .select_related("job", "job__level", "job__hiring_manager", "candidate")
             .order_by("-created_at", "id")
             .distinct()
         )
-        apps += list(extra[: len(OFFER_STATES) - len(apps)])
+        for application in extra[: len(OFFER_STATES) - len(apps)]:
+            pass_all_rounds(application)
+            advance(application, S.HR_ROUND, application.job.created_by)
+            apps.append(application)
     made = {}
     for k, application in enumerate(apps):
         state = OFFER_STATES[k % len(OFFER_STATES)]
-        if k >= len(OFFER_STATES) and state in ("rejected", "revoked", "expired", "declined"):
-            continue  # one of each unhappy path is enough
         pass_all_rounds(application)
+        past_hr_round(application, days_ago=3, outcome="passed")
+        application.refresh_from_db()
         rng = random.Random(f"offer-{application.id}")
-        recruiter, manager = application.job.created_by, application.job.hiring_manager
-        offer = offers.create_draft(application, recruiter, _terms(application, rng, today=today))
+        manager = application.job.hiring_manager
+        offer = offers.create_draft(application, admin, _terms(application, rng, today=today))
         if state != "draft":
-            offers.submit(offer, recruiter)
+            offers.submit(offer, admin)
         if (
             state in ("pending_hr", "approved", "sent", "accepted", "declined", "expired", "revoked")
             and manager
@@ -346,7 +354,7 @@ def seed_offers(staff: dict) -> dict:
         if state in ("approved", "sent", "accepted", "declined", "expired", "revoked"):
             offers.approve(offer, admin)
         if state in ("sent", "accepted", "declined", "expired", "revoked"):
-            offers.send(offer, recruiter)
+            offers.send(offer, admin)
         if state == "accepted":
             offers.accept(offer, application.candidate, application.candidate.full_name)
         elif state == "declined":
@@ -355,7 +363,7 @@ def seed_offers(staff: dict) -> dict:
             Offer.objects.filter(pk=offer.pk).update(expires_on=today - timedelta(days=1))
             offers.expire_offers(timezone.now())
         elif state == "revoked":
-            offers.revoke(offer, recruiter, "The role was put on hold after a budget review.")
+            offers.revoke(offer, admin, "The role was put on hold after a budget review.")
         made[state] = made.get(state, 0) + 1
     return made
 

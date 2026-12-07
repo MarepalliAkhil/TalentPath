@@ -24,9 +24,9 @@ import type { BoardJob, Paginated, StaffApplication } from '@/lib/types';
 
 type Ranked = Paginated<StaffApplication> & { job: BoardJob };
 
-export function JobViewTabs({ jobId, current }: { jobId: string; current: 'list' | 'board' | 'plan' }) {
+export function JobViewTabs({ jobId, current }: { jobId: string; current: 'list' | 'board' | 'plan' | 'assignment' }) {
   const tab = (active: boolean) =>
-    `inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ${active ? 'bg-ink text-white' : 'bg-white/70 text-ink-soft hover:text-ink'}`;
+    `inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ${active ? 'bg-ink text-white' : 'bg-white text-ink-soft hover:text-ink'}`;
   return (
     <nav aria-label="Job views" className="mb-4 flex flex-wrap gap-2">
       <Link
@@ -49,6 +49,13 @@ export function JobViewTabs({ jobId, current }: { jobId: string; current: 'list'
         aria-current={current === 'plan' ? 'page' : undefined}
       >
         <Icon name="calendar" className="h-4 w-4" /> Interview plan
+      </Link>
+      <Link
+        to={`/recruiter/jobs/${jobId}/assignment`}
+        className={tab(current === 'assignment')}
+        aria-current={current === 'assignment' ? 'page' : undefined}
+      >
+        <Icon name="document" className="h-4 w-4" /> Assignment
       </Link>
     </nav>
   );
@@ -85,7 +92,7 @@ export function JobApplicationsPage() {
         title={`Candidates · ${job.title}`}
         intro={
           job.blind_screening
-            ? `Ranked by fit score. Blind screening is on: identities appear at the ${job.reveal_stage === 'offer' ? 'Offer' : 'Interview'} stage.`
+            ? `Ranked by fit score. Blind screening is on: identities appear at the ${job.reveal_stage === 'offer' ? 'Offer' : 'Technical interview'} stage.`
             : 'Ranked by fit score. Blind screening is off for this job.'
         }
       />
@@ -135,7 +142,7 @@ export function JobApplicationsPage() {
         {apps.data.results.map((app, index) => (
           <li key={app.id} className="glass rounded-xl2 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
-              <span className="font-display text-2xl font-semibold text-ink/30 tabular-nums" aria-hidden="true">
+              <span className="font-display text-2xl font-semibold text-ink/60 tabular-nums" aria-hidden="true">
                 {offset + index + 1}
               </span>
               <div className="min-w-0 flex-1">

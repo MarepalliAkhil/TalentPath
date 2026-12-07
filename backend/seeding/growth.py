@@ -11,7 +11,6 @@ from django.utils import timezone
 from accounts.models import Role, User
 from applications.models import Application
 from applications.models import ApplicationStatus as S
-from applications.services import move_application
 from core.brand import get_brand
 from growth.models import CareerProfile
 from growth.services import apply_internally, save_profile_resume
@@ -87,8 +86,8 @@ PROFILES = {
 
 # (email, internal job title, stage to move to)
 INTERNAL_APPLICATIONS = [
-    ("rahul.verma@demo.example", "Staff Backend Engineer (internal transfer)", S.SCREENING),
-    ("ritika.bose@demo.example", "Analytics Engineer", S.INTERVIEW),
+    ("rahul.verma@demo.example", "Staff Backend Engineer (internal transfer)", S.SHORTLISTED),
+    ("ritika.bose@demo.example", "Analytics Engineer", S.TECHNICAL),
 ]
 
 
@@ -193,9 +192,9 @@ def seed_internal_applications() -> int:
         InterviewPlan.objects.filter(job=job).update(hira_enabled=True)
         application = apply_internally(user, job.id)
         recruiter = job.created_by
-        move_application(application, S.SCREENING, recruiter, silent=True)
-        if stage == S.INTERVIEW:
-            move_application(application, S.INTERVIEW, recruiter, silent=True)
+        from seeding.pipeline import advance
+
+        advance(application, stage, recruiter)
         made += 1
     return made
 
@@ -238,8 +237,12 @@ def seed_growth(staff) -> dict:
 # ---------------------------------------------------------------- timeline (analytics need real gaps)
 # Days between entering one stage and the next (min, max); picked per application from a hash.
 STAGE_GAPS = {
-    S.SCREENING: (1, 5),
-    S.INTERVIEW: (2, 8),
+    S.SHORTLISTED: (1, 5),
+    S.ASSIGNMENT: (1, 3),
+    S.TECHNICAL: (2, 8),
+    S.SELECTED: (1, 3),
+    S.HR_ROUND: (1, 4),
+    S.ONBOARDING: (2, 6),
     S.OFFER: (5, 12),
     S.HIRED: (2, 6),
     S.REJECTED: (1, 9),

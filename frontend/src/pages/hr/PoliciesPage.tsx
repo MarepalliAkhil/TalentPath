@@ -22,7 +22,7 @@ export function PoliciesPage() {
   }, [hash, query.data]);
 
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not load the policies.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load the policies.</ErrorNote>;
   const data = query.data;
   const wp = data.work_policy;
   return (
@@ -33,16 +33,16 @@ export function PoliciesPage() {
       />
       <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-2 text-sm">
         {data.leave_types.length > 0 && (
-          <a href="#leave-rules" className="rounded-full bg-white/70 px-3 py-1.5 font-semibold text-primary-strong underline">
+          <a href="#leave-rules" className="rounded-full bg-white px-3 py-1.5 font-semibold text-primary-strong underline">
             Leave rules
           </a>
         )}
         {data.holidays.length > 0 && (
-          <a href="#holidays" className="rounded-full bg-white/70 px-3 py-1.5 font-semibold text-primary-strong underline">
+          <a href="#holidays" className="rounded-full bg-white px-3 py-1.5 font-semibold text-primary-strong underline">
             Holidays
           </a>
         )}
-        <a href="#handbook" className="rounded-full bg-white/70 px-3 py-1.5 font-semibold text-primary-strong underline">
+        <a href="#handbook" className="rounded-full bg-white px-3 py-1.5 font-semibold text-primary-strong underline">
           Handbook
         </a>
       </nav>

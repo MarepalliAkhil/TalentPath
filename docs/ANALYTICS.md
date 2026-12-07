@@ -45,14 +45,14 @@ cannot run them as formulas.
 
 | Metric | Definition |
 | --- | --- |
-| Time to hire | From the application's creation to its move to **Hired**. Median, 80th percentile and the number of hires. |
-| Time in each stage | For Applied, Screening, Interview and Offer: the time from entering the stage to leaving it, from the status history. A stage is measured only once the application has left it (time already spent), so open applications do not drag the figure down. Median and 80th percentile. |
+| Time to hire | From the application's creation to its move to **Employee** (status `hired`). Median, 80th percentile and the number of hires. |
+| Time in each stage | For every stage before Employee (Applied, Shortlisted, Assignment, Technical interview, Selected, HR round, Offer, Onboarding; since Prompt 2): the time from entering the stage to leaving it, from the status history. A stage is measured only once the application has left it (time already spent), so open applications do not drag the figure down. Median and 80th percentile. |
 | Funnel conversion | Applications that ever **reached** each stage (from the status history, so a later rejection still counts the stages reached), and the % of the previous stage. |
-| Source effectiveness | Per source (career site, internal, referral, job board): applications, % reaching Interview, % hired. Applications record their source; candidates choose career site, referral or job board when applying; internal applications are marked internal. |
+| Source effectiveness | Per source (career site, internal, referral, job board): applications, % reaching Technical interview, % hired. Applications record their source; candidates choose career site, referral or job board when applying; internal applications are marked internal. |
 | Offers | Offers that left draft, by outcome, plus decline reasons as given by candidates. **Acceptance rate = accepted / (accepted + declined + expired)**. A hired offer stays "accepted". |
 | Interviewer load and scorecard timeliness | Per interviewer: interviews assigned (not cancelled), scorecards already due (interview completed and the 24-hour due time passed), % submitted on time, and the median hours from the interview's end to submission. |
 | HIRA automation | Counts from HIRA's append-only activity log for jobs in scope: interviews scheduled, reschedules handled, feedback chased, reminders sent, interviewers replaced, and Needs-you items raised. |
-| Match score versus outcome | Per fit band (Strong, Good, Partial, Low) from the stored week 2 score: applications, % reaching Interview and % reaching Offer or Hired. **Labelled synthetic**: on demo data it shows the mechanics, not evidence that the score predicts outcomes. |
+| Match score versus outcome | Per fit band (Strong, Good, Partial, Low) from the stored week 2 score: applications, % reaching Technical interview and % reaching Offer or Employee. **Labelled synthetic**: on demo data it shows the mechanics, not evidence that the score predicts outcomes. |
 
 ## People (hr_admin only)
 
@@ -84,3 +84,9 @@ conversion, sources, offer acceptance and decline reasons, score versus outcome,
 HIRA automation scope, leave utilisation, absenteeism and late trends,
 onboarding and mobility counts, role scoping (no data across recruiters),
 filters, CSV export and formula-safe cells.
+
+Since Prompt 2 the funnel shows every stage from Applied to Employee; stages
+from before Prompt 2 were mapped in the data migration (Screening to
+Shortlisted, Interview to Technical interview), so history keeps counting. The
+HIRA automation section also counts assignments sent and auto-scored and HR
+rounds scheduled.

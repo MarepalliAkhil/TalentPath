@@ -83,27 +83,29 @@ def test_new_application_notification_uses_the_code_while_blind(blind_app):
     assert "Meera" not in note.body and blind_app.candidate_code in note.body
 
 
-def test_identity_revealed_automatically_at_interview(client_for, blind_app):
+def test_identity_revealed_automatically_at_technical_interview(client_for, blind_app):
     recruiter = blind_app.job.created_by
-    move_application(blind_app, "screening", recruiter)
-    assert client_for("recruiter").get(f"/api/applications/{blind_app.id}").data["blind"] is True
-    move_application(blind_app, "interview", recruiter)
+    for stage in ("shortlisted", "assignment"):
+        move_application(blind_app, stage, recruiter, checks=False)
+        assert client_for("recruiter").get(f"/api/applications/{blind_app.id}").data["blind"] is True
+    move_application(blind_app, "technical", recruiter, checks=False)
     detail = client_for("recruiter").get(f"/api/applications/{blind_app.id}").data
     assert detail["blind"] is False and detail["candidate"]["full_name"] == "Meera Krishnan"
     assert "Lakeview University" in detail["resume_text"]
     entry = AuditLog.objects.get(action="applications.identity_revealed", target_id=str(blind_app.id))
-    assert entry.meta["automatic"] is True and entry.meta["stage"] == "interview"
+    assert entry.meta["automatic"] is True and entry.meta["stage"] == "technical"
     assert client_for("recruiter").get(f"/api/applications/{blind_app.id}/resume").status_code == 200
 
 
-def test_reveal_stage_offer_keeps_interview_blind(client_for, blind_app):
+def test_reveal_stage_offer_keeps_the_interviews_blind(client_for, blind_app, users):
     job = blind_app.job
     job.reveal_stage = "offer"
     job.save()
-    for stage in ("screening", "interview"):
-        move_application(blind_app, stage, job.created_by)
+    for stage in ("shortlisted", "assignment", "technical", "selected"):
+        move_application(blind_app, stage, job.created_by, checks=False)
+    move_application(blind_app, "hr_round", users["hr"], checks=False)
     assert client_for("recruiter").get(f"/api/applications/{blind_app.id}").data["blind"] is True
-    move_application(blind_app, "offer", job.created_by)
+    move_application(blind_app, "offer", users["hr"], checks=False)
     assert client_for("recruiter").get(f"/api/applications/{blind_app.id}").data["blind"] is False
 
 

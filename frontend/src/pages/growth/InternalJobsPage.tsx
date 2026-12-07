@@ -28,7 +28,7 @@ export function InternalJobsPage() {
     },
   });
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>{errorText(query.error)}</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>{errorText(query.error)}</ErrorNote>;
   const data = query.data;
   return (
     <>

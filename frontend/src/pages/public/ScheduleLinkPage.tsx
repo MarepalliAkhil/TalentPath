@@ -26,7 +26,7 @@ export function ScheduleLinkPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="mb-6 flex items-center gap-4">
-        <HiraAvatar pose="welcome" size={56} />
+        <HiraAvatar pose="calendar" size={64} float />
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Pick your interview time</h1>
           <p className="text-sm text-muted">{assistant.display}</p>

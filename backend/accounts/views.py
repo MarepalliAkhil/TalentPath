@@ -1,7 +1,8 @@
+import hashlib
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -10,8 +11,6 @@ from django.http import HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers, status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
@@ -26,9 +25,10 @@ from core.demo import check_demo_upload, demo_account_for, demo_config, demo_mod
 from core.utils import paginate
 from core.views import PolicyAPIView
 from files.storage import read_file, save_file
+from hr import worktime
 
-from . import people
-from .models import Profile, Role, User
+from . import people, tokens
+from .models import Profile, Role, TokenPurpose, User
 from .serializers import (
     LoginSerializer,
     NotificationPrefsSerializer,
@@ -41,7 +41,14 @@ from .serializers import (
     UserUpdateSerializer,
     user_dict,
 )
-from .services import create_user, revoke_sessions, send_password_reset, send_registration_email, set_phone
+from .services import (
+    create_user,
+    revoke_sessions,
+    send_password_changed,
+    send_password_reset,
+    send_registration_email,
+    set_phone,
+)
 
 
 class PostOnlyUploadThrottle(ScopedRateThrottle):
@@ -53,6 +60,7 @@ def _signed_in_response(user: User, status_code: int) -> Response:
     refresh = RefreshToken.for_user(user)
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
+    worktime.start_session(user, refresh, now=user.last_login)  # employees only (Prompt 3)
     response = Response({"user": user_dict(user)}, status=status_code)
     set_auth_cookies(response, refresh)
     return response
@@ -157,7 +165,9 @@ class LogoutView(PolicyAPIView):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE)
         if raw:
             try:
-                RefreshToken(raw).blacklist()
+                token = RefreshToken(raw)
+                worktime.end_session(token)
+                token.blacklist()
             except TokenError:
                 pass
         if request.user.is_authenticated:
@@ -181,6 +191,7 @@ class RefreshView(PolicyAPIView):
             clear_auth_cookies(response)
             return response
         refresh = RefreshToken(serializer.validated_data["refresh"])
+        worktime.touch_session(refresh)
         response = Response({"detail": "Refreshed."})
         set_auth_cookies(response, refresh)
         return response
@@ -193,7 +204,26 @@ class MeView(PolicyAPIView):
         return Response({"user": user_dict(request.user)})
 
 
+RESET_SENT = "If an account exists, we've emailed a reset link."
+
+
+def _reset_allowed_for(email: str) -> bool:
+    """At most PASSWORD_RESET_PER_EMAIL_PER_HOUR reset emails per address per hour (Prompt 5). The
+    key is a hash, so the cache never holds the address."""
+    key = "pwreset:" + hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    cache.add(key, 0, 60 * 60)
+    try:
+        count = cache.incr(key)
+    except ValueError:  # expired between add and incr
+        cache.set(key, 1, 60 * 60)
+        count = 1
+    return count <= settings.PASSWORD_RESET_PER_EMAIL_PER_HOUR
+
+
 class PasswordResetRequestView(PolicyAPIView):
+    """Forgot password, every role. The answer is always the same, so nobody can learn which
+    addresses have accounts. Limited per IP (throttle) and per address (quietly)."""
+
     policy_action = "auth.password_reset"
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "password_reset"
@@ -201,15 +231,25 @@ class PasswordResetRequestView(PolicyAPIView):
     def post(self, request):
         data = PasswordResetRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        user = User.objects.filter(email__iexact=data.validated_data["email"].strip(), is_active=True).first()
-        # Demo accounts cannot change their password in demo mode (same answer, so nothing leaks).
-        if user is not None and not (demo_mode() and is_demo_email(user.email)):
+        email = data.validated_data["email"].strip()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        # Deactivated people and (in demo mode) demo accounts get no link: same answer, nothing leaks.
+        if user is not None and not (demo_mode() and is_demo_email(user.email)) and _reset_allowed_for(email):
             send_password_reset(user)
             audit(request, "auth.password_reset_requested", actor=user, target=user)
-        return Response(
-            {"detail": "If an account exists for that email, a reset link is on its way."},
-            status=status.HTTP_202_ACCEPTED,
-        )
+        return Response({"detail": RESET_SENT}, status=status.HTTP_202_ACCEPTED)
+
+
+class PasswordResetCheckView(PolicyAPIView):
+    """GET ?uid=&token=: whether a link still works, so the page can say so before you type."""
+
+    policy_action = "auth.password_reset_check"
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset_check"
+
+    def get(self, request):
+        state, _ = tokens.check(request.query_params.get("uid", ""), request.query_params.get("token", ""))
+        return Response({"status": state, "detail": tokens.MESSAGES.get(state, "")})
 
 
 class PasswordResetConfirmView(PolicyAPIView):
@@ -221,26 +261,27 @@ class PasswordResetConfirmView(PolicyAPIView):
         data = PasswordResetConfirmSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         v = data.validated_data
-        user = None
-        try:
-            user = User.objects.get(pk=force_str(urlsafe_base64_decode(v["uid"])))
-        except (ValueError, TypeError, OverflowError, DjangoValidationError, User.DoesNotExist):
-            user = None
-        if user is None or not user.is_active or not default_token_generator.check_token(user, v["token"]):
+        state, token = tokens.check(v["uid"], v["token"])
+        if token is None:
             return Response(
-                {"detail": "This reset link is invalid or has expired."},
+                {"detail": tokens.MESSAGES[state], "code": state},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        user = token.user
         if demo_mode() and is_demo_email(user.email):
             return Response({"detail": "Demo accounts cannot change their password."}, status=403)
         try:
             validate_password(v["password"], user=user)
         except DjangoValidationError as exc:
             return Response({"password": list(exc.messages)}, status=400)
-        user.set_password(v["password"])
-        user.save(update_fields=["password"])
-        revoke_sessions(user)
-        audit(request, "auth.password_reset_completed", actor=user, target=user)
+        with transaction.atomic():
+            user.set_password(v["password"])
+            user.save(update_fields=["password"])
+            tokens.use(token)
+            revoke_sessions(user)
+            audit(request, "auth.password_reset_completed", actor=user, target=user, purpose=token.purpose)
+            if token.purpose == TokenPurpose.RESET:
+                send_password_changed(user, how="with a reset link")
         return Response({"detail": "Password updated. You can sign in now."})
 
 

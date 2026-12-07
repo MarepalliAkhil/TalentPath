@@ -2,13 +2,98 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Glass design system (Prompt 6, docs/DESIGN.md). Tokens live here and in tailwind.config.ts only.
+ *
+ * Colours: --t-* is the theme (light from shared/brand.json, dark below); --c-* is what utilities use.
+ * Text that sits straight on a background photo (`.on-photo`) gets light colours; anything with its own
+ * surface (glass, inputs, buttons, tables, badges, dialogs) switches back to the theme colours.
+ *
+ * Glass levels: subtle (nesting, chrome), standard (cards), strong (forms, tables, dialogs). With
+ * "Reduce transparency" (Profile, or the OS setting) or without backdrop-filter they become solid.
+ */
 @layer base {
+  :root {
+    color-scheme: light;
+    /* White frosted glass (Prompt 7, docs/DESIGN.md). Light mode puts a light scrim over the photo, so
+       text straight on the photo is dark. Every value below keeps WCAG AA (4.5:1) even over a black photo
+       pixel: on-photo colours against white 75 % over black, glass text against the pane over that. */
+    --p-ink: 11 27 43;
+    --p-ink-soft: 37 56 75;
+    --p-muted: 37 56 75;
+    --p-primary: 8 79 87;
+    --p-primary-strong: 6 63 70;
+    --p-accent: 118 40 8;
+    --p-success: 18 80 47;
+    --p-danger: 138 26 18;
+    --p-warning: 92 59 0;
+    /* Glass: white at 60 / 68 / 74 % (subtle, standard, strong), a 60 % white rim, blur 20 px. */
+    --g-bg: 255 255 255;
+    --g-subtle: 0.6;
+    --g-standard: 0.68;
+    --g-strong: 0.74;
+    --g-nested: 0.5;
+    --g-hi: 255 255 255;
+    --g-hi-alpha: 0.85;
+    --g-border: 255 255 255;
+    --g-border-alpha: 0.6;
+    --g-blur: 20px;
+    --g-radius: 20px;
+    --scrim: 244 247 250;
+    --scrim-alpha: 0.75;
+    /* What shows before the photo loads, and what a contrast checker measures glass against. */
+    --page-base: 230 236 242;
+  }
+  .dark {
+    color-scheme: dark;
+    --t-ink: 230 237 245;
+    --t-ink-soft: 203 214 226;
+    --t-muted: 169 184 200;
+    --t-canvas: 11 18 32;
+    --t-canvas-deep: 24 34 54;
+    --t-primary: 94 205 214;
+    --t-primary-strong: 150 228 234;
+    --t-primary-soft: 16 62 70;
+    --t-accent: 255 160 110;
+    --t-accent-soft: 72 36 18;
+    --t-success: 112 222 160;
+    --t-success-soft: 16 56 38;
+    --t-danger: 255 140 130;
+    --t-danger-soft: 72 24 22;
+    --t-warning: 245 202 104;
+    --t-warning-soft: 64 48 10;
+    --t-white: 17 26 44;
+    --t-indigo: 129 140 248;
+    /* Text on a photo in dark mode: light, over the navy scrim. */
+    --p-ink: 255 255 255;
+    --p-ink-soft: 236 241 247;
+    --p-muted: 214 223 233;
+    --p-primary: 150 228 234;
+    --p-primary-strong: 178 238 242;
+    --p-accent: 255 196 160;
+    --p-success: 160 232 190;
+    --p-danger: 255 182 172;
+    --p-warning: 250 218 140;
+    --g-bg: 15 23 42;
+    --g-subtle: 0.5;
+    --g-standard: 0.58;
+    --g-strong: 0.72;
+    --g-nested: 0.45;
+    --g-hi: 148 163 184;
+    --g-hi-alpha: 0.22;
+    --g-border: 148 163 184;
+    --g-border-alpha: 0.22;
+    --scrim: 8 14 28;
+    --scrim-alpha: 0.66;
+    --page-base: 11 18 32;
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply font-sans text-[15px] leading-6 text-ink antialiased sm:text-base;
     min-width: 320px;
+    background-color: rgb(var(--page-base));
   }
   :focus-visible {
     outline: 3px solid rgb(var(--c-primary));
@@ -19,36 +104,327 @@
   h3 {
     text-wrap: balance;
   }
+  /* Data tables: sticky header, zebra rows and a hover tint for readability. */
+  thead th {
+    @apply sticky top-0 z-[1] bg-white;
+  }
+  tbody tr:nth-child(even) {
+    background-color: rgb(var(--t-ink) / 0.035);
+  }
+  tbody tr:hover {
+    background-color: rgb(var(--t-primary) / 0.07);
+  }
 }
 
 @layer components {
-  /* Soft, slowly drifting colour field behind glass surfaces. */
-  .aurora {
-    background:
-      radial-gradient(60rem 30rem at 110% -10%, rgb(var(--c-primary-soft) / 0.9), transparent 60%),
-      radial-gradient(40rem 26rem at -10% 10%, rgb(var(--c-accent-soft) / 0.75), transparent 60%),
-      radial-gradient(50rem 30rem at 50% 120%, rgb(var(--c-canvas-deep)), transparent 60%), rgb(var(--c-canvas));
-    background-attachment: fixed;
+  /* ---------------------------------------------------------------- photo context */
+  .on-photo {
+    --c-ink: var(--p-ink);
+    --c-ink-soft: var(--p-ink-soft);
+    --c-muted: var(--p-muted);
+    --c-primary: var(--p-primary);
+    --c-primary-strong: var(--p-primary-strong);
+    --c-accent: var(--p-accent);
+    --c-success: var(--p-success);
+    --c-danger: var(--p-danger);
+    --c-warning: var(--p-warning);
+  }
+  /* Set once and inherited, so any surface below (which resets it to none) wins. */
+  .on-photo {
+    color: rgb(var(--p-ink));
+    text-shadow: 0 1px 2px rgb(var(--scrim) / 0.45);
+  }
+  /* A table placed straight on the photo gets its own strong surface (it reads the theme colours). */
+  .on-photo table:not(:where(.glass *, .glass-strong *, .glass-subtle *, [role='dialog'] *)) {
+    background-color: rgb(var(--g-bg) / var(--g-strong));
+    border-radius: 0.75rem;
+  }
+  .on-photo table:not(:where(.glass *, .glass-strong *, .glass-subtle *, [role='dialog'] *)) :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  .on-photo table:not(:where(.glass *, .glass-strong *, .glass-subtle *, [role='dialog'] *)) caption {
+    @apply rounded-t-xl px-3 pt-2;
+    background-color: rgb(var(--g-bg) / var(--g-strong));
+  }
+  /* Anything with its own surface reads the theme colours again. */
+  :where(
+    .glass,
+    .glass-subtle,
+    .glass-strong,
+    .glass-bar,
+    .glass-panel,
+    .sidebar,
+    .icon-btn,
+    .glass-pill,
+    .field-glass,
+    [role='dialog'],
+    [role='menu'],
+    .field,
+    table,
+    input,
+    select,
+    textarea,
+    button,
+    .bg-white,
+    .bg-canvas,
+    .bg-canvas-deep,
+    .bg-ink,
+    .bg-ink-soft,
+    .bg-primary,
+    .bg-primary-strong,
+    .bg-primary-soft,
+    .bg-accent,
+    .bg-accent-soft,
+    .bg-success,
+    .bg-success-soft,
+    .bg-danger,
+    .bg-danger-soft,
+    .bg-warning,
+    .bg-warning-soft
+  ) {
+    --c-ink: var(--t-ink);
+    --c-ink-soft: var(--t-ink-soft);
+    --c-muted: var(--t-muted);
+    --c-primary: var(--t-primary);
+    --c-primary-strong: var(--t-primary-strong);
+    --c-accent: var(--t-accent);
+    --c-success: var(--t-success);
+    --c-danger: var(--t-danger);
+    --c-warning: var(--t-warning);
+    color: rgb(var(--t-ink));
+    text-shadow: none;
+  }
+  /* A ghost button has no surface of its own: straight on the photo it uses the light photo colours again
+     (the surface reset above treats every button as having a surface). Inside glass, dialogs, fields and
+     tables it keeps the theme colours. */
+  .on-photo
+    .btn-ghost:not(
+      :where(.glass *, .glass-strong *, .glass-subtle *, .glass-bar *, [role='dialog'] *, [role='menu'] *, .field *, table *)
+    ) {
+    --c-ink: var(--p-ink);
+    --c-ink-soft: var(--p-ink-soft);
+    --c-muted: var(--p-muted);
+    --c-primary: var(--p-primary);
+    text-shadow: 0 1px 2px rgb(var(--scrim) / 0.45);
+  }
+  .on-photo
+    .btn-ghost:not(
+      :where(.glass *, .glass-strong *, .glass-subtle *, .glass-bar *, [role='dialog'] *, [role='menu'] *, .field *, table *)
+    ):hover {
+    background-color: rgb(255 255 255 / 0.14);
+  }
+  /* ---------------------------------------------------------------- glass levels */
+  .glass,
+  .glass-subtle,
+  .glass-strong,
+  .glass-bar {
+    border: 1px solid rgb(var(--g-border) / var(--g-border-alpha));
+    -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
+    backdrop-filter: blur(var(--g-blur)) saturate(180%);
+  }
+  .glass-subtle {
+    background-color: rgb(var(--g-bg) / var(--g-subtle));
   }
   .glass {
-    @apply border border-white/70 bg-white/75 shadow-glass backdrop-blur-xl;
+    @apply shadow-glass;
+    background-color: rgb(var(--g-bg) / var(--g-standard));
+  }
+  .glass-strong,
+  .glass:has(table),
+  .glass:has(form),
+  [role='dialog'].glass {
+    background-color: rgb(var(--g-bg) / var(--g-strong));
+  }
+  .glass-strong {
+    @apply shadow-glass;
   }
   .glass-bar {
-    @apply border-b border-white/60 bg-canvas/80 backdrop-blur-xl;
+    background-color: rgb(var(--g-bg) / var(--g-standard));
+    border-width: 0 0 1px;
   }
+  /* Glass inside glass: no second blur (cost, and it looks muddy), just a lighter tint. */
+  :is(.glass, .glass-strong, .glass-subtle) :is(.glass, .glass-strong) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(var(--g-bg) / var(--g-nested));
+    box-shadow: none;
+  }
+  /* Floating panels (sidebar, top bar): frosted glass inset from the viewport edges, photo showing through. */
+  .glass-panel,
   .sidebar {
+    @apply shadow-glass;
+    background-color: rgb(var(--g-bg) / var(--g-standard));
+    border: 1px solid rgb(var(--g-border) / var(--g-border-alpha));
+    border-radius: var(--g-radius);
+    -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
+    backdrop-filter: blur(var(--g-blur)) saturate(180%);
+  }
+  /* Sidebar items: a brighter glass pill with an accent bar for the current page. */
+  .nav-item {
+    @apply relative flex min-h-11 items-center gap-3 whitespace-nowrap rounded-xl px-3 text-sm font-medium text-ink-soft transition-colors;
+  }
+  .nav-item:hover {
+    @apply text-ink;
+    background-color: rgb(var(--g-hi) / calc(var(--g-hi-alpha) * 0.6));
+  }
+  .nav-item[aria-current='page'] {
+    @apply font-semibold text-ink shadow-card;
+    background-color: rgb(var(--g-hi) / var(--g-hi-alpha));
+    box-shadow: inset 0 0 0 1px rgb(var(--g-border) / var(--g-border-alpha));
+  }
+  /* Form fields: white glass with a visible edge and a clear focus ring. */
+  .field-glass {
+    background-color: rgb(var(--g-hi) / var(--g-hi-alpha));
+    border-color: rgb(var(--c-ink) / 0.22);
+  }
+  .field-glass:focus {
+    background-color: rgb(var(--g-hi) / 0.95);
+  }
+  /* Round white-glass icon buttons (bell, menu, close) and glass pills (profile). */
+  .icon-btn {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-[box-shadow,background-color,color];
+    background-color: rgb(var(--g-hi) / var(--g-hi-alpha));
+    border: 1px solid rgb(var(--g-border) / var(--g-border-alpha));
+  }
+  .icon-btn:hover {
+    @apply text-primary-strong shadow-card;
+  }
+  .glass-pill {
+    background-color: rgb(var(--g-hi) / var(--g-hi-alpha));
+    border: 1px solid rgb(var(--g-border) / var(--g-border-alpha));
+  }
+  @media (max-width: 767px) {
+    :root {
+      --g-blur: 14px; /* cheaper on phones */
+    }
+  }
+
+  /* ---------------------------------------------------------------- background photo */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    overflow: hidden;
+    /* Shown when a photo is missing or still loading. */
     background:
-      radial-gradient(18rem 14rem at 0% 0%, rgb(var(--c-primary) / 0.45), transparent 70%),
-      linear-gradient(180deg, rgb(var(--c-ink)), rgb(var(--c-ink-soft)));
+      radial-gradient(60rem 40rem at 15% 10%, rgb(59 63 158 / 0.55), transparent 60%),
+      radial-gradient(50rem 36rem at 90% 90%, rgb(11 110 120 / 0.45), transparent 60%),
+      linear-gradient(160deg, #0b1220, #131c3a 55%, #0b1220);
+  }
+  .backdrop img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.6s ease;
+  }
+  .backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgb(var(--scrim) / 0.2), transparent 30%, transparent 70%, rgb(var(--scrim) / 0.25)),
+      rgb(var(--scrim) / var(--scrim-alpha));
+  }
+
+  /* ---------------------------------------------------------------- pieces */
+  .aurora {
+    @apply bg-transparent;
   }
   .skip-link {
     @apply sr-only rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50;
   }
   .path-line {
-    stroke-dasharray: 900;
-    stroke-dashoffset: 900;
-    animation: draw 2.4s ease-out 0.2s forwards;
+    stroke-dasharray: none;
   }
+  /*
+   * A scrolling box is the containing block of what it holds: screen-reader-only text (absolutely
+   * positioned) in a wide table then scrolls with the table instead of widening the page. Utilities such
+   * as `fixed` or `absolute` come later in the cascade and still win.
+   */
+  .overflow-auto,
+  .overflow-x-auto {
+    position: relative;
+  }
+  /* Skeletons shimmer with a moving highlight (transform only). */
+  .skeleton {
+    @apply relative overflow-hidden rounded-md;
+    background-color: rgb(var(--g-bg) / 0.28);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  /* Labels sit on the input's top edge (an always-floated label), on the field's own surface. */
+  .field {
+    @apply relative;
+  }
+  .field > label.float-label {
+    @apply absolute left-3 top-0 z-[1] -translate-y-1/2 rounded-md bg-white px-1.5 text-xs font-semibold leading-5 text-ink-soft;
+    max-width: calc(100% - 1.5rem);
+  }
+  .field:focus-within > label.float-label {
+    @apply text-primary-strong;
+  }
+  .field > :is(input, select, textarea) {
+    @apply pt-3.5;
+  }
+  /* Inline field errors: a small "!" badge drawn in CSS, so the message text stays as written. */
+  .field-error {
+    @apply flex items-start gap-1.5;
+  }
+  .field-error::before {
+    content: '!' / '';
+    @apply mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-danger text-[10px] font-bold leading-none text-white;
+  }
+  /* Interactive cards lift a little on hover (transform only). */
+  .lift {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    @apply shadow-lift;
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  .hira-float {
+    animation: float 4.5s ease-in-out infinite;
+  }
+}
+
+/* ---------------------------------------------------------------- fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-subtle,
+  .glass-strong,
+  .glass-bar {
+    background-color: rgb(var(--g-bg)) !important;
+  }
+  .glass-panel,
+  .sidebar,
+  .icon-btn,
+  .glass-pill {
+    background-color: rgb(var(--g-bg)) !important;
+  }
+}
+/* "Reduce transparency": solid surfaces, same layout. */
+.solid :is(.glass, .glass-subtle, .glass-strong, .glass-bar, .field-glass) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: rgb(var(--g-bg)) !important;
+}
+.solid :is(.glass-panel, .sidebar, .icon-btn, .glass-pill) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: rgb(var(--g-bg)) !important;
 }
 
 @keyframes draw {
@@ -57,14 +433,32 @@
   }
 }
 
+/* "Reduce motion" (Profile) or the OS setting: no movement. */
+.still *,
+.still *::before,
+.still *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  /* No transitions at all: a colour mid-transition could be measured (and seen) with too little contrast. */
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.still .lift:hover,
+.still .press:active {
+  transform: none;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
+  }
+  .lift:hover,
+  .press:active {
+    transform: none;
   }
   .path-line {
     stroke-dashoffset: 0;

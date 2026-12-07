@@ -24,7 +24,7 @@ class JobStatus(models.TextChoices):
 
 
 class RevealStage(models.TextChoices):
-    INTERVIEW = "interview", "Interview"
+    TECHNICAL = "technical", "Technical interview"
     OFFER = "offer", "Offer"
 
 
@@ -66,7 +66,7 @@ class Job(models.Model):
     openings = models.PositiveSmallIntegerField(default=1)
     # Blind screening: hide identity from staff until the reveal stage.
     blind_screening = models.BooleanField(default=True)
-    reveal_stage = models.CharField(max_length=10, choices=RevealStage.choices, default=RevealStage.INTERVIEW)
+    reveal_stage = models.CharField(max_length=10, choices=RevealStage.choices, default=RevealStage.TECHNICAL)
     audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.BOTH)
     status = models.CharField(
         max_length=10, choices=JobStatus.choices, default=JobStatus.DRAFT, db_index=True

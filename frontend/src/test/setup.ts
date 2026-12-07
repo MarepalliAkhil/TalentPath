@@ -2,10 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
-// matchMedia that honours "(min-width: Npx)" against window.innerWidth.
+// matchMedia that honours "(min-width: Npx)" against window.innerWidth. The test browser also
+// "prefers reduced motion", so the glass UI (Prompt 6) renders every animated element in its final state.
 function matchMedia(query: string): MediaQueryList {
   const min = /min-width:\s*(\d+)px/.exec(query);
-  const matches = min ? window.innerWidth >= Number(min[1]) : false;
+  const matches = min ? window.innerWidth >= Number(min[1]) : /prefers-reduced-motion:\s*reduce/.test(query);
   return {
     matches,
     media: query,
@@ -40,6 +41,8 @@ Object.defineProperty(window, 'ResizeObserver', { writable: true, value: FakeRes
 class FakeUtterance {
   text: string;
   lang = '';
+  voice: unknown = null;
+  onend: (() => void) | null = null;
   constructor(text: string) {
     this.text = text;
   }
@@ -47,7 +50,15 @@ class FakeUtterance {
 Object.defineProperty(window, 'SpeechSynthesisUtterance', { writable: true, value: FakeUtterance });
 Object.defineProperty(window, 'speechSynthesis', {
   writable: true,
-  value: { speak: vi.fn(), cancel: vi.fn() },
+  value: {
+    speak: vi.fn(),
+    cancel: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    getVoices: vi.fn(() => []),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  },
 });
 document.documentElement.lang = 'en';
 

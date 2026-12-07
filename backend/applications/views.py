@@ -11,6 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.models import Role, User
 from core.audit import audit
+from core.confirm import require_confirm
 from core.demo import check_demo_upload, deny_demo
 from core.utils import IgnoreClientContentNegotiation, paginate
 from core.views import PolicyAPIView
@@ -24,9 +25,18 @@ from .blind import is_blind, redacted_text, reveal
 from .form import NOTICE_PERIODS, QUALIFICATIONS, TERMS_VERSION, staff_view, validate_form
 from .models import Application, ApplicationDraft, ApplicationForm, ApplicationNote, NoteKind, RejectionReason
 from .models import ApplicationStatus as S
+from .pipeline import (
+    ORDER,
+    TRANSITIONS,
+    VIA_ACTION,
+    WITHDRAWABLE,
+    actions_for,
+    allowed_moves,
+    authorize,
+    controller,
+)
 from .services import (
     CANDIDATE_STATUS_WORDS,
-    STAFF_TRANSITIONS,
     add_note,
     apply_to_job,
     bulk_move,
@@ -35,9 +45,14 @@ from .services import (
     withdraw_application,
 )
 
-BOARD_COLUMNS = [S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER, S.HIRED, S.REJECTED, S.WITHDRAWN]
+BOARD_COLUMNS = [*ORDER, S.REJECTED, S.WITHDRAWN]
 RESERVED_COLUMNS = {
-    S.HIRED: "One-click hire arrives in week 3",
+    S.ASSIGNMENT: "Use Send assignment on the card",
+    S.SELECTED: "",
+    S.HR_ROUND: "HR moves candidates from here on",
+    S.OFFER: "Sending the offer moves the candidate here",
+    S.ONBOARDING: "The candidate accepting the offer moves them here",
+    S.HIRED: "Complete onboarding moves the candidate here",
     S.WITHDRAWN: "Only the candidate can withdraw",
 }
 
@@ -75,7 +90,7 @@ def candidate_application_dict(app: Application, detail: bool = False) -> dict:
         "created_at": app.created_at.isoformat(),
         "updated_at": app.updated_at.isoformat(),
         "resume_filename": app.resume_filename,
-        "can_withdraw": app.status in {S.APPLIED, S.SCREENING, S.INTERVIEW, S.OFFER},
+        "can_withdraw": app.status in WITHDRAWABLE,
         "job": {
             "slug": job.slug,
             "title": job.title,
@@ -84,6 +99,11 @@ def candidate_application_dict(app: Application, detail: bool = False) -> dict:
             "is_open": job.status == JobStatus.OPEN,
         },
     }
+    from assessments.services import candidate_block
+
+    # Prompt 2: the assignment window and link (never a score), and whether documents are due.
+    data["assignment"] = candidate_block(app) if app.status in (S.ASSIGNMENT, S.TECHNICAL) else None
+    data["onboarding"] = app.status == S.ONBOARDING
     if detail:
         data["cover_note"] = app.cover_note
         data["events"] = _events(app)
@@ -122,7 +142,6 @@ def _skill_list(app: Application) -> list:
 def staff_application_dict(app: Application, viewer: User, detail: bool = False) -> dict:
     """Staff view. While blind, identity fields are None and resume text is redacted server-side."""
     blind = is_blind(app)
-    can_move = viewer.role in (Role.RECRUITER, Role.HR)
     data = {
         "id": str(app.id),
         "status": app.status,
@@ -135,9 +154,9 @@ def staff_application_dict(app: Application, viewer: User, detail: bool = False)
         "blind": blind,
         "candidate": _candidate_block(app, blind),
         "job": {"id": str(app.job_id), "title": app.job.title, "slug": app.job.slug},
-        "allowed_transitions": sorted(str(s) for s in STAFF_TRANSITIONS.get(app.status, set()))
-        if can_move
-        else [],
+        "allowed_transitions": allowed_moves(viewer, app),
+        "actions": actions_for(viewer, app),
+        "stage_owner": controller(app.status),
         "fit": fit_dict(app),
         "skills": _skill_list(app),
     }
@@ -387,13 +406,20 @@ class ApplicationWithdrawView(PolicyAPIView):
 
 
 class ApplicationStatusView(PolicyAPIView):
+    """One stage move (D-88). Needs confirm=true; stages with their own action are refused here."""
+
     policy_action = "applications.status"
 
     def post(self, request, pk):
         app = _staff_app(request, pk)
+        target = str(request.data.get("status", ""))
+        if target in VIA_ACTION:
+            return Response({"status": f"Use {VIA_ACTION[target]} for this step."}, status=400)
+        authorize(request.user, app, target)
+        require_confirm(request)
         move_application(
             app,
-            str(request.data.get("status", "")),
+            target,
             request.user,
             reason=str(request.data.get("reason", "") or ""),
             note=str(request.data.get("note", "") or ""),
@@ -414,6 +440,7 @@ class BulkStatusView(PolicyAPIView):
         apps = list(Application.objects.filter(job=job, pk__in=[str(i) for i in ids]).select_related("job"))
         if len(apps) != len(set(map(str, ids))):
             return Response({"ids": "Some applications are not part of this job."}, status=400)
+        require_confirm(request)
         bulk_move(
             apps,
             str(request.data.get("status", "")),
@@ -558,7 +585,9 @@ class JobBoardView(PolicyAPIView):
                 },
                 "can_move": request.user.role in (Role.RECRUITER, Role.HR),
                 "can_note": request.user.role in (Role.RECRUITER, Role.MANAGER, Role.HR),
-                "transitions": {str(k): sorted(str(v) for v in vs) for k, vs in STAFF_TRANSITIONS.items()},
+                "transitions": {
+                    str(k): [str(v) for v in vs if v not in VIA_ACTION] for k, vs in TRANSITIONS.items()
+                },
                 "rejection_reasons": [{"value": v, "label": label} for v, label in RejectionReason.choices],
                 "columns": columns,
             }

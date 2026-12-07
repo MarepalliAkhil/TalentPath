@@ -15,7 +15,7 @@ from django.utils import timezone
 from accounts.models import Profile, Role, User
 from applications.models import Application
 from applications.models import ApplicationStatus as S
-from applications.services import apply_to_job, move_application
+from applications.services import apply_to_job
 from hr import attendance as att
 from hr import leave as engine
 from hr import onboarding
@@ -554,7 +554,8 @@ def demo_joining_date(today: date, location) -> date:
 
 
 def seed_hire_demo(employees: dict, password_hash: str, today: date) -> dict:
-    """One accepted offer, ready for the one-click hire walkthrough."""
+    """One accepted offer at Onboarding: documents are approved or excused by seed_prompt2, so HR can
+    choose Complete onboarding in the walkthrough."""
     from seeding.hiring import pass_all_rounds
 
     email = f"{JOINER[0]}@{D.DEMO_DOMAIN}"
@@ -577,15 +578,19 @@ def seed_hire_demo(employees: dict, password_hash: str, today: date) -> dict:
     application = apply_to_job(
         candidate=candidate, job=job, filename="ishaan-malhotra.pdf", data=make_pdf(lines), silent=True
     )
-    recruiter, manager = job.created_by, job.hiring_manager
-    move_application(application, S.SCREENING, recruiter, silent=True)
-    move_application(application, S.INTERVIEW, recruiter, silent=True)
+    from seeding.pipeline import advance, past_hr_round
+
+    recruiter, manager, hr = job.created_by, job.hiring_manager, employees["hr"].user
+    advance(application, S.TECHNICAL, recruiter)
     pass_all_rounds(application, start_days_ago=9)
+    advance(application, S.HR_ROUND, recruiter)
+    past_hr_round(application, days_ago=3, outcome="passed")
+    application.refresh_from_db()
     vikram = employees["manager"].user
     joining = demo_joining_date(today, employees["manager"].location)
     offer = offers.create_draft(
         application,
-        recruiter,
+        hr,
         {
             "designation": "Frontend Engineer",
             "reporting_manager_id": str(vikram.id),
@@ -596,11 +601,11 @@ def seed_hire_demo(employees: dict, password_hash: str, today: date) -> dict:
             "joining_bonus": 50000,
         },
     )
-    offers.submit(offer, recruiter)
+    offers.submit(offer, hr)
     if manager:
         offers.approve(offer, manager)
-    offers.approve(offer, employees["hr"].user)
-    offers.send(offer, recruiter)
+    offers.approve(offer, hr)
+    offers.send(offer, hr)
     offers.accept(offer, candidate, candidate.full_name)
     Application.objects.filter(pk=application.pk).update(updated_at=timezone.now())
     return {"joiner": JOINER[1], "email": email, "job": job.title, "joining": joining.isoformat()}

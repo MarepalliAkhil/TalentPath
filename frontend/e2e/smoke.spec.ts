@@ -25,10 +25,10 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel('Password', { exact: false }).first().fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page, 'sign-in should leave the login page').not.toHaveURL(/\/login/, { timeout: 15_000 });
-  if (/^(recruiter|admin)@/.test(email)) await dismissHiraBriefing(page);
+  if (/^(recruiter|manager|hr|admin)@/.test(email)) await dismissHiraBriefing(page);
 }
 
-/** Recruiters and HR admins get HIRA's briefing once per session; close it so it does not cover the page. */
+/** Recruiters, HR and managers get HIRA's briefing once per session; close it so it does not cover the page. */
 async function dismissHiraBriefing(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'HIRA briefing' });
   try {
@@ -72,7 +72,7 @@ test('candidate sees their applications and can sign out', async ({ page }) => {
   await signIn(page, 'candidate@demo.example');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
   await page.getByRole('button', { name: /account menu/i }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Log out']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Take the tour again', 'Log out']);
   await page.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

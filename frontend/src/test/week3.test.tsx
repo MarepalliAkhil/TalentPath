@@ -70,13 +70,22 @@ const needsItem: HiraItem = {
 };
 
 const briefingText =
-  'While you were away, HIRA scheduled 5 interviews, handled 2 reschedules and chased 3 overdue scorecards; 1 item needs you.';
+  'HIRA here. She checked your recruiting work. New applications: 2. While you were away, she scheduled 5 interviews, handled 2 reschedules and chased 3 overdue scorecards; 1 item needs you.';
 
 const briefing: HiraBriefing = {
   since: '2026-11-14T10:00:00Z',
   counts: { interview_scheduled: 5, reschedule_handled: 2, interviewer_replaced: 0, scorecard_chased: 3, reminder_sent: 0 },
   needs_you_count: 1,
   needs_you: [needsItem],
+  report: {
+    role: 'recruiter',
+    title: 'Your recruiting report',
+    items: [
+      { key: 'new_applications', label: 'New applications', count: 2, link: '/recruiter/jobs' },
+      { key: 'assignments_to_review', label: 'Assignments waiting for your review', count: 0, link: '' },
+    ],
+    text: 'HIRA here. She checked your recruiting work. New applications: 2.',
+  },
   message: briefingText,
   spoken: briefingText,
 };
@@ -199,12 +208,40 @@ describe('HIRA login briefing', () => {
     expect(within(dialog).getByRole('button', { name: 'Play spoken briefing' })).toBeDisabled();
   });
 
-  it('is not shown to hiring managers', async () => {
-    const fetchMock = mockRoutes(staffApi);
-    renderApp('/manager', 'manager');
-    await screen.findByRole('heading', { level: 1, name: 'Your hiring' });
+  it('gives managers a team report with counts only, and is not shown to employees', async () => {
+    const managerBriefing: HiraBriefing = {
+      ...briefing,
+      counts: {},
+      needs_you_count: 0,
+      needs_you: [],
+      report: {
+        role: 'manager',
+        title: 'Your team report',
+        items: [
+          { key: 'present', label: 'Team members present today', count: 3, link: '/worktime' },
+          { key: 'late', label: 'Late today', count: 1, link: '/worktime' },
+          { key: 'payroll_due', label: 'Payroll to finalise', count: 1, link: '/payroll' },
+        ],
+        text: 'HIRA here. She checked your team work. Team members present today: 3. Late today: 1. Payroll to finalise: 1.',
+      },
+      activity: '',
+      message: 'HIRA here. She checked your team work. Team members present today: 3. Late today: 1. Payroll to finalise: 1.',
+      spoken: 'HIRA here. She checked your team work. Team members present today: 3. Late today: 1. Payroll to finalise: 1.',
+    };
+    const fetchMock = mockRoutes({ ...staffApi, 'GET /api/hira/briefing': managerBriefing });
+    const first = renderApp('/manager', 'manager');
+    const dialog = await screen.findByRole('dialog', { name: 'HIRA briefing' });
+    expect(within(dialog).getByRole('heading', { name: 'Your team report' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Late today')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Open payroll' })).toHaveAttribute('href', '/payroll');
+    expect(within(dialog).getByTestId('hira-message')).toHaveTextContent('She checked your team work');
+    expect(await axeViolations()).toEqual([]);
+    first.unmount();
+    window.sessionStorage.clear();
+    renderApp('/employee', 'employee');
+    await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('dialog', { name: 'HIRA briefing' })).not.toBeInTheDocument();
-    expect(calls(fetchMock, 'GET', '/api/hira/briefing')).toHaveLength(0);
+    expect(calls(fetchMock, 'GET', '/api/hira/briefing')).toHaveLength(1);
   });
 });
 
@@ -212,9 +249,10 @@ describe('HIRA avatar', () => {
   it('falls back to a clean initials avatar when the image files are missing', () => {
     const { container } = render(<HiraAvatar pose="welcome" />);
     const img = container.querySelector('img');
-    expect(img).toHaveAttribute('src', '/hira/hira-welcome.webp');
+    // Sized copies from src/generated/images.json (Prompt 6) or the original file.
+    expect(img?.getAttribute('src')).toMatch(/\/hira-welcome(-\d+)?\.webp$/);
     fireEvent.error(img as HTMLImageElement);
-    expect(container.querySelector('img')).toHaveAttribute('src', '/hira/hira.webp');
+    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/\/hira(-\d+)?\.webp$/);
     fireEvent.error(container.querySelector('img') as HTMLImageElement);
     expect(container.querySelector('img')).toBeNull();
     expect(container).toHaveTextContent('HI');
@@ -422,8 +460,11 @@ describe('offers', () => {
     await userEvent.type(screen.getByLabelText(/Type your full name to accept/), 'Asha Verma');
     expect(await axeViolations()).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Accept offer' }));
+    const sure = screen.getByRole('dialog', { name: 'Accept this offer?' });
+    expect(calls(fetchMock, 'POST', '/api/offers/o1/accept')).toHaveLength(0);
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK, accept' }));
     await waitFor(() => expect(calls(fetchMock, 'POST', '/api/offers/o1/accept')).toHaveLength(1));
-    expect(bodyOf(fetchMock, 'POST', '/api/offers/o1/accept')).toEqual({ typed_name: 'Asha Verma' });
+    expect(bodyOf(fetchMock, 'POST', '/api/offers/o1/accept')).toEqual({ typed_name: 'Asha Verma', confirm: true });
     expect(await screen.findByText(/You accepted the offer/)).toBeInTheDocument();
   });
 
@@ -435,7 +476,7 @@ describe('offers', () => {
       'POST /api/offers/o1/approve': {
         ...staffOffer,
         approval_step: 'hr',
-        approval_step_label: 'HR admin',
+        approval_step_label: 'HR',
         actions: { ...staffOffer.actions, approve: false, reject: false },
       },
     });
@@ -445,7 +486,7 @@ describe('offers', () => {
     expect(screen.queryByRole('button', { name: 'Send to candidate' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(calls(fetchMock, 'POST', '/api/offers/o1/approve')).toHaveLength(1));
-    expect(await screen.findByText('Waiting for HR admin')).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for HR')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 
@@ -463,7 +504,7 @@ describe('offers', () => {
 
 const appInterviews: ApplicationInterviews = {
   application: 'a2',
-  status: 'interview',
+  status: 'technical',
   hira_enabled: true,
   rounds: [
     {
@@ -488,23 +529,26 @@ const appInterviews: ApplicationInterviews = {
     },
   ],
   final_round_passed: true,
+  technical_passed: true,
+  hr_round_passed: false,
+  stage: 'technical',
   can_schedule: true,
   offer: null,
 };
 
 describe('interview panel in the application drawer', () => {
-  it('shows each round with averages and recommendations, and lets the recruiter draft an offer', async () => {
+  it('shows each round with averages and recommendations, and lets the recruiter send a passed candidate to HR', async () => {
     briefingAlreadyShown('recruiter');
-    mockRoutes({
+    const fetchMock = mockRoutes({
       ...signedInApi,
       '/api/jobs/j1/applications': {
         ...page([]),
-        job: { id: 'j1', title: 'Backend Engineer', status: 'open', blind_screening: true, reveal_stage: 'interview' },
+        job: { id: 'j1', title: 'Backend Engineer', status: 'open', blind_screening: true, reveal_stage: 'technical' },
       },
       '/api/applications/a2': {
         id: 'a2',
-        status: 'interview',
-        status_label: 'Interview',
+        status: 'technical',
+        status_label: 'Technical interview',
         created_at: '2026-11-20T10:00:00Z',
         updated_at: '2026-11-20T10:00:00Z',
         resume_filename: 'ravi.pdf',
@@ -518,7 +562,12 @@ describe('interview panel in the application drawer', () => {
           location: '',
         },
         job: { id: 'j1', title: 'Backend Engineer', slug: 'backend' },
-        allowed_transitions: ['offer', 'rejected'],
+        allowed_transitions: ['selected', 'rejected'],
+        actions: [
+          { status: 'selected', label: 'Selected, send to HR', via: false },
+          { status: 'rejected', label: 'Reject', via: false },
+        ],
+        stage_owner: 'recruiter',
         fit: null,
         skills: [],
         resume_text: 'Resume',
@@ -526,10 +575,11 @@ describe('interview panel in the application drawer', () => {
         notes: [],
         events: [],
         revealed: null,
-        reveal_stage: 'interview',
+        reveal_stage: 'technical',
       },
       '/api/applications/a2/interviews': appInterviews,
       '/api/hiring-managers': [{ id: 'm1', full_name: 'Vikram Natarajan' }],
+      'POST /api/applications/a2/status': { id: 'a2', status: 'selected' },
     });
     renderApp('/recruiter/jobs/j1/applications?open=a2', 'recruiter');
     const drawer = await screen.findByRole('dialog', { name: 'Application details' });
@@ -537,10 +587,15 @@ describe('interview panel in the application drawer', () => {
     expect(await within(section).findByText('Passed')).toBeInTheDocument();
     expect(within(section).getByText('4.5')).toBeInTheDocument();
     expect(within(section).getByText(/Strong yes 1/)).toBeInTheDocument();
-    await userEvent.click(within(section).getByRole('button', { name: 'Draft offer' }));
-    const form = await screen.findByRole('form', { name: 'Offer terms' });
-    expect(within(form).getByLabelText(/Designation/)).toHaveValue('Backend Engineer');
+    // Offers belong to HR now: the recruiter never sees Draft offer.
+    expect(within(section).queryByRole('button', { name: 'Draft offer' })).not.toBeInTheDocument();
     expect(await axeViolations()).toEqual([]);
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Selected, send to HR' }));
+    const sure = await screen.findByRole('dialog', { name: 'Selected, send to HR: are you sure?' });
+    expect(calls(fetchMock, 'POST', '/api/applications/a2/status')).toHaveLength(0);
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/applications/a2/status')).toHaveLength(1));
+    expect(bodyOf(fetchMock, 'POST', '/api/applications/a2/status')).toEqual({ status: 'selected', confirm: true });
   });
 });
 

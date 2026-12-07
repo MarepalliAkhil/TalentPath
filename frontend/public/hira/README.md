@@ -1,16 +1,9 @@
 # HIRA character images
 
-Drop optional WebP images here. Every file is optional: when a file is missing,
-the app shows a clean "HI" initials avatar in the brand colours instead (never a
-broken image).
+`hira.webp` (fallback for every pose) and `hira-<pose>.webp` for: idle, welcome, explain, point-right, report,
+thumbs-up, thinking, attention, concerned, celebrate, calendar, documents, handover, avatar. Square WebP, 1024 px
+is plenty.
 
-| File | Used for |
-| --- | --- |
-| `hira.webp` | Default portrait (fallback for every pose) |
-| `hira-welcome.webp` | Login briefing, scheduling-link page |
-| `hira-explain.webp` | HIRA activity page header |
-| `hira-attention.webp` | Login briefing when something needs you |
-| `hira-celebrate.webp` | Reserved (offer accepted, week 3B) |
-| `hira-thinking.webp` | Reserved (while HIRA is working) |
-
-Square images, at least 256 x 256 px, under 60 KB each. See docs/HIRA.md.
+After adding or replacing a file, run `npm run images` in `frontend/`: it writes 64 to 512 px copies with a
+transparent background to `generated/` and lists them in `src/generated/images.json`. A missing file falls back
+to `hira.webp`, then to a "HI" initials avatar, never a broken image. Which pose appears where: docs/DESIGN.md.

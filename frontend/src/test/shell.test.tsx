@@ -24,7 +24,7 @@ describe('shared sidebar layout', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('profile menu has exactly Profile and Log out', async () => {
+  it('profile menu has exactly Profile, Take the tour again and Log out', async () => {
     renderApp('/employee', 'employee');
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
     const menu = screen.getByRole('menu', { name: 'Account' });
@@ -32,7 +32,7 @@ describe('shared sidebar layout', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Profile', 'Log out']);
+    ).toEqual(['Profile', 'Take the tour again', 'Log out']);
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });

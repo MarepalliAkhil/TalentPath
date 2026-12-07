@@ -136,7 +136,7 @@ export function ApprovalsPage() {
   const [decision, setDecision] = useState<Decision | null>(null);
   const [message, setMessage] = useState('');
   if (query.isPending) return <PageLoader />;
-  if (query.isError) return <ErrorNote>We could not load your approvals.</ErrorNote>;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load your approvals.</ErrorNote>;
   const { leave, regularisations, needs_attention: attention } = query.data;
   const attentionOnly = attention.filter((a) => !leave.some((l) => l.id === a.id));
   return (

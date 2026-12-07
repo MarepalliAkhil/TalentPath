@@ -96,7 +96,6 @@ def mark_missing_checkouts(now=None) -> int:
             title=f"No check-out on {record.date.strftime('%a %d %b').replace(' 0', ' ')}",
             body="Request a regularisation with your actual times so your manager can approve it.",
             link="/attendance",
-            email=False,
         )
         count += 1
     return count
@@ -159,7 +158,6 @@ def request_regularisation(employee, data: dict, request=None, now=None) -> Regu
             title=f"Attendance correction to approve: {employee.name}",
             body=f"{day:%d %b}: {times['check_in']:%H:%M} to {times['check_out']:%H:%M}.",
             link="/leave/approvals",
-            email=False,
         )
     audit(request, "attendance.regularisation_requested", target=reg)
     return reg
@@ -216,7 +214,6 @@ def decide(reg, user, approve: bool, note: str = "", request=None) -> Regularisa
         title=f"Attendance correction {'approved' if approve else 'not approved'}: {reg.date:%d %b}",
         body=reg.decision_note or "",
         link="/attendance",
-        email=False,
     )
     audit(request, "attendance.regularisation_decided", actor=user, target=reg, approved=approve)
     return reg

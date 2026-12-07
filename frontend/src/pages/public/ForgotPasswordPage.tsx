@@ -29,10 +29,10 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthCard title="Reset your password" intro="We will email you a link that works for one hour.">
+    <AuthCard title="Reset your password" intro="Enter the email you sign in with. We will email you a link that works once, for 30 minutes.">
       {sent ? (
         <div className="flex flex-col gap-3">
-          <SuccessNote>If an account exists for {email}, a reset link is on its way.</SuccessNote>
+          <SuccessNote>If an account exists, we&apos;ve emailed a reset link. Check your inbox and spam folder.</SuccessNote>
           {DEMO_MODE && email.endsWith('.example') && (
             <Link to={`/demo-inbox?email=${encodeURIComponent(email)}`} className="font-semibold text-primary-strong underline">
               Open the demo inbox

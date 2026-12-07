@@ -28,6 +28,7 @@ frontend/test-results/
 test-results/
 frontend/playwright-report/
 frontend/blob-report/
+frontend/screenshots/
 frontend/coverage/
 junit*.xml
 *.log

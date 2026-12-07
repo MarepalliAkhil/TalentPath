@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthContext';
 import { api } from '@/lib/api';
@@ -8,8 +9,8 @@ import { Dialog } from './Dialog';
 import { CandidateName, FitBadge, FitBreakdown, ReasonChips } from './fit';
 import { Icon } from './Icon';
 import { InterviewPanel } from './InterviewPanel';
-import { errorText, STAGE_LABELS, useMoveMutation } from '@/lib/pipeline';
-import { MoveTo, RejectDialog } from './pipeline';
+import { errorText, STAGE_LABELS } from '@/lib/pipeline';
+import { StageActions } from './pipeline';
 import { Button, ErrorNote, PageLoader, StatusBadge, SuccessNote, TextAreaField } from './ui';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -194,8 +195,8 @@ function Reveal({ app }: { app: StaffApplication }) {
       className="flex flex-col gap-2"
     >
       <p className="text-sm text-muted">
-        Identity is revealed automatically at the {app.reveal_stage === 'offer' ? 'Offer' : 'Interview'} stage. An early reveal is recorded
-        in the audit log.
+        Identity is revealed automatically at the {app.reveal_stage === 'offer' ? 'Offer' : 'Technical interview'} stage. An early reveal is
+        recorded in the audit log.
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
       <TextAreaField
@@ -212,19 +213,18 @@ function Reveal({ app }: { app: StaffApplication }) {
   );
 }
 
-export function ApplicationDrawer({ id, jobId, onClose }: { id: string; jobId: string; onClose: () => void }) {
+export function ApplicationDrawer({ id, onClose }: { id: string; jobId?: string; onClose: () => void }) {
   const { user } = useAuth();
   const detail = useQuery({ queryKey: ['application', id], queryFn: () => api<StaffApplication>(`/applications/${id}`) });
-  const move = useMoveMutation(jobId);
-  const [rejecting, setRejecting] = useState(false);
+  const [moved, setMoved] = useState('');
   const app = detail.data;
   const isManager = user?.role === 'manager';
-  const canVote = isManager && !!app && ['screening', 'interview'].includes(app.status);
+  const canVote = isManager && !!app && ['shortlisted', 'assignment', 'technical'].includes(app.status);
 
   return (
     <Dialog title="Application details" variant="drawer" onClose={onClose}>
       {detail.isPending && <PageLoader />}
-      {detail.isError && <ErrorNote>Could not load this application.</ErrorNote>}
+      {detail.isError && <ErrorNote onRetry={() => void detail.refetch()}>Could not load this application.</ErrorNote>}
       {app && (
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -237,24 +237,30 @@ export function ApplicationDrawer({ id, jobId, onClose }: { id: string; jobId: s
           {app.blind ? (
             <p className="mt-2 rounded-xl bg-primary-soft px-3 py-2 text-sm text-primary-strong">
               Blind screening: name, contact details, address and education institutions are hidden until the{' '}
-              {app.reveal_stage === 'offer' ? 'Offer' : 'Interview'} stage.
+              {app.reveal_stage === 'offer' ? 'Offer' : 'Technical interview'} stage.
             </p>
           ) : (
             app.candidate.email && <p className="mt-1 text-sm text-muted">{app.candidate.email}</p>
           )}
-          {app.rejection_reason && <p className="mt-2 text-sm text-ink-soft">Not selected: {app.rejection_reason}</p>}
+          {app.rejection_reason && <p className="mt-2 text-sm text-ink-soft">Rejected: {app.rejection_reason}</p>}
 
-          {move.isError && <ErrorNote>{errorText(move.error)}</ErrorNote>}
-          {move.isSuccess && <SuccessNote>Moved.</SuccessNote>}
-          <div className="mt-3 max-w-xs">
-            <MoveTo
-              app={app}
-              disabled={move.isPending}
-              onMove={(status) => (status === 'rejected' ? setRejecting(true) : move.mutate({ id: app.id, status }))}
-            />
+          {moved && <SuccessNote>{moved}</SuccessNote>}
+          <div className="mt-3">
+            <StageActions app={app} onDone={setMoved} />
           </div>
+          {app.stage_owner === 'hr' && user?.role !== 'hr' && (
+            <p className="mt-2 text-sm text-muted">HR runs this candidate from the HR round to onboarding.</p>
+          )}
 
-          {['interview', 'offer', 'hired'].includes(app.status) && (
+          {['assignment', 'technical', 'selected', 'hr_round', 'offer', 'onboarding', 'hired'].includes(app.status) && (
+            <Section title="Assignment">
+              <Link to={`/recruiter/applications/${app.id}/assignment`} className="text-sm font-semibold text-primary-strong underline">
+                Open the assignment analysis
+              </Link>
+            </Section>
+          )}
+
+          {['technical', 'selected', 'hr_round', 'offer', 'onboarding', 'hired'].includes(app.status) && (
             <Section title="Interviews">
               <InterviewPanel appId={app.id} jobTitle={app.job.title} />
             </Section>
@@ -320,7 +326,7 @@ export function ApplicationDrawer({ id, jobId, onClose }: { id: string; jobId: s
           <Section title="Notes">
             <Notes app={app} canVote={canVote} />
             {isManager && !canVote && (
-              <p className="mt-2 text-xs text-muted">Hiring managers add notes and votes at Screening and Interview.</p>
+              <p className="mt-2 text-xs text-muted">Managers add notes and votes at Shortlisted, Assignment and Technical interview.</p>
             )}
           </Section>
 
@@ -341,16 +347,6 @@ export function ApplicationDrawer({ id, jobId, onClose }: { id: string; jobId: s
             </ol>
           </Section>
         </div>
-      )}
-      {rejecting && app && (
-        <RejectDialog
-          count={1}
-          busy={move.isPending}
-          onClose={() => setRejecting(false)}
-          onConfirm={(reason, note) =>
-            move.mutate({ id: app.id, status: 'rejected', reason, note }, { onSuccess: () => setRejecting(false) })
-          }
-        />
       )}
     </Dialog>
   );

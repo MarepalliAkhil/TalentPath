@@ -12,6 +12,24 @@ Every email the app writes goes through one service (`backend/notifications/serv
 
 The server refuses to start with `smtp` and no user or password, or with `api` and no provider or key. Tests always use `console` and drop every credential (`config/test_settings.py`).
 
+## From and Reply-To (Prompt 5)
+
+The From line reads `TalentPath <sending address>` (`EMAIL_FROM_NAME` and `EMAIL_FROM`, which defaults
+to `EMAIL_HOST_USER`). Replies go to `EMAIL_REPLY_TO`, or to the author email in `shared/brand.json`
+when that is empty.
+
+## Send a test email
+
+```
+cd backend
+.venv\Scripts\activate
+python manage.py send_test_email --to you@gmail.com
+```
+
+It sends one branded email straight away and prints `Sent through smtp`, or the exact reason it was not
+sent (for example `535 5.7.8 Username and Password not accepted`), never the password. With
+`EMAIL_PROVIDER=console` it says that nothing left the machine.
+
 ## Gmail with an App Password (local)
 
 1. Your Google account needs **2-Step Verification** on (Google Account → Security).
@@ -24,13 +42,51 @@ The server refuses to start with `smtp` and no user or password, or with `api` a
    EMAIL_HOST_USER=yourname@gmail.com
    EMAIL_HOST_PASSWORD=abcdefghijklmnop
    EMAIL_FROM_NAME=TalentPath
-   EMAIL_ALLOWLIST=yourname@gmail.com
    ```
 
-   Type the App Password without spaces. Keep `EMAIL_ALLOWLIST` set while testing so only your own inbox can receive mail.
+   The App Password may be typed with or without the spaces Google shows. Leave `EMAIL_FROM` empty: Gmail only
+   sends as the account itself. Optional while testing: `EMAIL_ALLOWLIST=yourname@gmail.com` limits real sends
+   to your own inbox, **but then nobody else receives anything** (their emails are *held*). Remove the line when
+   you want every real user (any role) to get email.
 5. Restart the backend. Trigger an email (for example register a new candidate with your Gmail address) and open **Email log** as `admin@demo.example`: the row shows `sent` with provider `smtp`.
 
 If you pasted an App Password anywhere public (a chat, a screenshot, a commit), revoke it and make a new one.
+
+## Why emails did not arrive (2026-11-27) and how to check
+
+What was found on the development machine, in order of the checks (values never printed, only "set" or "missing"):
+
+| Check | Result |
+| --- | --- |
+| `backend\.env` loaded | yes; `EMAIL_PROVIDER=smtp`, `EMAIL_HOST_USER` set, `EMAIL_HOST_PASSWORD` set (16 characters) |
+| Sender | `EMAIL_FROM` empty, so the From address is the Gmail account itself (correct); TLS on port 587 |
+| Fake-domain filter | only the seeded `*.example` and reserved test domains; real addresses pass |
+| **`EMAIL_ALLOWLIST`** | **set to a single address that was neither the sending account nor any user's: every other email was *held* ("Not on EMAIL_ALLOWLIST"). This was the cause.** The line is now commented out in `backend\.env` (the old value is kept on the commented line). |
+| Queue | emails go straight after the transaction commits (a background thread). Retries and rate-limit waits were only picked up by the production tick, which nothing calls on a laptop; `runserver` now starts a small worker for them (below). |
+
+Also by design: the seeded demo accounts (`*@demo.example`, `*@candidates.example`) are fictional and never
+receive mail. To see real email for a role, use a real address: register as a candidate, invite staff from
+**People**, or make your own account the admin with `bootstrap_admin` (docs/START_HERE.md).
+
+To check the setup at any time:
+
+```bat
+cd C:\Users\akhim\Downloads\talentpath\backend
+python manage.py send_test_email --to akhimarepalli666@gmail.com
+```
+
+It prints `backend\.env: loaded`, the provider, `set`/`missing` for the account and App Password, whether the
+sender is the account, the allowlist size and any warning, then sends one email and says what happened. The
+admin **Email log** (`/admin/outbox`) shows the same setup summary at the top, and every email with its status
+(sent, queued, held, failed) and the exact error text with secrets removed.
+
+### Local queue worker
+
+`python manage.py runserver` (only the process that serves requests, not the auto-reloader, migrate or tests)
+starts a background worker that sends queued emails every 30 seconds: retries after a failure, emails waiting
+for a rate-limit window, and any left behind when the server restarted mid-send. It is on when `DEBUG=true`
+and not in production; turn it off with `EMAIL_DEV_WORKER=false`, change the interval with
+`EMAIL_WORKER_SECONDS`. In production the tick (cron) does this.
 
 ## Brevo or Resend (production)
 
@@ -40,15 +96,78 @@ Set `EMAIL_PROVIDER=api`, `EMAIL_API_PROVIDER=brevo` (or `resend`) and `EMAIL_AP
 
 | Rail | Default | Variable |
 | --- | --- | --- |
-| Reserved domains are never sent (`.example`, `.test`, `.invalid`, `.localhost`): status **held** | always | |
+| Reserved and fake domains are never sent (`example.com`, `example.net`, `example.org`, `example`, `test`, `invalid`, `localhost`, anything ending `.example`, `.test`, `.invalid` or `.localhost`, and the seeded `demo.example`): status **held**, kept in the outbox | always | |
 | Allowlist: when set, only these addresses or `@domains` receive real mail; others are **held** | empty (no allowlist) | `EMAIL_ALLOWLIST` (comma separated) |
 | Per recipient per hour | 10 | `EMAIL_MAX_PER_RECIPIENT_PER_HOUR` |
 | Per hour (all recipients) | 60 | `EMAIL_MAX_PER_HOUR` |
 | Per day | 250 | `EMAIL_DAILY_CAP` |
 | Attempts before **failed** | 5, retried after 1, 5, 15 and 60 minutes | `EMAIL_MAX_ATTEMPTS` |
 
-Limits count only real sends (not `console`). A rate-limited email waits and is retried by the tick (`/api/internal/tick`); it is never dropped. Credentials are read from the environment only. Error messages saved in the log have the password, the API key and anything shaped like a key removed.
+Limits count only real sends (not `console`). An email over a limit stays **queued** with the reason
+("Waiting: Daily email cap reached") and is sent by the tick (`/api/internal/tick`, production) or the local
+worker (`runserver`) when the window frees up; it is never dropped or held for good. Gmail lets a personal account send a limited number of emails a
+day (about 500), so the default cap of 250 leaves room. Credentials are read from the environment only. Error messages saved in the log have the password, the API key and anything shaped like a key removed.
 
 ## Templates and preferences
 
 `backend/notifications/templates.py` maps every operation email (registration, interview links, offers, onboarding, leave, payslips…) to a category and a button. Each email has a plain-text part and a branded HTML part built from `shared/brand.json`; the last link in the text becomes the button. On **Profile → Notifications** people switch categories off (applications, interviews, offers, onboarding, leave, payroll, team). Account emails (registration, password, account changes) cannot be switched off.
+
+## Contact form (Prompt 4)
+
+The contact form on `/for-recruiters` sends through this same service to `author.email` in
+`shared/brand.json` (kind `contact_message`). The sender's address goes in the message text so you can
+reply. Rate limit: `THROTTLE_CONTACT` (default 5 an hour per address). With the console provider nothing
+leaves the server; with Gmail SMTP or an API provider configured in `backend/.env`, the message is
+delivered from the sending account set there.
+
+## Which operations email whom (Prompt 5)
+
+Every operation that puts a notification under someone's bell also emails that person, in the
+background after the database commit (D-105). People can switch categories off on **Profile →
+Notifications**; account emails always go.
+
+| Operation | Kind | Who gets it |
+| --- | --- | --- |
+| Registration welcome | `registration` | The new candidate |
+| Application received | `application_received` / `new_application` | The candidate / the recruiter |
+| Shortlisted and every other stage change | `application_status` | The candidate |
+| Assignment link | `assignment_link` | The candidate |
+| Assignment submitted or not taken | `assignment_received` / `assignment_submitted` | The candidate / the recruiter |
+| Technical interview or HR round scheduled | `interview_slots`, `interview_scheduled` | The candidate and the interviewers |
+| Interview rescheduled | `interview_moved` | The candidate and the interviewers |
+| Interview reminders | `interview_reminder` | The candidate and the interviewers |
+| Selected and sent to HR | `sent_to_hr` | HR |
+| Offer sent | `offer_sent` | The candidate |
+| Offer accepted or declined | `offer_accepted`, `ready_to_hire` / `offer_declined` | The recruiter, hiring manager and HR |
+| Onboarding document requests | `onboarding_request` | The candidate |
+| Re-upload requests and document decisions | `document_review` | The candidate |
+| Onboarding completed | `welcome`, `new_joiner`, `buddy_assigned`, `pay_needed` | The new employee, their manager, buddy and HR |
+| Staff invite | `staff_invite` | The new staff member |
+| Leave applied | `leave_approval` | The approver |
+| Leave approved or rejected, or cancelled | `leave_decided` / `leave_cancelled` | The employee / the approver |
+| Attendance (missing check-out, corrections) | `attendance_missing`, `regularisation` | The employee or the manager |
+| Payslip ready | `payslip_ready` | The employee |
+| Payroll correction waiting | `payroll_correction` | Admin |
+| Password reset | `password_reset` | The person who asked |
+| Password changed (reset or Profile) | `password_changed` | The account owner |
+
+`tests/test_prompt5.py` checks that each of these has a template and is sent by the code, and that no
+notification turns its email off.
+
+## Forgot password (Prompt 5)
+
+- **Forgot your password?** on the sign-in page works for every role, including staff that admin created.
+- The answer is always "If an account exists, we've emailed a reset link", so nobody can find out which
+  addresses have accounts. Limits: `THROTTLE_PASSWORD_RESET` per IP (default 5 an hour) and
+  `PASSWORD_RESET_PER_EMAIL_PER_HOUR` per address (default 3, quietly: the answer stays the same).
+- The link works once, for `PASSWORD_RESET_MINUTES` (default 30). Only the SHA-256 of the token is
+  stored (`accounts.PasswordToken`); a newer link replaces the older one.
+- The reset page checks the link first. Expired, used or changed links show a friendly page with
+  **Send a new link**. The new password follows the rules (10 characters, not only numbers, not common,
+  not close to your name or email) with a strength meter.
+- After a reset every other session and refresh token is signed out, a "Your password was changed"
+  email goes out and `auth.password_reset_completed` is audited.
+- Deactivated people get no link and old links stop working. Demo accounts cannot reset while
+  `DEMO_MODE` is on.
+- Signed in, **Profile → Change password** needs the current password and sends the same email.
+- Staff invites use the same single-use links, valid for `STAFF_INVITE_MINUTES` (default 60).
