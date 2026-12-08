@@ -472,7 +472,101 @@ def hiring_report(user, f: Filters) -> list[dict]:
         interviewer_load(apps),
         hira_automation(user, f, apps),
         match_vs_outcome(apps, histories),
+        apply_channels(user, f, apps),
     ]
+
+
+def _stop_label(key: str) -> str:
+    from applications import schema
+
+    if key.startswith("answers."):
+        return "A screening question"
+    try:
+        return schema.field(key)["label"]
+    except KeyError:
+        return {
+            "resume": "Resume",
+            "checklist": "Checking the resume details",
+            "fit preview": "Fit preview",
+            "review": "Review and submit",
+        }.get(key, key or "Opening the form")
+
+
+def apply_channels(user, f: Filters, apps) -> dict:
+    """Apply with HIRA vs the form, per job (D-149): applications by channel, how many starts finish, the
+    median minutes from start to submit, and the question where unfinished applications most often stop.
+    Counts only; no answers or transcripts are read."""
+    from applications.models import ApplyStart
+
+    jobs = visible_jobs(user, with_counts=False)
+    if f.department:
+        jobs = jobs.filter(department_id=f.department)
+    starts = list(
+        ApplyStart.objects.filter(
+            job__in=jobs, started_at__gte=f.start_dt, started_at__lt=f.end_dt
+        ).select_related("job")
+    )
+    by_job = defaultdict(list)
+    for s in starts:
+        by_job[s.job_id].append(s)
+    apps_by_job = defaultdict(list)
+    for a in apps:
+        apps_by_job[a.job_id].append(a)
+    titles = {a.job_id: a.job.title for a in apps}
+    titles.update({s.job_id: s.job.title for s in starts})
+    form_sources = {Source.CAREER_SITE, Source.REFERRAL, Source.JOB_BOARD}
+    rows = []
+    for job_id in sorted(titles, key=lambda j: titles[j]):
+        group = by_job.get(job_id, [])
+        finished = [s for s in group if s.finished_at]
+        minutes = [(s.finished_at - s.started_at).total_seconds() / 60 for s in finished]
+        stops = Counter(s.last_field for s in group if not s.finished_at)
+        stop = stops.most_common(1)[0][0] if stops else None
+        rows.append(
+            {
+                "job": titles[job_id],
+                "form": sum(1 for a in apps_by_job.get(job_id, []) if a.source in form_sources),
+                "hira_chat": sum(1 for a in apps_by_job.get(job_id, []) if a.source == Source.HIRA_CHAT),
+                "started": len(group),
+                "completion": rate(len(finished), len(group)),
+                "median_minutes": None if not minutes else round(median(minutes), 1),
+                "stops_at": _stop_label(stop) if stop is not None else "",
+            }
+        )
+    chat = sum(r["hira_chat"] for r in rows)
+    form = sum(r["form"] for r in rows)
+    total_started = sum(r["started"] for r in rows)
+    total_finished = sum(1 for s in starts if s.finished_at)
+    summary = (
+        f"{chat} applications came through HIRA chat and {form} through the form; "
+        f"{fmt_pct(rate(total_finished, total_started))} of started applications were submitted."
+        if total_started or chat or form
+        else "No applications started in this period."
+    )
+    return section(
+        "apply_channels",
+        "Apply with HIRA vs the form",
+        summary,
+        [
+            ("job", "Job"),
+            ("form", "Form applications"),
+            ("hira_chat", "HIRA chat applications"),
+            ("started", "Started"),
+            ("completion", "% completed"),
+            ("median_minutes", "Median minutes to apply"),
+            ("stops_at", "Most common stopping point"),
+        ],
+        rows,
+        chart={
+            "type": "bar",
+            "x": "job",
+            "series": [
+                {"key": "form", "label": "Form"},
+                {"key": "hira_chat", "label": "HIRA chat"},
+            ],
+        },
+        note="Started counts candidates who opened the form or the chat; finishing in either counts once.",
+    )
 
 
 # ---------------------------------------------------------------- people (HR)

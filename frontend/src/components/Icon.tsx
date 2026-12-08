@@ -16,6 +16,7 @@ const PATHS: Record<
   | 'thumbUp'
   | 'thumbDown'
   | 'send'
+  | 'mic'
   | 'columns'
   | 'play'
   | 'volumeOff'
@@ -55,6 +56,7 @@ const PATHS: Record<
   thumbUp: 'M7 11v9H4v-9zm0 0 4-7a2 2 0 0 1 2 2v3h5a2 2 0 0 1 2 2l-1.5 7a2 2 0 0 1-2 1.6H7',
   thumbDown: 'M17 13V4h3v9zm0 0-4 7a2 2 0 0 1-2-2v-3H6a2 2 0 0 1-2-2l1.5-7A2 2 0 0 1 7.5 4H17',
   send: 'm4 12 16-8-6 16-2-7z',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zm-7 9a7 7 0 0 0 14 0m-7 7v3',
   columns: 'M4 5h4v14H4zm6 0h4v14h-4zm6 0h4v14h-4z',
   calendar: 'M7 3v3m10-3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm3 7h2m4 0h2m-8 4h2',
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',

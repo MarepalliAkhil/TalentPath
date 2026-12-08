@@ -77,6 +77,52 @@ const lines = (text: string) =>
     .map((l) => l.replace(/^[-•*]\s*/, '').trim())
     .filter(Boolean);
 
+/** D-146: an optional knock-out rule per question. Checked by rules on the answer and shown to you; nothing
+ * is rejected automatically and the candidate is not told. */
+function KnockoutRule({
+  question,
+  index,
+  onChange,
+}: {
+  question: ScreeningQuestion;
+  index: number;
+  onChange: (rule: ScreeningQuestion['knockout']) => void;
+}) {
+  const rule = question.knockout;
+  if (question.kind === 'text') return null;
+  if (question.kind === 'yes_no')
+    return (
+      <div className="sm:col-span-3">
+        <SelectField
+          label={`Knock-out rule (question ${index + 1})`}
+          value={rule?.expect ?? ''}
+          onChange={(e) => onChange(e.target.value ? { expect: e.target.value as 'yes' | 'no' } : undefined)}
+        >
+          <option value="">No rule</option>
+          <option value="yes">Flag if the answer is not yes</option>
+          <option value="no">Flag if the answer is not no</option>
+        </SelectField>
+      </div>
+    );
+  const num = (v: string) => (v === '' ? undefined : Number(v));
+  return (
+    <div className="grid gap-3 sm:col-span-3 sm:grid-cols-2">
+      <TextField
+        label={`Knock-out minimum (question ${index + 1}, optional)`}
+        type="number"
+        value={rule?.min ?? ''}
+        onChange={(e) => onChange({ ...rule, min: num(e.target.value) })}
+      />
+      <TextField
+        label={`Knock-out maximum (question ${index + 1}, optional)`}
+        type="number"
+        value={rule?.max ?? ''}
+        onChange={(e) => onChange({ ...rule, max: num(e.target.value) })}
+      />
+    </div>
+  );
+}
+
 function QuestionsEditor({
   value,
   onChange,
@@ -91,7 +137,9 @@ function QuestionsEditor({
     <fieldset className="flex flex-col gap-3 rounded-xl border border-ink/15 p-4 md:col-span-2">
       <legend className="px-1 text-sm font-semibold text-ink">Screening questions (up to 10)</legend>
       <p className="text-xs text-muted">
-        Asked on the application form, for example “Are you comfortable with rotational shifts?”. Answers never change the fit score.
+        Asked on the application form and by HIRA in the chat, for example “Are you comfortable with rotational shifts?”. Answers never
+        change the fit score. A knock-out rule only flags the answer for you. Questions about gender, age, religion, caste, marital status,
+        photos, disability or health are refused.
       </p>
       {value.map((q, i) => (
         <div key={q.id || i} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
@@ -99,7 +147,7 @@ function QuestionsEditor({
           <SelectField
             label={`Answer type (question ${i + 1})`}
             value={q.kind}
-            onChange={(e) => update(i, { kind: e.target.value as QuestionKind })}
+            onChange={(e) => update(i, { kind: e.target.value as QuestionKind, knockout: undefined })}
           >
             <option value="yes_no">Yes or no</option>
             <option value="number">Number</option>
@@ -114,6 +162,7 @@ function QuestionsEditor({
               Remove<span className="sr-only"> question {i + 1}</span>
             </Button>
           </div>
+          <KnockoutRule question={q} index={i} onChange={(knockout) => update(i, { knockout })} />
         </div>
       ))}
       {value.length < 10 && (

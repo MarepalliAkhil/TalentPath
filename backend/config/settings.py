@@ -279,6 +279,8 @@ REST_FRAMEWORK = {
         "hira": env("THROTTLE_HIRA", "30/min"),
         "schedule_link": env("THROTTLE_SCHEDULE_LINK", "30/min"),
         "contact": env("THROTTLE_CONTACT", "5/hour"),
+        "apply_code": env("THROTTLE_APPLY_CODE", "10/hour"),  # Apply with HIRA: codes, per IP (D-147)
+        "apply_chat": env("THROTTLE_APPLY_CHAT", "60/min"),
     },
     "NUM_PROXIES": env_int("NUM_PROXIES", 0),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",

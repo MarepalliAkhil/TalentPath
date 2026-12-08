@@ -18,6 +18,7 @@ import { AssignmentAnalysisPage } from '@/pages/assignments/AssignmentAnalysisPa
 import { AssignmentSetupPage } from '@/pages/assignments/AssignmentSetupPage';
 import { TakeAssignmentPage } from '@/pages/assignments/TakeAssignmentPage';
 import { ApplyPage } from '@/pages/candidate/ApplyPage';
+import { ApplyChatPage } from '@/pages/candidate/ApplyChatPage';
 import { CandidateDashboard } from '@/pages/candidate/CandidateDashboard';
 import { CandidateOfferPage } from '@/pages/candidate/CandidateOfferPage';
 import { CandidateOnboardingPage } from '@/pages/candidate/CandidateOnboardingPage';
@@ -90,6 +91,8 @@ export function AppRoutes() {
           <Route path="jobs" element={<JobsPage />} />
           <Route path="jobs/:slug" element={<JobDetailPage />} />
           <Route path="jobs/:slug/apply" element={guard('/jobs/:slug/apply', <ApplyPage />)} />
+          {/* Apply with HIRA (D-144): open to everyone; the page signs new candidates up by email code. */}
+          <Route path="jobs/:slug/apply-chat" element={<ApplyChatPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="forgot-password" element={<ForgotPasswordPage />} />

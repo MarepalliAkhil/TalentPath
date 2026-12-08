@@ -45,6 +45,7 @@ class Source(models.TextChoices):
     INTERNAL = "internal", "Internal"
     REFERRAL = "referral", "Referral"
     JOB_BOARD = "job_board", "Job board"
+    HIRA_CHAT = "hira_chat", "Applied via HIRA chat"  # D-144: the conversational application
 
 
 class Application(models.Model):
@@ -177,3 +178,58 @@ class ApplicationDraft(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["candidate", "job"], name="uniq_draft_per_job")]
         ordering = ["-updated_at"]
+
+
+class ApplyChannel(models.TextChoices):
+    FORM = "form", "Form"
+    CHAT = "chat", "HIRA chat"
+
+
+class ApplyStart(models.Model):
+    """One candidate starting to apply for one job (D-149, recruiter analytics): where they started, the
+    last question they reached and when they finished. Holds no answers."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    job = models.ForeignKey("jobs.Job", on_delete=models.CASCADE, related_name="apply_starts")
+    channel = models.CharField(max_length=10, choices=ApplyChannel.choices)
+    last_field = models.CharField(max_length=60, blank=True, default="")
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    application = models.ForeignKey(Application, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["candidate", "job"], name="uniq_apply_start")]
+
+
+class ApplyChat(models.Model):
+    """HIRA's conversation for one application (D-145). The transcript is encrypted, shown only to the
+    candidate, kept 90 days and deletable by them; recruiters see only the structured application.
+    `state` holds what HIRA is asking and which values are still waiting for the candidate's confirmation;
+    the answers themselves live in the same ApplicationDraft the form uses."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    job = models.ForeignKey("jobs.Job", on_delete=models.CASCADE, related_name="+")
+    transcript = EncryptedTextField(blank=True, default="")
+    state = EncryptedTextField(blank=True, default="")
+    language = models.CharField(max_length=5, default="en")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["candidate", "job"], name="uniq_apply_chat")]
+
+
+class EmailCode(models.Model):
+    """A one-time sign-up code sent by email (D-147): hashed, expires in 10 minutes, used once, at most
+    five guesses. The email address is stored only as a keyed hash."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email_hash = models.CharField(max_length=64, db_index=True)
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+    account_created_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

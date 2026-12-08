@@ -285,6 +285,23 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | Evals: 40 manager and 30 admin cases with attacks, measured in docs/AI_EVALS.md | ✅ / 🟡 | Fake provider only; first run: manager tools 25/30, facts 20/25, admin tools 18/19, one Prompt 8 case broken; fixed by tool descriptions on the same cases (coverage, not held-out) |
 | Real-provider evaluation | 🟡 | Needs a key |
 
+## Prompt 12: Apply with HIRA (conversational job application)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| "Apply with HIRA" beside Apply on every open job; full-screen chat sheet on phones | ✅ | `JobDetailPage.tsx`, `ApplyChatPage.tsx` |
+| One field schema for form and chat; same draft, same validation and submission service (D-144) | ✅ | `shared/application_schema.json`, `applications/schema.py`, `applications/submit.py`, `lib/applySchema.ts` |
+| Sign-up by email code inside the chat; password only in a secure field (D-147) | ✅ | `applications/apply_chat_views.py` |
+| Resume first, extracted checklist, one question at a time, read-back, go back, change my CTC (D-149) | ✅ | `applications/hira_apply.py` |
+| Model on: structured output validated against the schema; model off: rules with chips; both pass the same conversations | ✅ | `model_understand`, `rule_value`; AI_EVALS.md |
+| English, Hindi and Telugu (script or English letters); microphone with editable text | ✅ / 🟡 | Rules understand common words only; a real model would need its own measurement |
+| Fit preview, review card (same layout as the form), Submit only by the candidate's button, similar jobs | ✅ | `ApplicationReview.tsx` |
+| Save and continue later: drafts kept 14 days, signed resume-later link | ✅ | `LaterView`, nightly purge |
+| Fairness and privacy: no forbidden questions, knock-out rules by the recruiter, transcript encrypted, candidate-only, 90 days (D-145, D-146, D-148) | ✅ | `tests/test_prompt12.py` |
+| Recruiter analytics per job: channel, completion, median time, stopping point | ✅ | `analytics/metrics.py` `apply_channels` |
+| 81 scripted conversations in both modes | ✅ / 🟡 | Fake provider for "model on" |
+| Two PostgreSQL-only bugs from earlier prompts, found by running the full suite on PostgreSQL: HR payroll approval locked a nullable join (now `FOR UPDATE OF` the run only), and a proposal card longer than 300 characters (the text is now unlimited, migration `ai/0003`) | ✅ | `payroll/services.py`, `ai/models.py` |
+
 ### Not started (estimates, not begun on purpose)
 
 | Item | Estimate |

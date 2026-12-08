@@ -77,6 +77,10 @@ This is enforced by tests in `backend/tests/test_fairness.py`, which run in CI:
 - its code (outside docstrings) may not mention any protected word: name, email, phone, photo, gender, age, birth, address, city, location, college, university, religion, caste, candidate, user, profile, resume text and more (the only allowed hit is a skill's display name);
 - `ScoringInput` must have exactly the two allowed fields, and the gate function may only read them.
 
+The application form and HIRA's conversational application (D-144) collect CTC, notice, date of birth,
+college and screening answers; none of them reaches `ScoringInput`. The chat's optional fit preview
+calls the same scorer on the profile's skills and years only, and says that it decides nothing.
+
 ## 4. Counterfactual fairness test
 
 **Method.** Take a resume and make copies that change only:

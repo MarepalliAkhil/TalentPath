@@ -39,9 +39,12 @@ TEMPLATES: dict[str, Template] = {
     "password_changed": Template("account", "Open your profile"),
     "account_updated": Template("account", "Open your profile"),
     "test_email": Template("account", "Open TalentPath"),
+    "apply_code": Template("account", "Browse jobs"),  # Apply with HIRA: the one-time code (D-147)
+    "apply_sign_in": Template("account", "Sign in"),
     # Applications and stages
     "application_received": Template("applications", "Track your application"),
     "application_status": Template("applications", "See your application"),
+    "apply_later": Template("applications", "Continue your application"),
     "new_application": Template("team", "Review the application"),
     "candidate_message": Template("team", "Read the message"),
     "recruiter_message": Template("applications", "See your application"),

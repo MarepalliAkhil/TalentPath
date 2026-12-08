@@ -209,6 +209,8 @@ export interface StaffApplication {
   revealed?: { at: string; reason: string } | null;
   reveal_stage?: string;
   candidate_details?: CandidateDetails | null;
+  source?: string;
+  source_label?: string;
 }
 
 export interface StageAction {
@@ -417,6 +419,8 @@ export interface ScreeningQuestion {
   text: string;
   kind: QuestionKind;
   required: boolean;
+  /** D-146: a deterministic rule, shown to the recruiter only; nothing is rejected automatically. */
+  knockout?: { expect?: 'yes' | 'no'; min?: number; max?: number };
 }
 
 export interface CandidateDetails {
@@ -429,6 +433,7 @@ export interface CandidateDetails {
   experience: { status: string | null; total_years: string | null; roles?: ExperienceRow[] };
   willing_to_relocate: boolean | null;
   answers: { question: string; answer: string }[];
+  knockout?: { question: string; met: boolean }[];
   declared_at: string;
   terms_version: string;
   blind: boolean;

@@ -75,6 +75,7 @@
     "/notifications": ["authenticated"],
     "/jobs": ["any"],
     "/jobs/:slug/apply": ["candidate"],
+    "/jobs/:slug/apply-chat": ["any"],
     "/worktime": ["recruiter", "manager", "employee", "hr", "admin"],
     "/payroll": ["recruiter", "manager", "employee", "hr", "admin"],
     "/payroll/payslips/:id": ["recruiter", "manager", "employee", "hr", "admin"]
@@ -126,6 +127,12 @@
 
     "applications.create": {"roles": ["candidate"], "description": "Apply to an open job with a resume"},
     "applications.draft": {"roles": ["candidate"], "description": "The application form for one job: pre-fill, save as draft, discard"},
+    "apply_chat.start": {"roles": ["anonymous"], "description": "Apply with HIRA: ask for a one-time sign-up code by email (bot check, rate limited)"},
+    "apply_chat.verify": {"roles": ["anonymous"], "description": "Apply with HIRA: check the one-time code (expires, single use, five tries)"},
+    "apply_chat.account": {"roles": ["anonymous"], "description": "Apply with HIRA: create the candidate account after the code (password in a secure field, never in the chat)"},
+    "apply_chat.use": {"roles": ["candidate"], "description": "Apply with HIRA: my own application chat (messages, resume, save and continue later)"},
+    "apply_chat.submit": {"roles": ["candidate"], "description": "Apply with HIRA: the Submit button on my review card (consent required; the model cannot call it)"},
+    "apply_chat.transcript": {"roles": ["candidate"], "description": "Apply with HIRA: read or delete my own chat transcript (recruiters never see it)"},
     "applications.list_mine": {"roles": ["candidate"], "description": "My applications"},
     "applications.read": {"roles": ["candidate", "recruiter", "manager", "hr"], "description": "Application detail (scoped)"},
     "applications.withdraw": {"roles": ["candidate"], "description": "Withdraw own application"},

@@ -14,15 +14,12 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
+from . import schema as _schema
+
 TERMS_VERSION = "2026-11"
-NOTICE_PERIODS = {
-    "immediate": "Immediate",
-    "15": "15 days",
-    "30": "30 days",
-    "60": "60 days",
-    "90": "90 days",
-}
-QUALIFICATIONS = ["Diploma", "Bachelor's degree", "Master's degree", "Doctorate", "Other"]
+# Choices come from the shared field schema (D-144), the same file the frontend and HIRA's chat read.
+NOTICE_PERIODS = {n["value"]: n["label"] for n in _schema.load()["notice_periods"]}
+QUALIFICATIONS = list(_schema.load()["qualifications"])
 MAX_LPA = Decimal("500")
 
 
@@ -179,6 +176,32 @@ def check_answers(questions: list[dict], answers: dict) -> dict:
     return cleaned
 
 
+def knockout_outcome(questions: list[dict], answers: dict) -> list[dict]:
+    """The recruiter's knock-out rules (D-146), applied deterministically to the answers. Shown to the
+    recruiter only; nothing is rejected automatically and the candidate is never told."""
+    out = []
+    for q in questions or []:
+        rule = q.get("knockout")
+        if not rule:
+            continue
+        answer = answers.get(q["id"], "")
+        met = True
+        if q["kind"] == "yes_no" and rule.get("expect") in ("yes", "no"):
+            met = answer == rule["expect"]
+        elif q["kind"] == "number":
+            try:
+                number = Decimal(str(answer))
+            except ArithmeticError:
+                met = False
+            else:
+                if rule.get("min") is not None and number < Decimal(str(rule["min"])):
+                    met = False
+                if rule.get("max") is not None and number > Decimal(str(rule["max"])):
+                    met = False
+        out.append({"id": q["id"], "text": q["text"], "met": met})
+    return out
+
+
 def validate_form(raw, *, user, job) -> dict:
     """Parse and validate a submitted form (JSON text or dict). Returns plain JSON-able data.
     Identity fields come from the account, not from the form (they are locked, D-81)."""
@@ -215,6 +238,7 @@ def validate_form(raw, *, user, job) -> dict:
                 "compensation": v["compensation"],
                 "links": v.get("links") or {},
                 "answers": answers,
+                "knockout": knockout_outcome(job.screening_questions, answers),
                 "use_profile_resume": v["use_profile_resume"],
                 "cover_letter": v["cover_letter"].strip(),
             },
@@ -245,6 +269,9 @@ def staff_view(form, *, job, blind: bool) -> dict | None:
             {"question": questions[qid]["text"] if qid in questions else qid, "answer": answer}
             for qid, answer in (data.get("answers") or {}).items()
         ],
+        "knockout": [
+            {"question": k["text"], "met": k["met"]} for k in data.get("knockout") or []
+        ],  # D-146: the rule's outcome, for the recruiter; nothing happens automatically
         "declared_at": form.declared_at.isoformat(),
         "terms_version": form.terms_version,
         "blind": blind,

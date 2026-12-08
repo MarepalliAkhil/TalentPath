@@ -327,6 +327,23 @@ one approved review, so last month's draft payroll shows a performance bonus.
 5. As the employee, open the payslip: the bonus line shows its rule. Ask HIRA "why is my pay higher?"
 6. As admin, open **Admin reports** or ask HIRA "who has not logged in for 60 days?".
 
+### Prompt 12 walkthrough (Apply with HIRA)
+
+Run `python manage.py migrate` once (adds the chat, the sign-up codes and the apply analytics). Emails
+appear in the outbox or the demo inbox, as usual.
+
+1. Signed out, open any job and press **Apply with HIRA**. Give a new email, take the 6-digit code from
+   the email, then your name and a password in the secure field.
+2. Upload a resume, check the extracted list (**Confirm all**, or correct one), and answer one question
+   at a time. Try "around 6 lakhs", "join in a month", "go back", "change my CTC", Hindi or Telugu, or
+   the microphone. On the review card, tick both boxes and press **Submit application**.
+3. As the recruiter, open the application: it says "Applied via HIRA chat", shows the knock-out rules
+   (add one under the job's screening questions) and has no transcript. **Analytics** shows the new
+   "Apply with HIRA vs the form" section.
+4. As `candidate@demo.example`, open another job's **Apply with HIRA**, answer a few questions, press
+   **Switch to the form**: the answers are there. Fill one more step, **Save as draft**, and return to the
+   chat with **Continue with HIRA**.
+
 ## 8. Useful commands
 
 | Task | Command (in `backend` with the venv active) |

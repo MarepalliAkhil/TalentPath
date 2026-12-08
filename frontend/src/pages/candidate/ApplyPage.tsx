@@ -18,6 +18,7 @@ import {
 import type { ExperienceRow, PublicJob } from '@/lib/types';
 import { NotFoundPage } from '../public/NotFoundPage';
 import { Icon } from '@/components/Icon';
+import { Declarations, ReviewSummary } from '@/components/ApplicationReview';
 
 function Progress({ step }: { step: number }) {
   return (
@@ -520,80 +521,43 @@ export function ApplicationWizard({ job, ctx, onDone }: { job: PublicJob; ctx: A
 
       {step === 6 && (
         <Section title="Review and submit">
-          <dl className="grid gap-3 text-sm md:col-span-2 md:grid-cols-2">
-            <div>
-              <dt className="text-muted">Phone and city</dt>
-              <dd className="font-medium text-ink">
-                {form.personal.phone} · {form.personal.current_city}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Education</dt>
-              <dd className="font-medium text-ink">
-                {form.education.highest_qualification}, {form.education.college} ({form.education.graduation_year})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Experience</dt>
-              <dd className="font-medium text-ink">
-                {form.experience.status === 'fresher'
-                  ? 'Fresher'
-                  : `${form.experience.total_years} years, ${form.experience.roles.length} roles`}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">CTC and notice</dt>
-              <dd className="font-medium text-ink">
-                {form.compensation.current_ctc_lpa} → {form.compensation.expected_ctc_lpa} LPA ·{' '}
-                {ctx.notice_periods.find((n) => n.value === form.compensation.notice_period)?.label ?? '—'} · joins{' '}
-                {form.compensation.earliest_joining ? formatDate(form.compensation.earliest_joining) : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Resume</dt>
-              <dd className="font-medium text-ink">
-                {form.use_profile_resume ? ctx.profile_resume?.filename : (file?.name ?? 'Not chosen')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Questions answered</dt>
-              <dd className="font-medium text-ink">
-                {Object.values(form.answers).filter(Boolean).length} of {questions.length}
-              </dd>
-            </div>
-          </dl>
-          <div className="flex flex-col gap-3 md:col-span-2">
-            <label className="flex items-start gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4"
-                checked={form.declarations.info_true}
-                onChange={(e) => set('declarations', { info_true: e.target.checked })}
-              />
-              I confirm the information is true.
-            </label>
-            {err('declarations.info_true') && <p className="text-sm font-medium text-danger">{err('declarations.info_true')}</p>}
-            <label className="flex items-start gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4"
-                checked={form.declarations.accept_terms}
-                onChange={(e) => set('declarations', { accept_terms: e.target.checked })}
-              />
-              <span>
-                I accept the{' '}
-                <Link to="/terms" target="_blank" className="font-semibold text-primary-strong underline">
-                  Terms and Conditions
-                </Link>{' '}
-                and the{' '}
-                <Link to="/privacy" target="_blank" className="font-semibold text-primary-strong underline">
-                  Privacy Policy
-                </Link>{' '}
-                (version {ctx.terms_version}).
-              </span>
-            </label>
-            {err('declarations.accept_terms') && <p className="text-sm font-medium text-danger">{err('declarations.accept_terms')}</p>}
-          </div>
+          <ReviewSummary
+            rows={[
+              { label: 'Phone and city', value: `${form.personal.phone} · ${form.personal.current_city}` },
+              {
+                label: 'Education',
+                value: `${form.education.highest_qualification}, ${form.education.college} (${form.education.graduation_year})`,
+              },
+              {
+                label: 'Experience',
+                value:
+                  form.experience.status === 'fresher'
+                    ? 'Fresher'
+                    : `${form.experience.total_years} years, ${form.experience.roles.length} roles`,
+              },
+              {
+                label: 'CTC and notice',
+                value: `${form.compensation.current_ctc_lpa} → ${form.compensation.expected_ctc_lpa} LPA · ${
+                  ctx.notice_periods.find((n) => n.value === form.compensation.notice_period)?.label ?? '—'
+                } · joins ${form.compensation.earliest_joining ? formatDate(form.compensation.earliest_joining) : '—'}`,
+              },
+              {
+                label: 'Resume',
+                value: form.use_profile_resume ? ctx.profile_resume?.filename : (file?.name ?? 'Not chosen'),
+              },
+              {
+                label: 'Questions answered',
+                value: `${Object.values(form.answers).filter(Boolean).length} of ${questions.length}`,
+              },
+            ]}
+          />
+          <Declarations
+            infoTrue={form.declarations.info_true}
+            acceptTerms={form.declarations.accept_terms}
+            termsVersion={ctx.terms_version}
+            onChange={(patch) => set('declarations', patch)}
+            errors={{ info_true: err('declarations.info_true'), accept_terms: err('declarations.accept_terms') }}
+          />
         </Section>
       )}
 
@@ -656,6 +620,15 @@ export function ApplyPage() {
       <p className="mt-1 text-muted">
         {[data.company?.name, data.department.name, data.location.name, data.work_mode_label].filter(Boolean).join(' · ')}
       </p>
+      {!ctx.data.already_applied && (
+        <p className="mt-2 text-sm text-muted">
+          Prefer to chat?{' '}
+          <Link to={`/jobs/${slug}/apply-chat`} className="font-semibold text-primary-strong underline">
+            Continue with HIRA
+          </Link>{' '}
+          (save a draft first; your answers carry over).
+        </p>
+      )}
       <Card className="mt-6">
         {ctx.data.already_applied ? (
           <SuccessNote>

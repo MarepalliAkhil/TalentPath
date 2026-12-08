@@ -123,10 +123,21 @@ export function JobDetailPage() {
     return <ErrorNote onRetry={() => void job.refetch()}>We could not load this job.</ErrorNote>;
   const j = job.data;
 
+  // Two ways to the same application (D-144): the form, or a conversation with HIRA.
   let cta = (
-    <Link to={`/jobs/${j.slug}/apply`} className={buttonClass('primary', 'w-full sm:w-auto')}>
-      Apply now <Icon name="arrow" className="h-4 w-4" />
-    </Link>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <Link to={`/jobs/${j.slug}/apply`} className={buttonClass('primary', 'w-full sm:w-auto')}>
+        Apply now <Icon name="arrow" className="h-4 w-4" />
+      </Link>
+      <Link
+        to={`/jobs/${j.slug}/apply-chat`}
+        className={buttonClass('secondary', 'w-full flex-col !gap-0 py-1.5 leading-tight sm:w-auto')}
+        aria-label="Apply with HIRA (chat, about 3 minutes)"
+      >
+        <span>Apply with HIRA</span>
+        <span className="text-xs font-normal text-muted">chat, about 3 minutes</span>
+      </Link>
+    </div>
   );
   if (user && user.role !== 'candidate') {
     cta = <p className="text-sm text-muted">You are signed in as {user.role_label}. Candidates apply from their own account.</p>;

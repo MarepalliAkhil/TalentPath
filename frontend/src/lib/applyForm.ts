@@ -1,3 +1,4 @@
+import { APPLY_SCHEMA, isFilled, valueAt } from './applySchema';
 import { validate, resumeSchema } from './schemas';
 import type { CompanyBrief, ExperienceRow, ScreeningQuestion } from './types';
 
@@ -40,7 +41,8 @@ export interface FormState {
   declarations: { info_true: boolean; accept_terms: boolean };
 }
 
-export const STEPS = ['Personal', 'Education', 'Experience', 'Compensation', 'Links and questions', 'Resume', 'Review and submit'];
+/** Step names come from the shared field schema (D-144), like every required-field check below. */
+export const STEPS = APPLY_SCHEMA.steps;
 export const SECTION_STEP: Record<string, number> = {
   personal: 0,
   education: 1,
@@ -120,46 +122,23 @@ export function flattenErrors(data: unknown, prefix = ''): Record<string, string
 
 export function stepErrors(step: number, f: FormState, ctx: ApplyContext, file: File | null): Record<string, string> {
   const e: Record<string, string> = {};
-  const need = (cond: boolean, key: string, message: string) => {
-    if (!cond) e[key] = message;
-  };
-  if (step === 0) {
-    need(f.personal.phone.trim().length >= 7, 'personal.phone', 'Enter your phone number.');
-    need(f.personal.current_city.trim().length >= 2, 'personal.current_city', 'Enter your current city.');
-    need(f.personal.willing_to_relocate !== '', 'personal.willing_to_relocate', 'Choose yes or no.');
-    need(Boolean(f.personal.date_of_birth), 'personal.date_of_birth', 'Enter your date of birth.');
-  }
-  if (step === 1) {
-    need(f.education.college.trim().length >= 2, 'education.college', 'Enter your college.');
-    need(f.education.branch.trim().length >= 2, 'education.branch', 'Enter your branch or major.');
-    need(/^\d{4}$/.test(f.education.graduation_year), 'education.graduation_year', 'Enter the year, like 2024.');
-    need(f.education.score !== '', 'education.score', 'Enter your CGPA or percentage.');
-    need(f.education.tenth_percentage !== '', 'education.tenth_percentage', 'Enter your 10th percentage.');
-    need(f.education.twelfth_percentage !== '', 'education.twelfth_percentage', 'Enter your 12th percentage.');
-  }
-  if (step === 2) {
-    need(f.experience.total_years !== '', 'experience.total_years', 'Enter your total experience in years (0 for freshers).');
-    if (f.experience.status === 'experienced')
-      need(f.experience.roles.length > 0, 'experience.roles', 'Add at least one role, or choose fresher.');
-  }
-  if (step === 3) {
-    need(f.compensation.current_ctc_lpa !== '', 'compensation.current_ctc_lpa', 'Enter your current CTC (0 if you are a fresher).');
-    need(f.compensation.expected_ctc_lpa !== '', 'compensation.expected_ctc_lpa', 'Enter your expected CTC.');
-    need(f.compensation.notice_period !== '', 'compensation.notice_period', 'Choose your notice period.');
-    need(Boolean(f.compensation.earliest_joining), 'compensation.earliest_joining', 'Pick your earliest joining date.');
-  }
-  if (step === 4) {
-    for (const q of ctx.job.screening_questions) {
-      if (q.required) need(Boolean(f.answers[q.id]?.trim()), `answers.${q.id}`, 'Answer this question.');
+  for (const field of APPLY_SCHEMA.fields) {
+    if (field.step !== step || !field.required) continue;
+    if (field.only_if && Object.entries(field.only_if).some(([k, want]) => valueAt(f, k) !== want)) continue;
+    if (field.key === 'answers.*') {
+      for (const q of ctx.job.screening_questions) {
+        if (q.required && !f.answers[q.id]?.trim()) e[`answers.${q.id}`] = field.error;
+      }
+      continue;
     }
-  }
-  if (step === 5 && !f.use_profile_resume) {
-    const { errors } = validate(resumeSchema, { resume: file ?? undefined });
-    if (errors.resume) e.resume = errors.resume;
-  }
-  if (step === 6) {
-    need(f.declarations.info_true, 'declarations.info_true', 'Confirm that the information is true.');
-    need(f.declarations.accept_terms, 'declarations.accept_terms', 'Accept the Terms and Conditions and the Privacy Policy.');
+    if (field.kind === 'resume') {
+      if (!f.use_profile_resume) {
+        const { errors } = validate(resumeSchema, { resume: file ?? undefined });
+        if (errors.resume) e.resume = errors.resume;
+      }
+      continue;
+    }
+    if (!isFilled(field, valueAt(f, field.key))) e[field.key] = field.error;
   }
   return e;
 }

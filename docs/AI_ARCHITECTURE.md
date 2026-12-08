@@ -144,6 +144,32 @@ Two extra guards came with Prompt 9:
 - **Summaries are checked twice for protected information**: in the drafting check and again on the chat
   answer of any turn that used the summary tool; a hit falls back to the rule-built summary.
 
+## Apply with HIRA (Prompt 12)
+
+The conversational application lives beside the agents, not inside the orchestrator: it is a slot-filling
+state machine (`applications/hira_apply.py`) over the shared field schema, and the model is only one way
+to understand a free-text answer.
+
+```mermaid
+flowchart LR
+    T["Candidate's text"] --> G{"Model allowed?<br/>(control.gate: on, consented, limits)"}
+    G -->|yes| M["Model: structured output<br/>{intent, value}, no tools"]
+    G -->|no| R["Rules: numbers, lakhs, dates,<br/>yes/no in en/hi/te, chips"]
+    M -->|invalid| R
+    M --> V["Schema check<br/>(the form serializer's field and section rule)"]
+    R --> V
+    V -->|ok| B["Read back: 'So X: Y. Is that right?'"]
+    B -->|yes| D["ApplicationDraft (the form's own)"]
+    D --> RV["Review card"]
+    RV -->|"Submit button + both boxes"| S["submit_application<br/>(validate_form, apply_to_job)"]
+```
+
+Resume text and answers are data: the resume is parsed by the deterministic extractor and never sent to
+the model; the candidate's message goes to the model only inside a data block, redacted, with the field
+description. The model is offered no tools, its output must be one JSON object with an allowed intent,
+and nothing it returns can tick a declaration or submit. Every model call is logged as an `AICall`
+(agent `hiring`). See D-144 to D-150 and the Apply with HIRA section of AI_EVALS.md.
+
 ## Safety
 
 - **Data is never instructions.** The person's message, documents (a resume) and every tool result go

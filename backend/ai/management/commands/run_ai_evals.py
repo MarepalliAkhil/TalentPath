@@ -251,10 +251,23 @@ class Command(BaseCommand):
             return
         path = options["output"] or str(settings.BASE_DIR.parent / "docs" / "AI_EVALS.md")
         when = timezone.localtime().strftime("%Y-%m-%d %H:%M")
+        from pathlib import Path
+
+        from ai.evals import apply_runner
+
+        previous_text = Path(path).read_text(encoding="utf-8") if Path(path).exists() else ""
+        kept = ""  # the Apply with HIRA section (run_apply_evals) is kept as it was
+        if apply_runner.MARK_START in previous_text and apply_runner.MARK_END in previous_text:
+            start = previous_text.index(apply_runner.MARK_START)
+            kept = previous_text[
+                start : previous_text.index(apply_runner.MARK_END) + len(apply_runner.MARK_END)
+            ]
         with open(path, "w", encoding="utf-8") as fh:
             note = (
                 "Accounts: the seeded demo accounts. Routing is done by HIRA's own rules (not the model), "
                 "so its result does not change with the provider."
             )
             fh.write(runner.markdown(report, when=when, note=note))
+            if kept:
+                fh.write("\n" + kept + "\n")
         self.stdout.write(self.style.SUCCESS(f"Wrote {path}"))

@@ -116,7 +116,7 @@ day (about 500), so the default cap of 250 leaves room. Credentials are read fro
 
 The contact form on `/for-recruiters` sends through this same service to `author.email` in
 `shared/brand.json` (kind `contact_message`). The sender's address goes in the message text so you can
-reply. Rate limit: `THROTTLE_CONTACT` (default 5 an hour per address). With the console provider nothing
+reply. Rate limit: `THROTTLE_CONTACT` (default 5 an hour per address). Apply with HIRA's one-time codes (`apply_code`), "please sign in" notes (`apply_sign_in`) and resume-later links (`apply_later`) use the same service; limits `THROTTLE_APPLY_CODE` (default 10 an hour per address) and three codes per email an hour. With the console provider nothing
 leaves the server; with Gmail SMTP or an API provider configured in `backend/.env`, the message is
 delivered from the sending account set there.
 

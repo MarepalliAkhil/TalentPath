@@ -24,7 +24,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** Application form answers (D-83), shown beside the score and never part of it. */
-function CandidateDetailsSection({ details }: { details: CandidateDetails }) {
+function CandidateDetailsSection({ details, sourceLabel }: { details: CandidateDetails; sourceLabel?: string }) {
   const c = details.compensation;
   const lpa = (v: string | null) => (v === null || v === undefined || v === '' ? '—' : `${v} LPA`);
   return (
@@ -98,6 +98,21 @@ function CandidateDetailsSection({ details }: { details: CandidateDetails }) {
           </ul>
         </div>
       )}
+      {details.knockout && details.knockout.length > 0 && (
+        <div className="mt-3">
+          <p className="text-sm font-semibold text-ink">Knock-out rules</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {details.knockout.map((k) => (
+              <li key={k.question}>
+                <span className="text-muted">{k.question}</span>{' '}
+                <span className={`font-medium ${k.met ? 'text-success' : 'text-danger'}`}>{k.met ? 'Met' : 'Not met'}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-muted">Your rule, checked on the answers. Nothing happens automatically: you decide.</p>
+        </div>
+      )}
+      {sourceLabel && <p className="mt-3 text-xs text-muted">{sourceLabel}.</p>}
       {details.blind && (
         <p className="mt-3 text-xs text-muted">Personal details, college and links stay hidden until identity is revealed.</p>
       )}
@@ -301,7 +316,12 @@ export function ApplicationDrawer({ id, onClose }: { id: string; jobId?: string;
             </>
           )}
 
-          {app.candidate_details && <CandidateDetailsSection details={app.candidate_details} />}
+          {app.candidate_details && (
+            <CandidateDetailsSection
+              details={app.candidate_details}
+              sourceLabel={app.source === 'hira_chat' ? app.source_label : undefined}
+            />
+          )}
 
           {app.evidence && app.evidence.length > 0 && (
             <Section title="Skill evidence">

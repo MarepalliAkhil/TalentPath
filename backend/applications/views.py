@@ -1,7 +1,6 @@
 import json
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -12,7 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from accounts.models import Role, User
 from core.audit import audit
 from core.confirm import require_confirm
-from core.demo import check_demo_upload, deny_demo
+from core.demo import deny_demo
 from core.utils import IgnoreClientContentNegotiation, paginate
 from core.views import PolicyAPIView
 from files.storage import read_file
@@ -22,7 +21,7 @@ from matching.services import ensure_fresh, fit_dict
 from org.taxonomy import resolve_skill
 
 from .blind import is_blind, redacted_text, reveal
-from .form import NOTICE_PERIODS, QUALIFICATIONS, TERMS_VERSION, staff_view, validate_form
+from .form import NOTICE_PERIODS, QUALIFICATIONS, TERMS_VERSION, staff_view
 from .models import Application, ApplicationDraft, ApplicationForm, ApplicationNote, NoteKind, RejectionReason
 from .models import ApplicationStatus as S
 from .pipeline import (
@@ -38,7 +37,6 @@ from .pipeline import (
 from .services import (
     CANDIDATE_STATUS_WORDS,
     add_note,
-    apply_to_job,
     bulk_move,
     move_application,
     visible_applications,
@@ -240,39 +238,21 @@ class ApplicationListCreateView(PolicyAPIView):
         if not slug:
             return Response({"job": ["Choose a job."]}, status=status.HTTP_400_BAD_REQUEST)
         job = get_object_or_404(Job.objects.public(), slug=slug)
-        form = validate_form(request.data.get("form", ""), user=request.user, job=job)
         upload = request.FILES.get("resume")
-        if upload is not None:
-            if upload.size > settings.RESUME_MAX_BYTES:
-                return Response({"resume": ["Resumes must be 5 MB or smaller."]}, status=400)
-            data, filename = upload.read(settings.RESUME_MAX_BYTES + 1), upload.name
-            check_demo_upload(request.user, len(data))
-        elif form["use_profile_resume"]:
-            from growth.models import CareerProfile
-
-            career = CareerProfile.objects.filter(user=request.user).select_related("resume_file").first()
-            if career is None or career.resume_file is None:
-                return Response({"resume": ["Upload a resume: your profile has none."]}, status=400)
-            data, filename = read_file(career.resume_file), career.resume_filename or "resume.pdf"
-        else:
-            return Response(
-                {"resume": ["Attach your resume (PDF or DOCX) or use the one on your profile."]}, status=400
-            )
+        if upload is not None and upload.size > settings.RESUME_MAX_BYTES:
+            return Response({"resume": ["Resumes must be 5 MB or smaller."]}, status=400)
         source = str(request.data.get("source") or "career_site")
-        if source not in ("career_site", "referral", "job_board"):
+        if source not in ("career_site", "referral", "job_board"):  # "hira_chat" only through the chat
             return Response({"source": ["Choose career site, referral or job board."]}, status=400)
-        with transaction.atomic():
-            application = apply_to_job(
-                candidate=request.user,
-                job=job,
-                filename=filename,
-                data=data,
-                cover_note=form["cover_letter"],
-                source=source,
-                form=form,
-            )
-            ApplicationDraft.objects.filter(candidate=request.user, job=job).delete()
-        audit(request, "applications.create", target=application, job=str(job.id), terms=TERMS_VERSION)
+        from .submit import submit_application
+
+        application = submit_application(
+            request,
+            job=job,
+            raw_form=request.data.get("form", ""),
+            upload=(upload.read(settings.RESUME_MAX_BYTES + 1), upload.name) if upload is not None else None,
+            source=source,
+        )
         return Response(candidate_application_dict(application, detail=True), status=201)
 
 
@@ -356,6 +336,9 @@ class ApplicationDraftView(PolicyAPIView):
     def get(self, request, slug):
         job = self._job(slug)
         draft = ApplicationDraft.objects.filter(candidate=request.user, job=job).first()
+        from .submit import note_start
+
+        note_start(request.user, job, "form")
         return Response(form_context(request.user, job, draft))
 
     def put(self, request, slug):
@@ -370,6 +353,11 @@ class ApplicationDraftView(PolicyAPIView):
         draft, _ = ApplicationDraft.objects.update_or_create(
             candidate=request.user, job=job, defaults={"data": text, "step": step}
         )
+        from . import schema
+        from .submit import note_start
+
+        steps = schema.load()["steps"]
+        note_start(request.user, job, "form", steps[min(step, len(steps) - 1)])
         return Response({"saved_at": draft.updated_at.isoformat(), "step": draft.step})
 
     def delete(self, request, slug):

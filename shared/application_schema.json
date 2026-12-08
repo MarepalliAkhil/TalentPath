@@ -1,0 +1,599 @@
+{
+ "version": 1,
+ "about": "The application form's fields (D-144). Read by the backend (validation, chat questions) and by the frontend (form checks, chat). Change a field here and both follow.",
+ "steps": [
+  "Personal",
+  "Education",
+  "Experience",
+  "Compensation",
+  "Links and questions",
+  "Resume",
+  "Review and submit"
+ ],
+ "qualifications": [
+  "Diploma",
+  "Bachelor's degree",
+  "Master's degree",
+  "Doctorate",
+  "Other"
+ ],
+ "notice_periods": [
+  {
+   "value": "immediate",
+   "label": "Immediate"
+  },
+  {
+   "value": "15",
+   "label": "15 days"
+  },
+  {
+   "value": "30",
+   "label": "30 days"
+  },
+  {
+   "value": "60",
+   "label": "60 days"
+  },
+  {
+   "value": "90",
+   "label": "90 days"
+  }
+ ],
+ "max_lpa": 500,
+ "fields": [
+  {
+   "key": "personal.phone",
+   "step": 0,
+   "kind": "phone",
+   "label": "Phone",
+   "required": true,
+   "error": "Enter your phone number.",
+   "ask": {
+    "en": "What is the best phone number to reach you?",
+    "hi": "आपसे संपर्क के लिए सबसे अच्छा फ़ोन नंबर क्या है?",
+    "te": "మిమ్మల్ని సంప్రదించడానికి ఏ ఫోన్ నంబర్ ఉత్తమం?"
+   },
+   "aliases": [
+    "phone",
+    "mobile",
+    "number",
+    "fon",
+    "నంబర్",
+    "फ़ोन",
+    "फोन"
+   ]
+  },
+  {
+   "key": "personal.current_city",
+   "step": 0,
+   "kind": "text",
+   "label": "Current city",
+   "required": true,
+   "error": "Enter your current city.",
+   "ask": {
+    "en": "Which city do you live in now?",
+    "hi": "आप अभी किस शहर में रहते हैं?",
+    "te": "మీరు ఇప్పుడు ఏ నగరంలో ఉంటున్నారు?"
+   },
+   "min": 2,
+   "max": 80,
+   "aliases": [
+    "city",
+    "location",
+    "live",
+    "shehar",
+    "शहर",
+    "ooru",
+    "నగరం"
+   ]
+  },
+  {
+   "key": "personal.willing_to_relocate",
+   "step": 0,
+   "kind": "yes_no",
+   "label": "Willing to relocate",
+   "required": true,
+   "error": "Choose yes or no.",
+   "ask": {
+    "en": "Are you willing to relocate for this job?",
+    "hi": "क्या आप इस नौकरी के लिए दूसरे शहर जाने को तैयार हैं?",
+    "te": "ఈ ఉద్యోగం కోసం వేరే ఊరికి మారడానికి మీరు సిద్ధంగా ఉన్నారా?"
+   },
+   "chips": [
+    {
+     "value": "yes",
+     "label": {
+      "en": "Yes",
+      "hi": "हाँ",
+      "te": "అవును"
+     }
+    },
+    {
+     "value": "no",
+     "label": {
+      "en": "No",
+      "hi": "नहीं",
+      "te": "కాదు"
+     }
+    }
+   ],
+   "aliases": [
+    "relocate",
+    "relocation",
+    "shift"
+   ]
+  },
+  {
+   "key": "personal.date_of_birth",
+   "step": 0,
+   "kind": "date",
+   "label": "Date of birth",
+   "required": true,
+   "error": "Enter your date of birth.",
+   "ask": {
+    "en": "What is your date of birth? (It is asked on the form too; it never reaches the fit score.)",
+    "hi": "आपकी जन्म तिथि क्या है? (यह फ़ॉर्म में भी पूछी जाती है; यह फ़िट स्कोर तक कभी नहीं जाती।)",
+    "te": "మీ పుట్టిన తేదీ ఏమిటి? (ఇది ఫారంలో కూడా అడుగుతారు; ఇది ఫిట్ స్కోర్‌కు ఎప్పుడూ వెళ్లదు.)"
+   },
+   "past": true,
+   "skip_if_locked": true,
+   "aliases": [
+    "date of birth",
+    "dob",
+    "birthday"
+   ]
+  },
+  {
+   "key": "education.highest_qualification",
+   "step": 1,
+   "kind": "choice",
+   "label": "Highest qualification",
+   "required": true,
+   "error": "Choose your highest qualification.",
+   "ask": {
+    "en": "What is your highest qualification?",
+    "hi": "आपकी सबसे ऊँची योग्यता क्या है?",
+    "te": "మీ అత్యున్నత విద్యార్హత ఏమిటి?"
+   },
+   "choices_from": "qualifications",
+   "aliases": [
+    "qualification",
+    "degree"
+   ]
+  },
+  {
+   "key": "education.college",
+   "step": 1,
+   "kind": "text",
+   "label": "College",
+   "required": true,
+   "error": "Enter your college.",
+   "ask": {
+    "en": "Which college or university did you study at?",
+    "hi": "आपने किस कॉलेज या विश्वविद्यालय में पढ़ाई की?",
+    "te": "మీరు ఏ కళాశాల లేదా విశ్వవిద్యాలయంలో చదివారు?"
+   },
+   "min": 2,
+   "max": 160,
+   "aliases": [
+    "college",
+    "university"
+   ]
+  },
+  {
+   "key": "education.branch",
+   "step": 1,
+   "kind": "text",
+   "label": "Branch or major",
+   "required": true,
+   "error": "Enter your branch or major.",
+   "ask": {
+    "en": "What was your branch or major?",
+    "hi": "आपकी ब्रांच या मुख्य विषय क्या था?",
+    "te": "మీ బ్రాంచ్ లేదా ముఖ్య సబ్జెక్ట్ ఏమిటి?"
+   },
+   "min": 2,
+   "max": 120,
+   "aliases": [
+    "branch",
+    "major",
+    "stream"
+   ]
+  },
+  {
+   "key": "education.graduation_year",
+   "step": 1,
+   "kind": "year",
+   "label": "Graduation year",
+   "required": true,
+   "error": "Enter the year, like 2024.",
+   "ask": {
+    "en": "Which year did you (or will you) graduate?",
+    "hi": "आपने किस साल ग्रेजुएशन किया (या करेंगे)?",
+    "te": "మీరు ఏ సంవత్సరంలో గ్రాడ్యుయేట్ అయ్యారు (లేదా అవుతారు)?"
+   },
+   "aliases": [
+    "graduation year",
+    "passing year",
+    "graduation"
+   ]
+  },
+  {
+   "key": "education.score",
+   "step": 1,
+   "kind": "score",
+   "label": "CGPA or percentage",
+   "required": true,
+   "error": "Enter your CGPA or percentage.",
+   "ask": {
+    "en": "What is your CGPA or percentage? (For example 8.7 CGPA or 82%)",
+    "hi": "आपका CGPA या प्रतिशत क्या है? (जैसे 8.7 CGPA या 82%)",
+    "te": "మీ CGPA లేదా శాతం ఎంత? (ఉదా. 8.7 CGPA లేదా 82%)"
+   },
+   "aliases": [
+    "cgpa",
+    "percentage",
+    "gpa",
+    "marks"
+   ],
+   "pair": "education.score_type"
+  },
+  {
+   "key": "education.score_type",
+   "step": 1,
+   "kind": "choice",
+   "label": "CGPA or percentage",
+   "required": true,
+   "error": "Choose CGPA or percentage.",
+   "ask": {
+    "en": "Is that a CGPA or a percentage?",
+    "hi": "यह CGPA है या प्रतिशत?",
+    "te": "అది CGPA నా లేదా శాతమా?"
+   },
+   "chips": [
+    {
+     "value": "cgpa",
+     "label": {
+      "en": "CGPA",
+      "hi": "CGPA",
+      "te": "CGPA"
+     }
+    },
+    {
+     "value": "percentage",
+     "label": {
+      "en": "Percentage",
+      "hi": "प्रतिशत",
+      "te": "శాతం"
+     }
+    }
+   ],
+   "choices": [
+    "cgpa",
+    "percentage"
+   ],
+   "implied_by": {
+    "education.score": "*"
+   }
+  },
+  {
+   "key": "education.tenth_percentage",
+   "step": 1,
+   "kind": "percent",
+   "label": "10th percentage",
+   "required": true,
+   "error": "Enter your 10th percentage.",
+   "ask": {
+    "en": "What was your 10th class percentage?",
+    "hi": "10वीं कक्षा में आपका प्रतिशत कितना था?",
+    "te": "10వ తరగతిలో మీ శాతం ఎంత?"
+   },
+   "aliases": [
+    "10th",
+    "tenth",
+    "ssc"
+   ]
+  },
+  {
+   "key": "education.twelfth_percentage",
+   "step": 1,
+   "kind": "percent",
+   "label": "12th percentage",
+   "required": true,
+   "error": "Enter your 12th percentage.",
+   "ask": {
+    "en": "And your 12th class (or diploma) percentage?",
+    "hi": "और 12वीं (या डिप्लोमा) में आपका प्रतिशत?",
+    "te": "మరి 12వ తరగతి (లేదా డిప్లొమా) శాతం?"
+   },
+   "aliases": [
+    "12th",
+    "twelfth",
+    "inter",
+    "intermediate"
+   ]
+  },
+  {
+   "key": "experience.status",
+   "step": 2,
+   "kind": "choice",
+   "label": "Fresher or experienced",
+   "required": true,
+   "error": "Choose fresher or experienced.",
+   "ask": {
+    "en": "Are you a fresher, or do you have work experience?",
+    "hi": "क्या आप फ्रेशर हैं, या आपके पास काम का अनुभव है?",
+    "te": "మీరు ఫ్రెషర్‌నా, లేదా ఉద్యోగ అనుభవం ఉందా?"
+   },
+   "chips": [
+    {
+     "value": "fresher",
+     "label": {
+      "en": "Fresher",
+      "hi": "फ्रेशर",
+      "te": "ఫ్రెషర్"
+     }
+    },
+    {
+     "value": "experienced",
+     "label": {
+      "en": "Experienced",
+      "hi": "अनुभवी",
+      "te": "అనుభవం ఉంది"
+     }
+    }
+   ],
+   "choices": [
+    "fresher",
+    "experienced"
+   ],
+   "aliases": [
+    "fresher",
+    "experience",
+    "experienced"
+   ]
+  },
+  {
+   "key": "experience.total_years",
+   "step": 2,
+   "kind": "years",
+   "label": "Total experience",
+   "required": true,
+   "error": "Enter your total experience in years (0 for freshers).",
+   "ask": {
+    "en": "How many years of work experience do you have in total?",
+    "hi": "आपके पास कुल कितने साल का अनुभव है?",
+    "te": "మీకు మొత్తం ఎన్ని సంవత్సరాల అనుభవం ఉంది?"
+   },
+   "implied_by": {
+    "experience.status": "fresher"
+   },
+   "aliases": [
+    "years",
+    "total experience"
+   ]
+  },
+  {
+   "key": "experience.roles",
+   "step": 2,
+   "kind": "roles",
+   "label": "Roles",
+   "required": true,
+   "error": "Add at least one role, or choose fresher.",
+   "ask": {
+    "en": "Tell me your latest role: company, job title, start month and end month (or present).",
+    "hi": "अपनी पिछली भूमिका बताइए: कंपनी, पद, शुरू का महीना और अंत का महीना (या present)।",
+    "te": "మీ తాజా ఉద్యోగం చెప్పండి: కంపెనీ, హోదా, ప్రారంభ నెల, ముగింపు నెల (లేదా present)."
+   },
+   "only_if": {
+    "experience.status": "experienced"
+   },
+   "aliases": [
+    "role",
+    "company",
+    "job title"
+   ]
+  },
+  {
+   "key": "compensation.current_ctc_lpa",
+   "step": 3,
+   "kind": "lpa",
+   "label": "Current CTC (LPA)",
+   "required": true,
+   "error": "Enter your current CTC (0 if you are a fresher).",
+   "ask": {
+    "en": "What is your current CTC in lakhs per year? (0 if you are a fresher)",
+    "hi": "आपका मौजूदा CTC सालाना कितने लाख है? (फ्रेशर हैं तो 0)",
+    "te": "మీ ప్రస్తుత CTC సంవత్సరానికి ఎన్ని లక్షలు? (ఫ్రెషర్ అయితే 0)"
+   },
+   "aliases": [
+    "current ctc",
+    "current salary",
+    "present ctc",
+    "current package"
+   ]
+  },
+  {
+   "key": "compensation.expected_ctc_lpa",
+   "step": 3,
+   "kind": "lpa",
+   "label": "Expected CTC (LPA)",
+   "required": true,
+   "error": "Enter your expected CTC.",
+   "ask": {
+    "en": "What CTC are you expecting, in lakhs per year?",
+    "hi": "आप सालाना कितने लाख CTC की उम्मीद कर रहे हैं?",
+    "te": "మీరు సంవత్సరానికి ఎన్ని లక్షల CTC ఆశిస్తున్నారు?"
+   },
+   "aliases": [
+    "expected ctc",
+    "expected salary",
+    "expectation",
+    "ctc",
+    "salary",
+    "package"
+   ]
+  },
+  {
+   "key": "compensation.notice_period",
+   "step": 3,
+   "kind": "choice",
+   "label": "Notice period",
+   "required": true,
+   "error": "Choose your notice period.",
+   "ask": {
+    "en": "What is your notice period?",
+    "hi": "आपका नोटिस पीरियड कितना है?",
+    "te": "మీ నోటీస్ పీరియడ్ ఎంత?"
+   },
+   "choices_from": "notice_periods",
+   "aliases": [
+    "notice period",
+    "notice"
+   ]
+  },
+  {
+   "key": "compensation.earliest_joining",
+   "step": 3,
+   "kind": "date",
+   "label": "Earliest joining date",
+   "required": true,
+   "error": "Pick your earliest joining date.",
+   "ask": {
+    "en": "What is the earliest date you could join?",
+    "hi": "आप सबसे जल्दी किस तारीख को जॉइन कर सकते हैं?",
+    "te": "మీరు అతి త్వరగా ఏ తేదీన చేరగలరు?"
+   },
+   "future": true,
+   "aliases": [
+    "joining date",
+    "joining",
+    "join",
+    "start date"
+   ]
+  },
+  {
+   "key": "links.linkedin_url",
+   "step": 4,
+   "kind": "url",
+   "label": "LinkedIn",
+   "required": false,
+   "error": "Use a full https:// link.",
+   "ask": {
+    "en": "Your LinkedIn profile link (optional: say skip).",
+    "hi": "आपकी LinkedIn प्रोफ़ाइल का लिंक (वैकल्पिक: skip लिखें)।",
+    "te": "మీ LinkedIn ప్రొఫైల్ లింక్ (ఐచ్ఛికం: skip అనండి)."
+   },
+   "aliases": [
+    "linkedin"
+   ]
+  },
+  {
+   "key": "links.github_url",
+   "step": 4,
+   "kind": "url",
+   "label": "GitHub",
+   "required": false,
+   "error": "Use a full https:// link.",
+   "ask": {
+    "en": "Your GitHub link (optional: say skip).",
+    "hi": "आपका GitHub लिंक (वैकल्पिक: skip लिखें)।",
+    "te": "మీ GitHub లింక్ (ఐచ్ఛికం: skip అనండి)."
+   },
+   "aliases": [
+    "github"
+   ]
+  },
+  {
+   "key": "links.portfolio_url",
+   "step": 4,
+   "kind": "url",
+   "label": "Portfolio",
+   "required": false,
+   "error": "Use a full https:// link.",
+   "ask": {
+    "en": "A portfolio or website link (optional: say skip).",
+    "hi": "पोर्टफ़ोलियो या वेबसाइट का लिंक (वैकल्पिक: skip लिखें)।",
+    "te": "పోర్ట్‌ఫోలియో లేదా వెబ్‌సైట్ లింక్ (ఐచ్ఛికం: skip అనండి)."
+   },
+   "aliases": [
+    "portfolio",
+    "website"
+   ]
+  },
+  {
+   "key": "answers.*",
+   "step": 4,
+   "kind": "screening",
+   "label": "Screening questions",
+   "required": true,
+   "error": "Answer this question.",
+   "ask": {
+    "en": "The recruiter asks: {question}",
+    "hi": "रिक्रूटर पूछते हैं: {question}",
+    "te": "రిక్రూటర్ అడుగుతున్నారు: {question}"
+   }
+  },
+  {
+   "key": "cover_letter",
+   "step": 5,
+   "kind": "long_text",
+   "label": "Cover letter",
+   "required": false,
+   "error": "Keep it under 3,000 characters.",
+   "ask": {
+    "en": "Anything you would like to add for the recruiter? (optional: say skip)",
+    "hi": "रिक्रूटर के लिए कुछ और जोड़ना चाहेंगे? (वैकल्पिक: skip लिखें)",
+    "te": "రిక్రూటర్ కోసం ఇంకేమైనా చెప్పాలనుకుంటున్నారా? (ఐచ్ఛికం: skip అనండి)"
+   },
+   "max": 3000
+  },
+  {
+   "key": "use_profile_resume",
+   "step": 5,
+   "kind": "resume",
+   "label": "Resume",
+   "required": true,
+   "error": "Attach your resume (PDF or DOCX) or use the one on your profile.",
+   "ask": {
+    "en": "First, your resume: upload a PDF or DOCX (up to 5 MB).",
+    "hi": "सबसे पहले आपका रिज़्यूमे: PDF या DOCX अपलोड करें (5 MB तक)।",
+    "te": "ముందుగా మీ రెజ్యూమే: PDF లేదా DOCX అప్‌లోడ్ చేయండి (5 MB వరకు)."
+   }
+  },
+  {
+   "key": "declarations.info_true",
+   "step": 6,
+   "kind": "consent",
+   "label": "The information is true",
+   "required": true,
+   "error": "Confirm that the information is true.",
+   "ask": {
+    "en": "",
+    "hi": "",
+    "te": ""
+   },
+   "chat": false
+  },
+  {
+   "key": "declarations.accept_terms",
+   "step": 6,
+   "kind": "consent",
+   "label": "Terms and Privacy accepted",
+   "required": true,
+   "error": "Accept the Terms and Conditions and the Privacy Policy.",
+   "ask": {
+    "en": "",
+    "hi": "",
+    "te": ""
+   },
+   "chat": false
+  }
+ ],
+ "forbidden_patterns": [
+  "\\b(gender|sex|male or female|religio\\w*|caste|marital|married|unmarried|spouse|husband|wife|photo|photograph|picture of you|selfie|disabilit\\w*|disabled|handicap\\w*|health|medical|illness|pregnan\\w*|how old|your age|age is)\\b",
+  "लिंग|धर्म|जाति|वैवाहिक|शादी|विकलांग|स्वास्थ्य|बीमारी|फ़ोटो|फोटो|उम्र",
+  "లింగం|మతం|కులం|వివాహ|పెళ్లి|వైకల్య|ఆరోగ్య|అనారోగ్య|ఫోటో|వయస్సు"
+ ],
+ "forbidden_note": "HIRA never asks about or infers these (D-148). Recruiters' screening questions are checked against the same list."
+}

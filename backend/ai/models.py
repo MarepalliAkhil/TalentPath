@@ -137,7 +137,7 @@ class AIProposal(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_proposals")
     tool = models.CharField(max_length=60)
     args = EncryptedTextField(default="{}")
-    summary = models.CharField(max_length=300)
+    summary = models.TextField()  # the whole card text the person confirms (an email body can be long)
     status = models.CharField(max_length=10, default=ProposalStatus.PENDING)
     result = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

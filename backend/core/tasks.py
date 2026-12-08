@@ -37,6 +37,7 @@ def run_nightly(now=None, *, demo_reset: str = "inline") -> dict:
     cron-job.org's 30-second limit while the reseed finishes in a thread)."""
     from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
+    from applications import hira_apply
     from hr import attendance, compliance, leave
     from interviews.timeutil import today_ist
     from notifications.models import EmailOutbox
@@ -56,6 +57,7 @@ def run_nightly(now=None, *, demo_reset: str = "inline") -> dict:
         "leave_credited": leave.run_accruals(today),
         "missing_checkouts": attendance.mark_missing_checkouts(now),
         "onboarding_reminders": compliance.send_onboarding_reminders(now),
+        **hira_apply.purge(now),  # D-145: chat transcripts after 90 days, drafts after 14
     }
     # Last, because it rebuilds the demo data (only when DEMO_MODE is on; only *.example data).
     if demo_reset == "background":

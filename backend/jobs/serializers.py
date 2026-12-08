@@ -139,12 +139,49 @@ def clean_screening_questions(value) -> list[dict]:
             raise serializers.ValidationError(f"Question {n}: write 5 to 200 characters.")
         if kind not in QUESTION_KINDS:
             raise serializers.ValidationError(f"Question {n}: the kind must be yes/no, number or short text.")
+        from applications.hira_apply import forbidden
+
+        if forbidden(text):  # D-148: the same list HIRA never asks about
+            raise serializers.ValidationError(
+                f"Question {n}: screening questions cannot ask about gender, age, religion, caste, marital "
+                "status, a photo, disability or health."
+            )
         qid = str(item.get("id") or "")
         if not re.fullmatch(r"q[0-9]{1,3}", qid) or qid in used:
             qid = next(f"q{i}" for i in range(1, 100) if f"q{i}" not in used)
         used.add(qid)
-        out.append({"id": qid, "text": text, "kind": kind, "required": bool(item.get("required", True))})
+        question = {"id": qid, "text": text, "kind": kind, "required": bool(item.get("required", True))}
+        rule = _knockout(item.get("knockout"), kind, n)
+        if rule:
+            question["knockout"] = rule
+        out.append(question)
     return out
+
+
+def _knockout(raw, kind: str, n: int) -> dict | None:
+    """An optional knock-out rule (D-146): the answer a yes/no question needs, or a number's minimum or
+    maximum. Evaluated by rules at submission and shown to the recruiter; never acted on automatically."""
+    if not raw:
+        return None
+    if not isinstance(raw, dict):
+        raise serializers.ValidationError(f"Question {n}: the knock-out rule is not valid.")
+    if kind == "yes_no":
+        expect = str(raw.get("expect") or "")
+        if expect not in ("yes", "no"):
+            raise serializers.ValidationError(f"Question {n}: a yes/no knock-out needs the answer yes or no.")
+        return {"expect": expect}
+    if kind == "number":
+        rule = {}
+        for key in ("min", "max"):
+            if raw.get(key) not in (None, ""):
+                try:
+                    rule[key] = float(raw[key])
+                except (TypeError, ValueError) as exc:
+                    raise serializers.ValidationError(f"Question {n}: the {key} must be a number.") from exc
+        if "min" in rule and "max" in rule and rule["min"] > rule["max"]:
+            raise serializers.ValidationError(f"Question {n}: the minimum is above the maximum.")
+        return rule or None
+    raise serializers.ValidationError(f"Question {n}: short-text questions cannot have a knock-out rule.")
 
 
 def company_dict(company, detail: bool = False) -> dict | None:

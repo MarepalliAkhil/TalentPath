@@ -623,7 +623,9 @@ def hr_decide(run: PayrollRun, user, *, approve: bool, note: str = "", request=N
     if not is_hr(user):
         raise NotYourPayroll("Only HR approves payroll.")
     with transaction.atomic():
-        run = PayrollRun.objects.select_for_update().select_related("manager__user").get(pk=run.pk)
+        run = (
+            PayrollRun.objects.select_for_update(of=("self",)).select_related("manager__user").get(pk=run.pk)
+        )
         if run.status != RunStatus.SUBMITTED:
             raise ValidationError({"detail": "This payroll is not waiting for HR."})
         if run.lines.filter(employee__user=user).exists():
