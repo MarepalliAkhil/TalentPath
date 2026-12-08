@@ -1,10 +1,19 @@
 from django.urls import path
 
-from . import pipeline_views, views, worktime_views
+from . import people_views, pipeline_views, views, worktime_views
 
 urlpatterns = [
     path("hr/pipeline", pipeline_views.HrPipelineView.as_view(), name="hr-pipeline"),
     path("hr/pipeline/<uuid:pk>", pipeline_views.HrCandidateView.as_view(), name="hr-candidate"),
+    path(
+        "hr/pipeline/<uuid:pk>/document-check",
+        pipeline_views.DocumentCheckView.as_view(),
+        name="hr-document-check",
+    ),
+    path("hr/compliance", people_views.ComplianceView.as_view(), name="hr-compliance"),
+    path("hr/tickets", people_views.MyTicketsView.as_view(), name="hr-tickets"),
+    path("hr/tickets/all", people_views.AllTicketsView.as_view(), name="hr-tickets-all"),
+    path("hr/tickets/<uuid:pk>/answer", people_views.AnswerTicketView.as_view(), name="hr-ticket-answer"),
     path("applications/<uuid:pk>/hr-outcome", pipeline_views.HrOutcomeView.as_view(), name="hr-outcome"),
     path(
         "applications/<uuid:pk>/onboarding/complete",

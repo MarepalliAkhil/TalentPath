@@ -137,10 +137,40 @@ def update_draft(offer, actor, payload: dict, request=None) -> Offer:
         "expires_on": payload.get("expires_on") or offer.expires_on.isoformat(),
     }
     data, expires = clean_terms(offer.application, merged, today=today)
+    data.update({k: offer.data[k] for k in LETTER_KEYS if offer.data.get(k)})  # HR's letter text stays
     offer.data, offer.expires_on = data, expires
     offer.status, offer.approval_step = OfferStatus.DRAFT, ApprovalStep.NONE
     offer.save()
     audit(request, "offers.updated", actor=actor, target=offer)
+    return offer
+
+
+# Prompt 10: the only free text in the offer letter. Everything else (terms, pay, validity, the legal
+# closing) is the fixed template filled from the offer record.
+LETTER_KEYS = ("welcome_paragraph", "role_summary")
+LETTER_TEXT_MAX = 500
+
+
+def set_letter_text(offer, actor, *, welcome: str, role_summary: str, request=None) -> Offer:
+    """HR saves the welcome paragraph and role summary (drafted by HIRA or written by hand) on a draft."""
+    if offer.status not in (OfferStatus.DRAFT, OfferStatus.REJECTED):
+        raise ValidationError({"status": "Letter text can be changed only on a draft offer."})
+    welcome, role_summary = (welcome or "").strip(), (role_summary or "").strip()
+    errors = {}
+    for key, value in (("welcome_paragraph", welcome), ("role_summary", role_summary)):
+        if len(value) > LETTER_TEXT_MAX:
+            errors[key] = f"Keep it under {LETTER_TEXT_MAX} characters."
+        if re.search(
+            r"(?:rs\.?|inr|₹|lakh|lpa|ctc|salary|bonus)\s*\d|\d[\d,]*\s*(?:rs|inr|lakh|lpa)", value, re.I
+        ):
+            errors[key] = "Pay belongs in the offer terms, not in the letter text."
+    if errors:
+        raise ValidationError(errors)
+    data = dict(offer.data)
+    data["welcome_paragraph"], data["role_summary"] = welcome, role_summary
+    offer.data = data
+    offer.save()
+    audit(request, "offers.letter_text", actor=actor, target=offer)
     return offer
 
 

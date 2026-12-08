@@ -97,7 +97,7 @@ export function ResumeCard({ compact = false }: { compact?: boolean }) {
             type="file"
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="text-sm"
+            className="block w-full max-w-full text-sm"
           />
         </div>
         <Button onClick={() => upload.mutate()} disabled={!file || upload.isPending}>

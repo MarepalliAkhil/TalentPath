@@ -255,7 +255,8 @@ const overview: PayrollOverview = {
       finalised_at: null,
       month_ended: true,
       can_edit: true,
-      can_finalise: true,
+      can_submit: true,
+      can_finalise: false,
       finalise_blocker: '',
       totals: { net: 4_200_000, lop_days: '1', paid_days: '21', minutes_worked: 9120 },
       lines: [line],
@@ -316,7 +317,7 @@ describe('payroll for managers (Prompt 3, B)', () => {
     expect(bodyOf(fetchMock, 'PUT', '/api/payroll/pay/e9')).toEqual({ monthly_in_hand: '66000', confirm: true });
   });
 
-  it('reviews the draft, edits a line with a reason and finalises only after OK; charts have a table view', async () => {
+  it('reviews the draft, edits a line with a reason and submits to HR only after OK; charts have a table view', async () => {
     setViewport(1280);
     const fetchMock = mockRoutes({
       ...signedInApi,
@@ -324,7 +325,7 @@ describe('payroll for managers (Prompt 3, B)', () => {
       'GET /api/payroll': overview,
       'GET /api/payroll/history': history,
       'PATCH /api/payroll/lines/l1': line,
-      'POST /api/payroll/runs/r1/finalise': {},
+      'POST /api/payroll/runs/r1/submit': {},
     });
     renderApp('/payroll', 'manager');
     const run = await screen.findByRole('region', { name: 'Vikram Natarajan: October 2026' });
@@ -339,12 +340,14 @@ describe('payroll for managers (Prompt 3, B)', () => {
       adjustment: '2500',
       reason: 'On-call allowance for the release',
     });
-    await userEvent.click(within(run).getByRole('button', { name: 'Finalise October 2026' }));
-    const sure = screen.getByRole('dialog', { name: 'Finalise October 2026 for 1 people?' });
-    expect(calls(fetchMock, 'POST', '/api/payroll/runs/r1/finalise')).toHaveLength(0);
-    await userEvent.click(within(sure).getByRole('button', { name: 'OK, finalise' }));
-    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/payroll/runs/r1/finalise')).toHaveLength(1));
-    expect(bodyOf(fetchMock, 'POST', '/api/payroll/runs/r1/finalise')).toEqual({ confirm: true });
+    // Prompt 11: the manager submits to HR; HR approves and admin finalises (prompt11.test.tsx).
+    expect(within(run).queryByRole('button', { name: /^Finalise/ })).not.toBeInTheDocument();
+    await userEvent.click(within(run).getByRole('button', { name: 'Submit to HR October 2026' }));
+    const sure = screen.getByRole('dialog', { name: 'Submit October 2026 for 1 people to HR?' });
+    expect(calls(fetchMock, 'POST', '/api/payroll/runs/r1/submit')).toHaveLength(0);
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK, submit' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/payroll/runs/r1/submit')).toHaveLength(1));
+    expect(bodyOf(fetchMock, 'POST', '/api/payroll/runs/r1/submit')).toEqual({ confirm: true });
     const cost = screen.getByRole('region', { name: 'Team cost per month' });
     await userEvent.click(within(cost).getByRole('button', { name: 'Table' }));
     expect(within(cost).getByRole('table', { name: 'Team cost per month' })).toBeInTheDocument();

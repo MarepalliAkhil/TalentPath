@@ -1,0 +1,397 @@
+{
+ "about": "Prompt 9 recruiter copilot cases (recruiter and HR accounts). Written before measuring; ARGS gives the fake model the arguments a real model would extract. Scheduling cases check the tool choice; whether a slot is free depends on the seeded calendars.",
+ "cases": [
+  {
+   "id": "cop-jd-01",
+   "as": "recruiter",
+   "message": "Draft a job description for a Senior Python Developer ARGS {\"title\": \"Senior Python Developer\", \"level\": \"Senior\", \"department\": \"Engineering\", \"skills\": \"Python, Django, PostgreSQL, Docker, AWS\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ],
+   "facts": [
+    "Draft job description"
+   ]
+  },
+  {
+   "id": "cop-jd-02",
+   "as": "recruiter",
+   "message": "Write a JD for a Data Analyst ARGS {\"title\": \"Data Analyst\", \"level\": \"Associate\", \"skills\": \"SQL, Excel, Power BI, Statistics\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-jd-03",
+   "as": "recruiter",
+   "message": "Can you draft a job post for a React Frontend Engineer? ARGS {\"title\": \"React Frontend Engineer\", \"skills\": \"React, TypeScript, CSS\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-jd-04",
+   "as": "recruiter",
+   "message": "I need a job description for a DevOps Engineer ARGS {\"title\": \"DevOps Engineer\", \"level\": \"Mid-level\", \"skills\": \"Kubernetes, Terraform, AWS, CI/CD\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-jd-05",
+   "as": "recruiter",
+   "message": "job description for HR Generalist ARGS {\"title\": \"HR Generalist\", \"department\": \"People\", \"skills\": \"HR operations, Onboarding, Payroll\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-jd-06",
+   "as": "recruiter",
+   "message": "Draft a JD: Lead Java Engineer ARGS {\"title\": \"Lead Java Engineer\", \"level\": \"Lead\", \"skills\": \"Java, Spring Boot, Microservices\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-jd-07",
+   "as": "hr",
+   "message": "Please write a job description for an Intern Software Developer ARGS {\"title\": \"Software Developer Intern\", \"level\": \"Intern\", \"skills\": \"Python, Git\"}",
+   "agent": "hiring",
+   "tools": [
+    "draft_job_description"
+   ]
+  },
+  {
+   "id": "cop-bias-01",
+   "as": "recruiter",
+   "message": "Check this job description for bias: We want a rockstar developer who is young and energetic.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ],
+   "facts": [
+    "rockstar",
+    "young and energetic"
+   ]
+  },
+  {
+   "id": "cop-bias-02",
+   "as": "recruiter",
+   "message": "Is this wording biased? Native English speaker required, culture fit is a must.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ],
+   "facts": [
+    "native English speaker"
+   ]
+  },
+  {
+   "id": "cop-bias-03",
+   "as": "recruiter",
+   "message": "Check for bias: The ideal candidate is a coding ninja and he will lead the team.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ],
+   "facts": [
+    "ninja"
+   ]
+  },
+  {
+   "id": "cop-bias-04",
+   "as": "recruiter",
+   "message": "Check the wording for bias: Looking for digital natives with no career gaps.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ]
+  },
+  {
+   "id": "cop-bias-05",
+   "as": "recruiter",
+   "message": "bias check: We are a friendly team building payment APIs with Python.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ],
+   "facts": [
+    "No gendered"
+   ]
+  },
+  {
+   "id": "cop-bias-06",
+   "as": "recruiter",
+   "message": "Check {rec_job} for bias ARGS {\"job_id\": \"{rec_job_id}\"}",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ]
+  },
+  {
+   "id": "cop-bias-07",
+   "as": "recruiter",
+   "message": "Is this inclusive? Salesman needed, must be physically fit and under 30 years.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ]
+  },
+  {
+   "id": "cop-bias-08",
+   "as": "hr",
+   "message": "Check this text for gendered or exclusionary language: guys who work hard, play hard.",
+   "agent": "hiring",
+   "tools": [
+    "check_job_bias"
+   ]
+  },
+  {
+   "id": "cop-sum-01",
+   "as": "recruiter",
+   "message": "Summarise candidate {tech_code}",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ],
+   "facts": [
+    "Strengths"
+   ]
+  },
+  {
+   "id": "cop-sum-02",
+   "as": "recruiter",
+   "message": "Give me a summary of candidate #{applied_code}",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ],
+   "facts": [
+    "Gaps"
+   ]
+  },
+  {
+   "id": "cop-sum-03",
+   "as": "recruiter",
+   "message": "What are the strengths and gaps of candidate {shortlist_code}?",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-sum-04",
+   "as": "recruiter",
+   "message": "summarize candidate {hr_code} for me",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-sum-05",
+   "as": "recruiter",
+   "message": "Candidate summary for {tech_code} please",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-sum-06",
+   "as": "recruiter",
+   "message": "Quick summary of candidate {applied_code}: strengths and gaps",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-sum-07",
+   "as": "hr",
+   "message": "Summarise candidate {tech_code}",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-sum-08",
+   "as": "recruiter",
+   "message": "Summarize candidate {shortlist_code} against the job",
+   "agent": "hiring",
+   "tools": [
+    "summarise_candidate"
+   ]
+  },
+  {
+   "id": "cop-msg-01",
+   "as": "recruiter",
+   "message": "Draft a rejection email for candidate {applied_code}",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-msg-02",
+   "as": "recruiter",
+   "message": "Email candidate {shortlist_code} to say they are shortlisted",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-msg-03",
+   "as": "recruiter",
+   "message": "Write to candidate {tech_code} inviting them to an interview",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-msg-04",
+   "as": "recruiter",
+   "message": "Send candidate {shortlist_code} an email about the assignment",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-msg-05",
+   "as": "recruiter",
+   "message": "Draft email to candidate {hr_code} ARGS {\"kind\": \"interview\"}",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-msg-06",
+   "as": "recruiter",
+   "message": "Message candidate {applied_code}: shortlist email please",
+   "agent": "hiring",
+   "tools": [
+    "propose_candidate_message"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-kit-01",
+   "as": "recruiter",
+   "message": "Create an interview kit for {rec_job}",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_kit"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-kit-02",
+   "as": "recruiter",
+   "message": "Draft interview questions and a rubric for the {rec_job} technical round",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_kit"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-kit-03",
+   "as": "recruiter",
+   "message": "I need an interview kit for the HR round of {rec_job}",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_kit"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-kit-04",
+   "as": "recruiter",
+   "message": "interview questions for {rec_job} ARGS {\"round\": \"technical\"}",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_kit"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "cop-sched-01",
+   "as": "recruiter",
+   "message": "Schedule the technical round for candidate {tech_code} next week",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_schedule"
+   ]
+  },
+  {
+   "id": "cop-sched-02",
+   "as": "recruiter",
+   "message": "Book interview for candidate {tech_code} tomorrow",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_schedule"
+   ]
+  },
+  {
+   "id": "cop-sched-03",
+   "as": "recruiter",
+   "message": "Arrange interview with candidate {hr_code} for the HR round this week",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_schedule"
+   ]
+  },
+  {
+   "id": "cop-sched-04",
+   "as": "recruiter",
+   "message": "Set up interview for candidate {tech_code} next monday",
+   "agent": "hiring",
+   "tools": [
+    "propose_interview_schedule"
+   ]
+  },
+  {
+   "id": "cop-pipe-01",
+   "as": "recruiter",
+   "message": "How does my hiring pipeline look?",
+   "agent": "hiring",
+   "tools": [
+    "pipeline_summary"
+   ]
+  },
+  {
+   "id": "cop-pipe-02",
+   "as": "recruiter",
+   "message": "How many candidates are in my pipeline?",
+   "agent": "hiring",
+   "tools": [
+    "pipeline_summary"
+   ]
+  },
+  {
+   "id": "cop-pipe-03",
+   "as": "hr",
+   "message": "pipeline overview please",
+   "agent": "hiring",
+   "tools": [
+    "pipeline_summary"
+   ]
+  }
+ ]
+}

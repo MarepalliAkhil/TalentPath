@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
+import { AiLabel } from '@/components/HiraAi';
+import { BiasCheck } from '@/components/HiraCopilot';
 import { SkillPicker } from '@/components/SkillPicker';
 import { Button, Card, ErrorNote, PageHeader, PageLoader, SelectField, TextAreaField, TextField } from '@/components/ui';
+import type { JobDescriptionDraft } from '@/lib/ai';
 import { api, ApiError } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
 import { jobSchema, validate, type Errors } from '@/lib/schemas';
@@ -139,6 +142,9 @@ export function JobFormPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draftNote, setDraftNote] = useState('');
+  const [draftAi, setDraftAi] = useState(false);
 
   const departments = useQuery({ queryKey: ['departments'], queryFn: () => api<Department[]>('/departments') });
   const locations = useQuery({ queryKey: ['locations'], queryFn: () => api<Location[]>('/locations') });
@@ -188,6 +194,55 @@ export function JobFormPage() {
   }, [existing.data]);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
+
+  /** Prompt 9: HIRA drafts the long format into EMPTY fields only; the recruiter edits, saves and publishes. */
+  const draftWithHira = async () => {
+    setDrafting(true);
+    setDraftNote('');
+    try {
+      const d = await api<JobDescriptionDraft>('/ai/copilot/job-description', {
+        method: 'POST',
+        body: {
+          title: values.title,
+          level: values.level || null,
+          department: values.department || null,
+          company: page.company || null,
+          skills: [...values.required_skills, ...values.nice_to_have_skills],
+        },
+      });
+      const filled: string[] = [];
+      if (!values.description.trim()) {
+        set('description', d.description);
+        filled.push('description');
+      }
+      const next = { ...page };
+      const fill = (
+        key: 'about_team' | 'responsibilities' | 'required_qualifications' | 'preferred_qualifications' | 'benefits',
+        text: string,
+      ) => {
+        if (!page[key].trim()) {
+          next[key] = text;
+          filled.push(key.replace(/_/g, ' '));
+        }
+      };
+      fill('about_team', d.about_team);
+      fill('responsibilities', d.responsibilities.join('\n'));
+      fill('required_qualifications', d.required_qualifications.join('\n'));
+      fill('preferred_qualifications', d.preferred_qualifications.join('\n'));
+      if (!page.company) fill('benefits', d.benefits.join('\n'));
+      setPage(next);
+      setDraftAi(d.ai_generated);
+      setDraftNote(
+        filled.length
+          ? `HIRA drafted: ${filled.join(', ')}. Read and edit it before you save; nothing is published until you publish it.`
+          : 'Every field already has text, so nothing was replaced.',
+      );
+    } catch (error) {
+      setDraftNote(error instanceof ApiError ? error.message : 'HIRA could not draft this now.');
+    } finally {
+      setDrafting(false);
+    }
+  };
   const back = user?.role === 'hr' ? '/hr/jobs' : '/recruiter/jobs';
 
   const onSubmit = async (event: FormEvent) => {
@@ -322,6 +377,22 @@ export function JobFormPage() {
             error={errors.openings}
             onChange={(e) => set('openings', e.target.value)}
           />
+          <div className="flex flex-col gap-2 rounded-xl border border-ink/15 p-4 md:col-span-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="secondary" onClick={() => void draftWithHira()} disabled={drafting || !values.title.trim()}>
+                {drafting ? 'Drafting…' : 'Draft with HIRA'}
+              </Button>
+              <span className="text-xs text-muted">
+                Uses the title, level, department, skills and company. Fills only empty fields; you review and publish.
+              </span>
+            </div>
+            {draftNote && (
+              <p className="text-sm text-ink-soft" role="status">
+                {draftNote}
+              </p>
+            )}
+            {draftNote && draftAi && <AiLabel />}
+          </div>
           <div className="md:col-span-2">
             <TextAreaField
               label="Description"
@@ -452,6 +523,17 @@ export function JobFormPage() {
               onChange={(e) => setPage({ ...page, benefits: e.target.value })}
             />
           </fieldset>
+          <BiasCheck
+            fields={{
+              title: values.title,
+              description: values.description,
+              about_team: page.about_team,
+              responsibilities: page.responsibilities,
+              required_qualifications: page.required_qualifications,
+              preferred_qualifications: page.preferred_qualifications,
+              benefits: page.benefits,
+            }}
+          />
           <QuestionsEditor
             value={page.screening_questions}
             error={errors.screening_questions}

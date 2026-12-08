@@ -194,7 +194,7 @@ export function OrgAdminPage() {
   return (
     <>
       <PageHeader title="Organisation" intro="Companies, departments, locations, job levels and the skills taxonomy used across jobs." />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <OrgSection title="Departments" resource="departments" />
         <OrgSection title="Locations" resource="locations" extraField={{ name: 'country', label: 'Country' }} />
         <OrgSection title="Job levels" resource="job-levels" extraField={{ name: 'rank', label: 'Rank (number)', type: 'number' }} />

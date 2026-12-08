@@ -77,3 +77,15 @@ def test_btree_gist_already_installed_or_not_postgres():
     conn.cursor.return_value.__enter__.return_value = cursor
     assert cmd.ensure_btree_gist(conn) == "already installed"
     assert cmd.ensure_btree_gist(mock.MagicMock(vendor="sqlite")) == "skipped (not PostgreSQL)"
+
+
+def test_vector_refusal_gives_a_clear_error():
+    cursor = mock.MagicMock()
+    cursor.fetchone.return_value = None
+    cursor.execute.side_effect = [None, DatabaseError('extension "vector" is not available')]
+    conn = mock.MagicMock(vendor="postgresql")
+    conn.cursor.return_value.__enter__.return_value = cursor
+    with pytest.raises(CommandError) as err:
+        cmd.ensure_vector(conn)
+    assert "docker compose build db" in str(err.value) and "SQL Editor" in str(err.value)
+    assert cmd.ensure_vector(mock.MagicMock(vendor="sqlite")) == "skipped (not PostgreSQL)"

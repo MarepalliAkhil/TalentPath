@@ -570,7 +570,16 @@ class PoliciesView(PolicyAPIView):
         year = today_ist(timezone.now()).year
         data = {
             "handbook": [
-                {"slug": s.slug, "title": s.title, "body": s.body} for s in HandbookSection.objects.all()
+                {
+                    "slug": s.slug,
+                    "title": s.title,
+                    "body": s.body,
+                    "chapter": s.chapter,
+                    "audience": s.audience,
+                }
+                for s in HandbookSection.objects.filter(
+                    audience__in=["employee", "hr"] if request.user.role == "hr" else ["employee"]
+                )
             ],
             "location": {"id": str(location.id), "name": location.name} if location else None,
             "leave_types": [],

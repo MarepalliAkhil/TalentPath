@@ -180,7 +180,9 @@ INSTALLED_APPS = [
     "growth",
     "assessments",
     "payroll",
+    "performance",
     "analytics",
+    "ai",
     "seeding",
 ]
 
@@ -363,3 +365,28 @@ LOGGING = {
     # Email logs carry the masked recipient and kind only (never bodies or credentials).
     "loggers": {"talentpath.email": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
+
+# --- AI foundation (Prompt 8, docs/AI_ARCHITECTURE.md) -----------------------------------------------
+# The provider and its keys come from the environment only (backend/.env). The default "fake" provider is
+# deterministic and never leaves the machine. Whether the AI is used at all is an admin switch in the
+# database (OFF by default); without it, or on any failure, HIRA answers with her rule-based engine.
+AI_PROVIDER = (env("AI_PROVIDER") or "fake").strip().lower()
+if AI_PROVIDER not in ("fake", "anthropic", "gemini", "openai-compatible"):
+    raise ImproperlyConfigured("AI_PROVIDER must be fake, anthropic, gemini or openai-compatible.")
+AI_CHAT_MODEL = env("AI_CHAT_MODEL", "")  # the fast model for chat and tool calls
+AI_DRAFT_MODEL = env("AI_DRAFT_MODEL", "")  # a stronger model for longer drafts (later prompts)
+AI_EMBED_PROVIDER = (env("AI_EMBED_PROVIDER") or "fake").strip().lower()
+if AI_EMBED_PROVIDER not in ("fake", "gemini", "openai-compatible"):
+    raise ImproperlyConfigured("AI_EMBED_PROVIDER must be fake, gemini or openai-compatible.")
+AI_EMBED_MODEL = env("AI_EMBED_MODEL", "")
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")
+GEMINI_API_KEY = env("GEMINI_API_KEY", "")
+OPENAI_COMPAT_BASE_URL = env("OPENAI_COMPAT_BASE_URL", "").rstrip("/")
+OPENAI_COMPAT_API_KEY = env("OPENAI_COMPAT_API_KEY", "")
+# Prices in rupees per million tokens, used to estimate spending against the monthly cap.
+AI_PRICE_INPUT_INR_PER_MTOK = env("AI_PRICE_INPUT_INR_PER_MTOK", "0") or "0"
+AI_PRICE_OUTPUT_INR_PER_MTOK = env("AI_PRICE_OUTPUT_INR_PER_MTOK", "0") or "0"
+AI_PRICE_EMBED_INR_PER_MTOK = env("AI_PRICE_EMBED_INR_PER_MTOK", "0") or "0"
+# Outbound calls from the adapter. Tests set this to false: any attempt to call out fails the test.
+AI_ALLOW_NETWORK = env_bool("AI_ALLOW_NETWORK", True)
+AI_CONSENT_VERSION = "2026-12-v1"

@@ -127,14 +127,179 @@ class LineView(PolicyAPIView):
         return Response(services.line_dict(line))
 
 
-class FinaliseView(PolicyAPIView):
+class SubmitView(PolicyAPIView):
+    """Step 1 of 3 (Prompt 11): the manager submits the prepared run to HR."""
+
     policy_action = "payroll.review"
 
     def post(self, request, pk):
         run = services.get_run(request.user, pk)
         require_confirm(request)
+        run = services.submit(run, request.user, today=_today(), request=request)
+        return Response(services.run_dict(run, request.user, _today()))
+
+
+def _queued_run(request, pk):
+    from .models import PayrollRun
+
+    run = get_object_or_404(PayrollRun.objects.select_related("manager__user"), pk=pk)
+    if not services.can_view_run(request.user, run):
+        raise services.NotYourPayroll()
+    return run
+
+
+class HrDecisionView(PolicyAPIView):
+    """Step 2 of 3: HR approves (after deciding every anomaly flag) or returns the run with a reason."""
+
+    policy_action = "payroll.approve"
+
+    def post(self, request, pk):
+        from rest_framework.exceptions import ValidationError
+
+        run = _queued_run(request, pk)
+        require_confirm(request)
+        decision = request.data.get("decision")
+        if decision not in ("approve", "return"):
+            raise ValidationError({"decision": "Choose approve or return."})
+        run = services.hr_decide(
+            run,
+            request.user,
+            approve=decision == "approve",
+            note=str(request.data.get("note") or ""),
+            request=request,
+        )
+        return Response(services.run_dict(run, request.user, _today()))
+
+
+class FinaliseView(PolicyAPIView):
+    """Step 3 of 3: admin finalises and locks an HR-approved run."""
+
+    policy_action = "payroll.finalise"
+
+    def post(self, request, pk):
+        run = _queued_run(request, pk)
+        require_confirm(request)
         run = services.finalise(run, request.user, today=_today(), request=request)
         return Response(services.run_dict(run, request.user, _today()))
+
+
+class ReviewQueueView(PolicyAPIView):
+    """GET /api/payroll/review-queue: runs waiting for HR (and, for admin, waiting to be locked), each
+    with its anomaly flags."""
+
+    policy_action = "payroll.queue"
+
+    def get(self, request):
+        from . import anomalies
+
+        today = _today()
+        out = []
+        for run in services.review_queue(request.user)[:24]:
+            if run.status == "submitted":
+                anomalies.refresh(run)
+            data = services.run_dict(run, request.user, today)
+            data["flags"] = [anomalies.flag_dict(f) for f in run.flags.exclude(status="cleared")]
+            out.append(data)
+        audit(request, "payroll.queue_read", actor=request.user, runs=len(out))
+        return Response({"results": out, "labels": anomalies.LABELS})
+
+
+class AnomalyDecideView(PolicyAPIView):
+    """POST /api/payroll/anomalies/<id>/decide: HR resolves or acknowledges a flag with a note."""
+
+    policy_action = "payroll.approve"
+
+    def post(self, request, pk):
+        from . import anomalies
+        from .models import AnomalyFlag
+
+        flag = get_object_or_404(AnomalyFlag.objects.select_related("run"), pk=pk)
+        require_confirm(request)
+        anomalies.decide(
+            flag,
+            request.user,
+            decision=str(request.data.get("decision") or ""),
+            note=str(request.data.get("note") or ""),
+            request=request,
+        )
+        return Response(anomalies.flag_dict(flag))
+
+
+class PayRulesView(PolicyAPIView):
+    """GET/PUT /api/payroll/rules: the bonus table, the attendance condition, the cap and the anomaly
+    thresholds (HR or admin, audited)."""
+
+    policy_action = "payroll.config"
+
+    def get(self, request):
+        from .bonus import pay_rules
+
+        return Response(pay_rules_dict(pay_rules()))
+
+    def put(self, request):
+        from decimal import Decimal, InvalidOperation
+
+        from rest_framework.exceptions import ValidationError
+
+        from .bonus import pay_rules
+
+        config = pay_rules()
+        data = request.data
+        errors = {}
+        table = data.get("bonus_percent_by_rating", config.bonus_percent_by_rating)
+        try:
+            table = {str(k): int(v) for k, v in dict(table).items()}
+            if set(table) != {"1", "2", "3", "4", "5"} or any(not 0 <= v <= 50 for v in table.values()):
+                raise ValueError
+        except (TypeError, ValueError):
+            errors["bonus_percent_by_rating"] = "A percent from 0 to 50 for each rating 1 to 5."
+        try:
+            max_lop = Decimal(str(data.get("bonus_max_lop_days", config.bonus_max_lop_days)))
+            if not Decimal("0") <= max_lop <= Decimal("31"):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            errors["bonus_max_lop_days"] = "Days from 0 to 31."
+        try:
+            cap = rules.to_paise(data.get("bonus_cap", config.bonus_cap_paise / 100))
+            if cap < 0 or cap > rules.MAX_ADJUSTMENT_PAISE:
+                raise ValueError
+        except (ValueError, InvalidOperation):
+            errors["bonus_cap"] = "An amount from 0 to INR 10 lakh."
+        try:
+            pct = int(data.get("anomaly_pay_change_percent", config.anomaly_pay_change_percent))
+            z = Decimal(str(data.get("anomaly_overtime_z", config.anomaly_overtime_z)))
+            if not 5 <= pct <= 200 or not Decimal("1") <= z <= Decimal("5"):
+                raise ValueError
+        except (InvalidOperation, ValueError, TypeError):
+            errors["anomaly"] = "Pay change 5 to 200 %, overtime z-score 1 to 5."
+        if errors:
+            raise ValidationError(errors)
+        require_confirm(request)
+        config.bonus_enabled = bool(data.get("bonus_enabled", config.bonus_enabled))
+        config.bonus_percent_by_rating, config.bonus_max_lop_days, config.bonus_cap_paise = (
+            table,
+            max_lop,
+            cap,
+        )
+        config.anomaly_pay_change_percent, config.anomaly_overtime_z = pct, z
+        config.updated_by = request.user
+        config.save()
+        audit(request, "payroll.rules_updated", actor=request.user, target=config)
+        return Response(pay_rules_dict(config))
+
+
+def pay_rules_dict(config) -> dict:
+    return {
+        "bonus_enabled": config.bonus_enabled,
+        "bonus_percent_by_rating": config.bonus_percent_by_rating,
+        "bonus_max_lop_days": str(config.bonus_max_lop_days),
+        "bonus_cap": config.bonus_cap_paise / 100,
+        "bonus_cap_text": rules.rupees_text(config.bonus_cap_paise),
+        "anomaly_pay_change_percent": config.anomaly_pay_change_percent,
+        "anomaly_overtime_z": str(config.anomaly_overtime_z),
+        "anomaly_min_overtime_minutes": config.anomaly_min_overtime_minutes,
+        "updated_at": config.updated_at.isoformat() if config.updated_at else None,
+    }
 
 
 class CorrectionCreateView(PolicyAPIView):

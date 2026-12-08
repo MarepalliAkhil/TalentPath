@@ -50,15 +50,17 @@ function ReviewDialog({ ask, appId, onClose }: { ask: Decision; appId: string; o
   const client = useQueryClient();
   const [reason, setReason] = useState('');
   const [due, setDue] = useState('');
+  const [expires, setExpires] = useState('');
   const [sure, setSure] = useState(ask.decision === 'approve');
   const review = useMutation({
     mutationFn: () =>
       api(`/onboarding/documents/${ask.doc.id}/review`, {
         method: 'POST',
-        body: { decision: ask.decision, reason, due_on: due, confirm: true },
+        body: { decision: ask.decision, reason, due_on: due, ...(expires ? { expires_on: expires } : {}), confirm: true },
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['hr-candidate', appId] });
+      void client.invalidateQueries({ queryKey: ['hr-doc-check', appId] });
       void client.invalidateQueries({ queryKey: ['hr-pipeline'] });
       onClose();
     },
@@ -83,6 +85,17 @@ function ReviewDialog({ ask, appId, onClose }: { ask: Decision; appId: string; o
           : ask.decision === 'excuse'
             ? 'It stays on their joining checklist with the due date.'
             : 'This document is then final.'}
+        {ask.decision === 'approve' && (
+          <div className="mt-3">
+            <TextField
+              label="Expiry date (optional)"
+              type="date"
+              value={expires}
+              onChange={(e) => setExpires(e.target.value)}
+              hint="For a passport or visa: the compliance list warns 60 days before it expires."
+            />
+          </div>
+        )}
       </ConfirmDialog>
     );
   }
@@ -131,6 +144,8 @@ function Documents({ data, appId }: { data: HrCandidate; appId: string }) {
             )}
             {doc.reason && <p className="text-ink-soft">Note: {doc.reason}</p>}
             {doc.due_on && <p className="text-ink-soft">Due {formatDate(doc.due_on)}</p>}
+            {doc.name_on_document && <p className="text-muted">Name typed on the form: {doc.name_on_document}</p>}
+            {doc.expires_on && <p className="text-ink-soft">Expires {formatDate(doc.expires_on)}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {doc.has_file && (
                 <a
@@ -163,6 +178,38 @@ function Documents({ data, appId }: { data: HrCandidate; appId: string }) {
       </ul>
       {ask && <ReviewDialog ask={ask} appId={appId} onClose={() => setAsk(null)} />}
     </>
+  );
+}
+
+interface DocFlag {
+  document_id: string;
+  kind: string;
+  label: string;
+  code: 'missing' | 'overdue' | 'wrong_type' | 'expiring' | 'expired' | 'name_mismatch';
+  message: string;
+}
+
+/** Prompt 10: the document checker. Rules on the server (no AI); nothing here is sent to an AI provider. */
+function DocumentCheck({ appId }: { appId: string }) {
+  const check = useQuery({
+    queryKey: ['hr-doc-check', appId],
+    queryFn: () => api<{ flags: DocFlag[]; count: number }>(`/hr/pipeline/${appId}/document-check`),
+  });
+  if (check.isPending) return <p className="text-sm text-muted">Checking the documents…</p>;
+  if (check.isError) return <p className="mb-3 text-sm text-muted">The document check is not available right now.</p>;
+  if (check.data.count === 0) return <p className="text-sm text-ink-soft">No problems found by the document check.</p>;
+  return (
+    <div role="region" aria-label="Document check" className="mb-4 rounded-xl bg-warning/10 p-3 text-sm">
+      <p className="mb-1 font-semibold text-ink">
+        Document check: {check.data.count} {check.data.count === 1 ? 'thing' : 'things'} to look at
+      </p>
+      <ul className="list-disc pl-5 text-ink-soft">
+        {check.data.flags.map((f, i) => (
+          <li key={`${f.document_id}-${f.code}-${i}`}>{f.message}</li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-muted">Rules, not AI: file types, due dates, expiry and the name typed on each form.</p>
+    </div>
   );
 }
 
@@ -343,6 +390,7 @@ export function HrCandidatePage() {
       )}
       {d.documents.length > 0 && (
         <Section title="Joining documents">
+          {app.status === 'onboarding' && <DocumentCheck appId={app.id} />}
           <Documents data={d} appId={app.id} />
         </Section>
       )}

@@ -12,6 +12,8 @@ urlpatterns = [
     ),
     path("offers/<uuid:pk>", views.OfferDetailView.as_view(), name="offer-detail"),
     path("offers/<uuid:pk>/letter", views.OfferLetterView.as_view(), name="offer-letter"),
+    path("offers/<uuid:pk>/letter-text", views.OfferLetterTextView.as_view(), name="offer-letter-text"),
+    path("offers/<uuid:pk>/letter-draft", views.OfferLetterDraftView.as_view(), name="offer-letter-draft"),
     *[
         path(
             f"offers/<uuid:pk>/{name}", views.OfferActionView.as_view(action_name=name), name=f"offer-{name}"

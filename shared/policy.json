@@ -33,6 +33,7 @@
     "/admin/org": ["admin"],
     "/admin/audit": ["admin"],
     "/admin/outbox": ["admin"],
+    "/admin/ai": ["admin"],
     "/hr/fairness": ["hr"],
     "/recruiter/jobs/:id/interview-plan": ["recruiter", "manager", "hr"],
     "/recruiter/jobs/:id/assignment": ["recruiter", "manager", "hr"],
@@ -48,6 +49,7 @@
     "/offers": ["recruiter", "manager", "hr"],
     "/offers/:id": ["recruiter", "manager", "hr"],
     "/candidate/offers/:id": ["candidate", "employee"],
+    "/practice": ["candidate"],
     "/career": ["candidate", "employee"],
     "/career/jobs/:id": ["candidate", "employee"],
     "/internal-jobs": ["employee"],
@@ -62,6 +64,12 @@
     "/team-calendar": ["recruiter", "manager", "employee", "hr"],
     "/attendance": ["recruiter", "manager", "employee", "hr"],
     "/hr/policies": ["recruiter", "manager", "employee", "hr"],
+    "/hr/compliance": ["hr"],
+    "/performance": ["recruiter", "manager", "employee", "hr"],
+    "/performance/reviews/:id": ["recruiter", "manager", "employee", "hr"],
+    "/team/insights": ["recruiter", "manager", "hr"],
+    "/admin/reports": ["admin"],
+    "/hr/tickets": ["candidate", "recruiter", "manager", "employee", "hr"],
     "/hr/settings": ["hr"],
     "/profile": ["authenticated"],
     "/notifications": ["authenticated"],
@@ -204,6 +212,9 @@
 
     "hr.read": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Handbook, my location's leave rules, shift and holidays"},
     "hr.config": {"roles": ["hr"], "description": "Leave types, holiday calendars and work policy per location"},
+    "hr.compliance": {"roles": ["hr"], "description": "Onboarding tracker and compliance flags (rules, not AI): stuck joiners, overdue documents, probation ending, missing bank details, leave past the escalation limit"},
+    "hr.tickets": {"roles": ["candidate", "recruiter", "manager", "employee", "hr"], "description": "My questions for HR (raised from HIRA after I confirm, or here) and HR's answers"},
+    "hr.tickets_manage": {"roles": ["hr"], "description": "Read and answer everyone's questions for HR"},
     "hr.attention": {"roles": ["hr"], "description": "Needs attention: escalated leave, overdue onboarding tasks, joiners without a buddy"},
 
     "attendance.read": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "My attendance today, this month and my regularisations"},
@@ -242,7 +253,10 @@
 
     "payroll.read": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "Payroll overview and charts for the runs I review (my direct reports; admin everyone)"},
     "payroll.pay": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "Enter or read a direct report's monthly in-hand pay, with the rate preview (their manager or admin)"},
-    "payroll.review": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "Adjust a draft payroll line, finalise a run, or ask for a correction (the manager of the team or admin)"},
+    "payroll.review": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "Adjust a draft payroll line, submit a run to HR (Prompt 11), or ask for a correction (the manager of the team or admin)"},
+    "payroll.approve": {"roles": ["hr"], "description": "Prompt 11: approve a submitted payroll run (after deciding every anomaly flag) or return it to the manager; resolve or acknowledge anomaly flags"},
+    "payroll.finalise": {"roles": ["admin"], "description": "Prompt 11: finalise and lock an HR-approved payroll run; payslips appear"},
+    "payroll.queue": {"roles": ["hr", "admin"], "description": "Prompt 11: payroll runs waiting for HR or admin, with their anomaly flags"},
     "payroll.corrections": {"roles": ["admin"], "description": "Approve or reject a correction to finalised payroll"},
     "payroll.payslips": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "My own finalised payslips (read only)"},
     "payroll.payslip": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "One payslip and its demo PDF: the employee's own, or their manager's or admin's view"},
@@ -250,6 +264,28 @@
 
     "contact.send": {"roles": ["any"], "description": "Send a message to the author through the contact form on /for-recruiters (rate limited, anti-spam)"},
 
-    "tour.state": {"roles": ["authenticated"], "description": "Read and update my HIRA tour for my current role (finished, skipped or start again)"}
+    "tour.state": {"roles": ["authenticated"], "description": "Read and update my HIRA tour for my current role (finished, skipped or start again)"},
+
+    "ai.status": {"roles": ["any"], "description": "Whether HIRA's AI mode is available to this person, and their consent state (Prompt 8)"},
+    "ai.chat": {"roles": ["authenticated"], "description": "One turn with HIRA's AI orchestrator; falls back to the rule-based HIRA when off or failing"},
+    "ai.consent": {"roles": ["authenticated"], "description": "Read, give or withdraw my consent to HIRA's AI mode"},
+    "ai.memory": {"roles": ["authenticated"], "description": "See how much of my HIRA conversation is remembered, or clear it"},
+    "ai.proposals": {"roles": ["authenticated"], "description": "My HIRA proposal cards: list, Confirm or Cancel (permissions checked again on Confirm)"},
+    "ai.settings": {"roles": ["admin"], "description": "AI switches, caps, monthly budget, timeouts, retries and circuit breaker (audited)"},
+    "ai.usage": {"roles": ["admin"], "description": "AI usage counts and estimated spending, without prompts or personal data"},
+    "ai.coach": {"roles": ["candidate"], "description": "Career coach: jobs that fit my resume, resume feedback, interview preparation and private practice interviews"},
+    "ai.copilot": {"roles": ["recruiter", "hr"], "description": "Recruiter copilot: job description drafts, bias check, blind candidate summaries, message drafts and interview kit drafts"},
+
+    "performance.read": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: my goals and review (the final review only after HR's approval), my direct reports' reviews; HR all"},
+    "performance.goals": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: set goals for a direct report (manager, HR), update my own goal progress, SMART goal drafts"},
+    "performance.review": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: my self-review; a direct report's ratings, comment and private notes; HIRA's comment draft (never a rating)"},
+    "performance.calibrate": {"roles": ["hr"], "description": "Prompt 11: calibrate and approve a review, or return it to the manager"},
+    "performance.cycles": {"roles": ["hr"], "description": "Prompt 11: open a review cycle (quarterly by default, dates configurable)"},
+    "insights.team": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: approved reports, workload signals and pending approvals for my own direct reports only"},
+    "insights.mine": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: my own workload signals"},
+    "admin.reports": {"roles": ["admin"], "description": "Prompt 11: approved audit report templates, the access review and payroll monitoring"},
+    "people.exit": {"roles": ["hr"], "description": "Record an employee's exit with a date and reason (audited)"},
+    "people.hiring_record": {"roles": ["authenticated"], "description": "A person's hiring record: themself, their manager or HR; the recruiter-only part for HR and grantees"},
+    "people.hiring_record_grant": {"roles": ["hr"], "description": "Grant, list or revoke access to the recruiter-only part of a hiring record (audited)"}
   }
 }

@@ -1,11 +1,13 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { WorkloadCard } from '@/components/WorkloadCard';
 import { useAuth } from '@/auth/AuthContext';
 import { AppearanceCard } from '@/components/AppearanceCard';
 import { ResumeCard } from '@/components/growth';
 import { Icon } from '@/components/Icon';
 import { Button, Card, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField, TextField } from '@/components/ui';
+import type { AiConsent, AiStatus } from '@/lib/ai';
 import { api, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -128,7 +130,7 @@ function PhotoCard({ hasPhoto, onChanged }: { hasPhoto: boolean; onChanged: (dat
               const file = e.target.files?.[0];
               if (file) upload.mutate(file);
             }}
-            className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
+            className="block w-full max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-white"
           />
           {hasPhoto && (
             <Button variant="ghost" className="self-start" onClick={() => remove.mutate()} disabled={remove.isPending}>
@@ -397,6 +399,53 @@ function NotificationsCard({ p, onSaved }: { p: ProfileData; onSaved: (data: Pro
   );
 }
 
+/** Prompt 8: the AI notice the person accepted, and their saved HIRA conversation. Shown only when relevant. */
+function AiPrivacyCard() {
+  const client = useQueryClient();
+  const status = useQuery({ queryKey: ['ai-status'], queryFn: () => api<AiStatus>('/ai/status'), retry: false });
+  const [note, setNote] = useState('');
+  const withdraw = useMutation({
+    mutationFn: () => api<AiConsent>('/ai/consent', { method: 'DELETE' }),
+    onSuccess: (consent) => {
+      client.setQueryData<AiStatus>(['ai-status'], (old) => (old ? { ...old, consent } : old));
+      setNote('Withdrawn. HIRA answers in basic mode until you accept again, and your saved conversation was deleted.');
+    },
+  });
+  const clear = useMutation({
+    mutationFn: () => api<{ messages: number }>('/ai/memory', { method: 'DELETE' }),
+    onSuccess: () => setNote('Your saved HIRA conversation was deleted.'),
+  });
+  const consent = status.data?.consent;
+  if (!status.data || (!status.data.available && !consent?.accepted)) return null;
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-semibold text-ink">HIRA and AI</h2>
+      <p className="mt-1 text-sm text-muted">{consent?.notice || "HIRA uses an AI service. Don't share sensitive personal details."}</p>
+      <p className="mt-2 text-sm text-ink">
+        {consent?.accepted
+          ? `You accepted this on ${formatDate(consent.accepted_at)} (notice ${consent.version}).`
+          : 'You have not accepted the AI notice. HIRA answers in basic mode.'}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {consent?.accepted && (
+          <Button variant="secondary" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
+            Withdraw consent
+          </Button>
+        )}
+        <Button variant="secondary" disabled={clear.isPending} onClick={() => clear.mutate()}>
+          Clear HIRA memory
+        </Button>
+      </div>
+      {note && (
+        <div className="mt-3">
+          <SuccessNote>{note}</SuccessNote>
+        </div>
+      )}
+      {(withdraw.isError || clear.isError) && <ErrorNote>{errorText(withdraw.error ?? clear.error)}</ErrorNote>}
+    </Card>
+  );
+}
+
 export function ProfilePage() {
   useDocumentTitle('Your profile');
   const { user } = useAuth();
@@ -445,8 +494,10 @@ export function ProfilePage() {
             )}
           </div>
         )}
+        {user && ['recruiter', 'manager', 'employee', 'hr'].includes(user.role) && <WorkloadCard />}
         <PasswordCard />
         <NotificationsCard p={p} onSaved={store} />
+        <AiPrivacyCard />
         <AppearanceCard />
       </div>
     </>

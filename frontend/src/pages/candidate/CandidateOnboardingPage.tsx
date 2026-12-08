@@ -87,13 +87,16 @@ function UploadForm({ doc, idTypes, onSaved }: { doc: OnboardingDoc; idTypes: { 
   const [file, setFile] = useState<File | null>(null);
   const [idType, setIdType] = useState(doc.id_type || (doc.kind === 'photo_id' ? (idTypes[0]?.value ?? '') : ''));
   const [idNumber, setIdNumber] = useState('');
+  const [nameOnDoc, setNameOnDoc] = useState(doc.name_on_document ?? '');
   const [local, setLocal] = useState('');
+  const asksName = doc.kind !== 'passport_photo';
   const save = useMutation({
     mutationFn: () => {
       const form = new FormData();
       if (file) form.set('file', file);
       if (doc.kind === 'photo_id') form.set('id_type', idType);
       if (doc.needs_id_number) form.set('id_number', idNumber);
+      if (asksName && nameOnDoc.trim()) form.set('name_on_document', nameOnDoc.trim());
       return api(`/onboarding/documents/${doc.id}`, { method: 'POST', form });
     },
     onSuccess: () => {
@@ -145,6 +148,15 @@ function UploadForm({ doc, idTypes, onSaved }: { doc: OnboardingDoc; idTypes: { 
           error={err?.fields.id_number}
           hint={doc.id_number_masked ? `Saved as ${doc.id_number_masked}. Stored encrypted.` : 'Stored encrypted; shown masked only.'}
           required
+        />
+      )}
+      {asksName && (
+        <TextField
+          label="Your name as written on this document"
+          autoComplete="off"
+          value={nameOnDoc}
+          onChange={(e) => setNameOnDoc(e.target.value)}
+          hint="Optional. HR checks that it matches your profile name; leave it empty if the document shows no name."
         />
       )}
       {(local || (err && !Object.keys(err.fields).length) || err?.fields.file) && (

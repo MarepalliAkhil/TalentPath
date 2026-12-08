@@ -55,11 +55,11 @@ def test_manager_briefing_counts_the_team_today(team, users):
     report = as_user(users["manager"]).get("/api/hira/briefing").data["report"]
     c = counts(report)
     assert c["present"] == 2 and c["late"] == 1 and c["on_leave"] == 1 and c["leave_approvals"] == 1
-    assert c["payroll_due"] == 1  # last month is not finalised
+    assert c["payroll_due"] == 1  # last month is not submitted
     assert c["pay_missing"] == 3  # three peers still need a monthly pay
     text = report["text"]
     assert text.startswith("HIRA here. She checked your team work.")
-    assert "Late today: 1." in text and "Payroll to finalise: 1." in text
+    assert "Late today: 1." in text and "Payroll to submit to HR: 1." in text
     assert no_names(text, team["me"].name, *(p.name for p in team["peers"]))
 
 

@@ -8,6 +8,7 @@ import { AppShell } from '@/components/AppShell';
 import { PublicLayout } from '@/components/PublicLayout';
 import { WakeNotice } from '@/components/WakeNotice';
 import { AdminOverview } from '@/pages/admin/AdminOverview';
+import { AiAdminPage } from '@/pages/admin/AiAdminPage';
 import { AuditPage } from '@/pages/admin/AuditPage';
 import { FairnessPage } from '@/pages/admin/FairnessPage';
 import { OrgAdminPage } from '@/pages/admin/OrgAdminPage';
@@ -22,6 +23,7 @@ import { CandidateOfferPage } from '@/pages/candidate/CandidateOfferPage';
 import { CandidateOnboardingPage } from '@/pages/candidate/CandidateOnboardingPage';
 import { AnalyticsPage } from '@/pages/growth/AnalyticsPage';
 import { CareerJobPage } from '@/pages/growth/CareerJobPage';
+import { PracticePage } from '@/pages/candidate/PracticePage';
 import { CareerPage } from '@/pages/growth/CareerPage';
 import { InternalJobsPage } from '@/pages/growth/InternalJobsPage';
 import { HiraActivityPage } from '@/pages/hira/HiraActivityPage';
@@ -33,6 +35,12 @@ import { HrSettingsPage } from '@/pages/hr/HrSettingsPage';
 import { LeavePage } from '@/pages/hr/LeavePage';
 import { OnboardingDetailPage } from '@/pages/hr/OnboardingDetailPage';
 import { OnboardingPage } from '@/pages/hr/OnboardingPage';
+import { HrCompliancePage } from '@/pages/hr/HrCompliancePage';
+import { PerformancePage } from '@/pages/performance/PerformancePage';
+import { ReviewPage } from '@/pages/performance/ReviewPage';
+import { TeamInsightsPage } from '@/pages/team/TeamInsightsPage';
+import { AdminReportsPage } from '@/pages/admin/AdminReportsPage';
+import { HrTicketsPage } from '@/pages/hr/HrTicketsPage';
 import { PoliciesPage } from '@/pages/hr/PoliciesPage';
 import { TeamCalendarPage } from '@/pages/hr/TeamCalendarPage';
 import { WelcomePage } from '@/pages/hr/WelcomePage';
@@ -118,6 +126,7 @@ export function AppRoutes() {
           <Route path="offers/:id" element={guard('/offers/:id', <OfferDetailPage />)} />
           <Route path="career" element={guard('/career', <CareerPage />)} />
           <Route path="career/jobs/:id" element={guard('/career/jobs/:id', <CareerJobPage />)} />
+          <Route path="practice" element={guard('/practice', <PracticePage />)} />
           <Route path="internal-jobs" element={guard('/internal-jobs', <InternalJobsPage />)} />
           <Route path="analytics" element={guard('/analytics', <AnalyticsPage />)} />
           <Route path="welcome" element={guard('/welcome', <WelcomePage />)} />
@@ -131,6 +140,12 @@ export function AppRoutes() {
           <Route path="payroll" element={guard('/payroll', <PayrollPage />)} />
           <Route path="payroll/payslips/:id" element={guard('/payroll/payslips/:id', <PayslipPage />)} />
           <Route path="hr/policies" element={guard('/hr/policies', <PoliciesPage />)} />
+          <Route path="hr/compliance" element={guard('/hr/compliance', <HrCompliancePage />)} />
+          <Route path="hr/tickets" element={guard('/hr/tickets', <HrTicketsPage />)} />
+          <Route path="performance" element={guard('/performance', <PerformancePage />)} />
+          <Route path="performance/reviews/:id" element={guard('/performance/reviews/:id', <ReviewPage />)} />
+          <Route path="team/insights" element={guard('/team/insights', <TeamInsightsPage />)} />
+          <Route path="admin/reports" element={guard('/admin/reports', <AdminReportsPage />)} />
           <Route path="hr/settings" element={guard('/hr/settings', <HrSettingsPage />)} />
           <Route path="hr/pipeline" element={guard('/hr/pipeline', <HrPipelinePage />)} />
           <Route path="hr/pipeline/:id" element={guard('/hr/pipeline/:id', <HrCandidatePage />)} />
@@ -143,6 +158,7 @@ export function AppRoutes() {
           <Route path="admin/org" element={guard('/admin/org', <OrgAdminPage />)} />
           <Route path="admin/audit" element={guard('/admin/audit', <AuditPage />)} />
           <Route path="admin/outbox" element={guard('/admin/outbox', <OutboxPage />)} />
+          <Route path="admin/ai" element={guard('/admin/ai', <AiAdminPage />)} />
           <Route path="hr/fairness" element={guard('/hr/fairness', <FairnessPage />)} />
           <Route path="profile" element={guard('/profile', <ProfilePage />)} />
           <Route path="notifications" element={guard('/notifications', <NotificationsPage />)} />

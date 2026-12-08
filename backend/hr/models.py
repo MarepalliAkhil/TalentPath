@@ -151,6 +151,9 @@ class HandbookSection(models.Model):
     keywords = models.CharField(max_length=300, blank=True, default="")
     body = models.TextField()
     order = models.PositiveSmallIntegerField(default=0)
+    # Prompt 10: chapter, and who may read it ("employee" or "hr" for internal HR procedures).
+    chapter = models.CharField(max_length=80, blank=True, default="")
+    audience = models.CharField(max_length=10, default="employee", db_index=True)
 
     class Meta:
         ordering = ["order", "title"]
@@ -453,6 +456,10 @@ class OnboardingDocument(models.Model):
     # Shown to the candidate when a re-upload is requested, and the reason for an excuse.
     reason = models.CharField(max_length=300, blank=True, default="")
     due_on = models.DateField(null=True, blank=True)
+    # Prompt 10 (document checker): the name the joiner typed for this document, and the date HR noted the
+    # document expires (for example a passport). Neither is ever sent to an AI provider.
+    name_on_document = EncryptedTextField(blank=True, default="")
+    expires_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -489,3 +496,26 @@ class LoginSession(models.Model):
     def end(self):
         """When the session stopped counting: the sign-out, else the last token refresh."""
         return self.ended_at or self.last_seen_at
+
+
+# ---------------------------------------------------------------- HR requests (Prompt 10)
+class TicketStatus(models.TextChoices):
+    OPEN = "open", "Open"
+    ANSWERED = "answered", "Answered"
+
+
+class HRTicket(models.Model):
+    """A question the handbook does not cover, sent to HR after the person confirmed it."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="hr_tickets")
+    subject = models.CharField(max_length=160)
+    question = EncryptedTextField()
+    status = models.CharField(max_length=10, choices=TicketStatus.choices, default=TicketStatus.OPEN)
+    answer = EncryptedTextField(blank=True, default="")
+    answered_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    answered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

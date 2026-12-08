@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { BandPill, LearningPath } from '@/components/growth';
+import { ResumeFeedbackPanel } from '@/components/HiraCopilot';
 import { ErrorNote, PageHeader, PageLoader, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { SOURCE_LABEL, type JobMap, type SkillRow } from '@/lib/growth';
@@ -80,6 +81,16 @@ export function CareerJobPage() {
         </p>
         <LearningPath steps={data.path} />
       </section>
+      {user?.role === 'candidate' && (
+        <div className="mt-6">
+          <ResumeFeedbackPanel jobId={job.id} />
+          <p className="mt-2 text-sm text-muted">
+            <Link to={`/practice?job=${job.id}`} className="font-semibold text-primary-strong underline">
+              Practise an interview for this job
+            </Link>
+          </p>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         {data.applied ? (
           <p className="text-sm font-semibold text-success">You have applied for this job.</p>

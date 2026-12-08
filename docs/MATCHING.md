@@ -104,6 +104,14 @@ Variants exist in memory only. No real demographic data is stored or used.
 - Skills people list depend on access and opportunity; matching on skills does not remove that.
 - The evaluation set is small and synthetic (below), written by the developer.
 
+### HIRA's candidate summaries (Prompt 9)
+
+The recruiter copilot's summary is built from the same parsed skills and the scorer's explanation, never
+from resume text. The same counterfactual method applies to it: every variant must keep the same
+strengths, gaps and experience, and no summary may mention or guess name, gender, age, college, location
+or photo (`tests/test_ai_hiring.py`, and `run_ai_evals` over the recruiter's applications; results in
+docs/AI_EVALS.md). With a real model provider, run `run_ai_evals --provider ...` to measure its rewording.
+
 ## 5. Evaluation
 
 `backend/matching/eval_data.py` holds 40 hand-labelled synthetic job and

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthContext';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog } from '@/components/Dialog';
 import { Button, EmptyState, ErrorNote, PageHeader, PageLoader, StatusBadge, TextAreaField, TextField } from '@/components/ui';
@@ -8,7 +9,16 @@ import { ChartBlock, TableBlock } from '@/pages/growth/AnalyticsPage';
 import { api, qs } from '@/lib/api';
 import type { Section } from '@/lib/growth';
 import { useDocumentTitle } from '@/lib/hooks';
-import type { Correction, PayrollLine, PayrollMonth, PayrollOverview, PayrollRun, RatePreview, TeamPayRow } from '@/lib/payroll';
+import type {
+  AnomalyFlag,
+  Correction,
+  PayrollLine,
+  PayrollMonth,
+  PayrollOverview,
+  PayrollRun,
+  RatePreview,
+  TeamPayRow,
+} from '@/lib/payroll';
 import { hoursFromMinutes, rupees } from '@/lib/payroll';
 import { errorText } from '@/lib/pipeline';
 
@@ -24,7 +34,12 @@ function MyPayslips() {
   if (data.isPending) return <PageLoader />;
   if (data.isError) return <ErrorNote onRetry={() => void data.refetch()}>We could not load your payslips.</ErrorNote>;
   const rows = data.data.results;
-  if (!rows.length) return <EmptyState title="No payslips yet">Payslips appear here once your manager finalises a month.</EmptyState>;
+  if (!rows.length)
+    return (
+      <EmptyState title="No payslips yet">
+        Payslips appear here once a month is finalised (your manager submits, HR approves, admin locks).
+      </EmptyState>
+    );
   return (
     <div className="glass overflow-x-auto rounded-xl2" role="region" aria-label="My payslips" tabIndex={0}>
       <table className="w-full min-w-[36rem] text-left text-sm">
@@ -296,14 +311,14 @@ function RunCard({ run }: { run: PayrollRun }) {
   const client = useQueryClient();
   const [editing, setEditing] = useState<PayrollLine | null>(null);
   const [correcting, setCorrecting] = useState<PayrollLine | null>(null);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState<'submit' | 'finalise' | null>(null);
   const finalise = useMutation({
-    mutationFn: () => api(`/payroll/runs/${run.id}/finalise`, { method: 'POST', body: { confirm: true } }),
+    mutationFn: (step: 'submit' | 'finalise') => api(`/payroll/runs/${run.id}/${step}`, { method: 'POST', body: { confirm: true } }),
     onSuccess: () => {
-      setSure(false);
+      setSure(null);
       void client.invalidateQueries({ queryKey: ['payroll'] });
     },
-    onError: () => setSure(false),
+    onError: () => setSure(null),
   });
   const overtime = run.lines.some((l) => l.policy.overtime_enabled);
   const id = `run-${run.id}`;
@@ -321,16 +336,34 @@ function RunCard({ run }: { run: PayrollRun }) {
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge status={run.status === 'finalised' ? 'offer' : 'applied'} label={run.status_label} />
-          {run.status === 'draft' && (
-            <Button onClick={() => setSure(true)} disabled={!run.can_finalise}>
-              Finalise<span className="sr-only"> {run.month_label}</span>
+          {run.status === 'draft' && run.can_edit && (
+            <Button onClick={() => setSure('submit')} disabled={!run.can_submit}>
+              Submit to HR<span className="sr-only"> {run.month_label}</span>
+            </Button>
+          )}
+          {run.can_finalise && (
+            <Button onClick={() => setSure('finalise')}>
+              Finalise and lock<span className="sr-only"> {run.month_label}</span>
             </Button>
           )}
         </div>
       </div>
+      {run.returned_reason && run.status === 'draft' && (
+        <p className="mb-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          HR returned this payroll: {run.returned_reason}
+        </p>
+      )}
       {run.finalise_blocker && run.status === 'draft' && <p className="mb-2 text-sm text-ink-soft">{run.finalise_blocker}</p>}
-      {run.finalised_by && (
-        <p className="mb-2 text-sm text-ink-soft">Finalised by {run.finalised_by}. Locked: changes need a correction approved by admin.</p>
+      {run.status !== 'draft' && (
+        <p className="mb-2 text-sm text-ink-soft">
+          {run.submitted_by ? `Submitted by ${run.submitted_by}. ` : ''}
+          {run.hr_approved_by ? `Approved by ${run.hr_approved_by} (HR). ` : run.status === 'submitted' ? 'Waiting for HR. ' : ''}
+          {run.finalised_by
+            ? `Finalised by ${run.finalised_by}. Locked: changes need a correction approved by admin.`
+            : run.status === 'approved'
+              ? 'Waiting for admin to finalise and lock.'
+              : ''}
+        </p>
       )}
       {finalise.isError && <ErrorNote>{errorText(finalise.error)}</ErrorNote>}
       <div
@@ -412,13 +445,19 @@ function RunCard({ run }: { run: PayrollRun }) {
       {correcting && <AskCorrection line={correcting} onClose={() => setCorrecting(null)} />}
       {sure && (
         <ConfirmDialog
-          title={`Finalise ${run.month_label} for ${run.lines.length} people?`}
-          okLabel="OK, finalise"
+          title={
+            sure === 'submit'
+              ? `Submit ${run.month_label} for ${run.lines.length} people to HR?`
+              : `Finalise and lock ${run.month_label} for ${run.lines.length} people?`
+          }
+          okLabel={sure === 'submit' ? 'OK, submit' : 'OK, finalise'}
           busy={finalise.isPending}
-          onCancel={() => setSure(false)}
-          onConfirm={() => finalise.mutate()}
+          onCancel={() => setSure(null)}
+          onConfirm={() => finalise.mutate(sure)}
         >
-          Payslips are published and the month is locked. After this, only a correction approved by admin can change it.
+          {sure === 'submit'
+            ? 'The figures freeze and HR reviews them with the anomaly checks. HR can return it to you with a reason.'
+            : 'Payslips are published and the month is locked. After this, only a correction approved by admin can change it.'}
         </ConfirmDialog>
       )}
     </section>
@@ -581,10 +620,157 @@ function Charts() {
   );
 }
 
+// ---------------------------------------------------------------- HR and admin: the approval queue (Prompt 11)
+function FlagRow({ flag }: { flag: AnomalyFlag }) {
+  const client = useQueryClient();
+  const [asking, setAsking] = useState<'resolved' | 'acknowledged' | null>(null);
+  const [note, setNote] = useState('');
+  const decide = useMutation({
+    mutationFn: () => api(`/payroll/anomalies/${flag.id}/decide`, { method: 'POST', body: { decision: asking, note, confirm: true } }),
+    onSuccess: () => {
+      setAsking(null);
+      setNote('');
+      void client.invalidateQueries({ queryKey: ['payroll'] });
+    },
+  });
+  return (
+    <li className="py-2">
+      <p className="font-semibold text-ink">
+        {flag.label} <span className="font-normal text-muted">· {flag.status_label}</span>
+      </p>
+      <p className="text-ink-soft">{flag.message}</p>
+      {flag.note && <p className="text-xs text-muted">Note: {flag.note}</p>}
+      {flag.status === 'open' && (
+        <div className="mt-1 flex gap-2">
+          <Button variant="secondary" className="min-h-9 px-3" onClick={() => setAsking('resolved')}>
+            Resolved
+          </Button>
+          <Button variant="ghost" className="min-h-9 px-3" onClick={() => setAsking('acknowledged')}>
+            Acknowledge
+          </Button>
+        </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={asking === 'resolved' ? 'Mark this flag resolved?' : 'Acknowledge this flag?'}
+          busy={decide.isPending}
+          error={decide.isError ? errorText(decide.error) : undefined}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => decide.mutate()}
+        >
+          <TextField
+            label="What did you check?"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            hint="At least 10 characters; kept with the flag."
+          />
+        </ConfirmDialog>
+      )}
+    </li>
+  );
+}
+
+function QueueRun({ run }: { run: PayrollRun }) {
+  const client = useQueryClient();
+  const [asking, setAsking] = useState<'approve' | 'return' | null>(null);
+  const [note, setNote] = useState('');
+  const decide = useMutation({
+    mutationFn: () =>
+      api(`/payroll/runs/${run.id}/hr-decision`, {
+        method: 'POST',
+        body: { decision: asking, note, confirm: true },
+      }),
+    onSuccess: () => {
+      setAsking(null);
+      void client.invalidateQueries({ queryKey: ['payroll'] });
+    },
+  });
+  const flags = (run.flags ?? []).filter((f) => f.status !== 'cleared');
+  const open = flags.filter((f) => f.status === 'open').length;
+  return (
+    <li className="glass rounded-xl2 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-lg font-semibold text-ink">
+          {run.manager}: {run.month_label}
+        </h3>
+        <StatusBadge status="applied" label={run.status_label} />
+      </div>
+      <p className="text-muted">
+        {run.lines.length} people · net {rupees(run.totals.net)} · loss-of-pay days {run.totals.lop_days}
+      </p>
+      {flags.length > 0 ? (
+        <ul className="mt-2 divide-y divide-ink/10" aria-label={`Anomaly flags, ${run.manager}, ${run.month_label}`}>
+          {flags.map((f) => (
+            <FlagRow key={f.id} flag={f} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-ink-soft">No anomaly flags.</p>
+      )}
+      {run.can_hr_decide && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => setAsking('approve')} disabled={open > 0}>
+            Approve
+            <span className="sr-only">
+              {' '}
+              {run.manager}, {run.month_label}
+            </span>
+          </Button>
+          <Button variant="ghost" onClick={() => setAsking('return')}>
+            Return to the manager
+          </Button>
+          {open > 0 && <p className="self-center text-ink-soft">Decide every open flag first ({open} open).</p>}
+        </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={asking === 'approve' ? `Approve ${run.month_label} for ${run.manager}?` : 'Return this payroll to the manager?'}
+          busy={decide.isPending}
+          error={decide.isError ? errorText(decide.error) : undefined}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => decide.mutate()}
+        >
+          {asking === 'approve' ? (
+            'Admin then finalises and locks it; payslips appear after that.'
+          ) : (
+            <TextField label="What should the manager fix?" value={note} onChange={(e) => setNote(e.target.value)} />
+          )}
+        </ConfirmDialog>
+      )}
+    </li>
+  );
+}
+
+function ApprovalQueue() {
+  const query = useQuery({
+    queryKey: ['payroll', 'queue'],
+    queryFn: () => api<{ results: PayrollRun[] }>('/payroll/review-queue'),
+  });
+  if (query.isPending) return null;
+  if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load the payroll waiting for approval.</ErrorNote>;
+  return (
+    <section aria-labelledby="queue-heading" className="mb-8">
+      <h2 id="queue-heading" className="mb-3 font-display text-xl font-semibold text-ink">
+        Waiting for approval
+      </h2>
+      {query.data.results.length === 0 ? (
+        <EmptyState title="Nothing is waiting for approval" />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {query.data.results.map((run) => (
+            <QueueRun key={run.id} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- the page
 /** Payroll (Prompt 3): calculation only. Employees read their payslips; managers and admin review. */
 export function PayrollPage() {
   useDocumentTitle('Payroll');
+  const { user } = useAuth();
   const [month, setMonth] = useState(lastMonth());
   const [tab, setTab] = useState<'team' | 'mine' | null>(null);
   const data = useQuery({ queryKey: ['payroll', 'overview', month], queryFn: () => api<PayrollOverview>(`/payroll${qs({ month })}`) });
@@ -592,12 +778,14 @@ export function PayrollPage() {
   if (data.isError) return <ErrorNote onRetry={() => void data.refetch()}>{errorText(data.error)}</ErrorNote>;
   const d = data.data;
   const current = tab ?? (d.reviewer ? 'team' : 'mine');
+  const approver = user?.role === 'hr' || user?.role === 'admin';
   return (
     <>
       <PageHeader
         title="Payroll"
-        intro="Calculation only: TalentPath never moves money. Pay is stored encrypted and seen only by the employee, their manager and admin."
+        intro="Calculation only: TalentPath never moves money. Pay is stored encrypted and seen only by the employee, their manager, admin and (while approving) HR."
       />
+      {approver && <ApprovalQueue />}
       {d.reviewer && d.has_payslips && (
         <div role="tablist" aria-label="Payroll views" className="mb-4 flex gap-2">
           {(
@@ -628,7 +816,9 @@ export function PayrollPage() {
           {d.team.length > 0 && <TeamPay team={d.team} />}
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <TextField label="Month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-            <p className="pb-3 text-sm text-ink-soft">Drafts follow attendance and leave until you finalise them.</p>
+            <p className="pb-3 text-sm text-ink-soft">
+              Drafts follow attendance and leave until you submit them to HR. HR approves, admin finalises and locks.
+            </p>
           </div>
           <h2 className="sr-only">Payroll for {d.month_label}</h2>
           {d.runs.length === 0 ? (

@@ -246,21 +246,24 @@ export function PageLoader({ label = 'Loading' }: { label?: string }) {
  * EmptyState) and offers "Try again", which reloads only what failed.
  */
 export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  const box = 'animate-toast rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger shadow-card';
+  if (!onRetry) {
+    return (
+      <div role="alert" className={box}>
+        {children}
+      </div>
+    );
+  }
   return (
-    <div
-      role="alert"
-      className="animate-toast flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger shadow-card"
-    >
+    <div role="alert" className={`${box} flex flex-wrap items-center justify-between gap-x-4 gap-y-2`}>
       <div>{children}</div>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="press inline-flex min-h-10 items-center rounded-xl border border-danger/40 bg-white px-3 font-semibold text-danger hover:bg-danger-soft"
-        >
-          Try again
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onRetry}
+        className="press inline-flex min-h-10 items-center rounded-xl border border-danger/40 bg-white px-3 font-semibold text-danger hover:bg-danger-soft"
+      >
+        Try again
+      </button>
     </div>
   );
 }

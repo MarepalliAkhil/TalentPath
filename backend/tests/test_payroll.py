@@ -215,18 +215,28 @@ def test_adjustments_need_a_reason_and_are_audited(team, users, march):
 def test_finalise_needs_an_ended_month_every_pay_and_ok_then_locks(
     team, users, march, django_capture_on_commit_callbacks
 ):
+    """Prompt 11 (D-141): the manager submits, HR approves, admin finalises and locks."""
     boss = as_user(users["manager"])
     today = date.today()
     current = services.runs_for(users["manager"], today.replace(day=1), today)[0]
-    assert boss.post(f"/api/payroll/runs/{current.id}/finalise", CONFIRM).status_code == 400  # month not over
+    assert boss.post(f"/api/payroll/runs/{current.id}/submit", CONFIRM).status_code == 400  # month not over
     run = services.runs_for(users["manager"], MARCH, APRIL_15)[0]
-    blocked = boss.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM)
+    blocked = boss.post(f"/api/payroll/runs/{run.id}/submit", CONFIRM)
     assert blocked.status_code == 400 and "monthly pay" in str(blocked.data)
     for emp in [march, *team["peers"]]:
         services.set_pay(emp, users["manager"], "44000")
-    assert boss.post(f"/api/payroll/runs/{run.id}/finalise", {}).status_code == 400  # needs OK
+    assert boss.post(f"/api/payroll/runs/{run.id}/submit", {}).status_code == 400  # needs OK
+    assert boss.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM).status_code == 403  # admin only
+    submitted = boss.post(f"/api/payroll/runs/{run.id}/submit", CONFIRM)
+    assert submitted.status_code == 200 and submitted.data["status"] == "submitted"
+    admin = as_user(users["admin"])
+    assert admin.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM).status_code == 400  # HR first
+    hr = as_user(users["hr"])
+    approved = hr.post(f"/api/payroll/runs/{run.id}/hr-decision", {"decision": "approve", "confirm": True})
+    assert approved.status_code == 200 and approved.data["status"] == "approved", approved.data
+    assert not Notification.objects.filter(user=march.user, kind="payslip_ready").exists()
     with django_capture_on_commit_callbacks(execute=True):
-        done = boss.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM)
+        done = admin.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM)
     assert done.status_code == 200 and done.data["status"] == "finalised"
     assert Notification.objects.filter(user=march.user, kind="payslip_ready").exists()
     line = PayrollLine.objects.get(run=run, employee=march)
@@ -244,7 +254,8 @@ def test_finalise_needs_an_ended_month_every_pay_and_ok_then_locks(
     services.runs_for(users["manager"], MARCH, APRIL_15)
     line.refresh_from_db()
     assert line.data == before
-    assert boss.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM).status_code == 400
+    assert boss.post(f"/api/payroll/runs/{run.id}/submit", CONFIRM).status_code == 400
+    assert admin.post(f"/api/payroll/runs/{run.id}/finalise", CONFIRM).status_code == 400
 
 
 @pytest.mark.django_db
@@ -260,7 +271,7 @@ def test_corrections_after_finalising_need_admin_approval(team, users, march):
         ).status_code
         == 400
     )
-    services.finalise(run, users["manager"], today=APRIL_15)
+    services.complete_run(run, users["manager"], users["hr"], users["admin"], today=APRIL_15)
     assert (
         boss.post(
             f"/api/payroll/lines/{line.id}/corrections", {"amount": "100", "reason": "short"}
@@ -301,7 +312,7 @@ def test_employees_read_their_own_finalised_payslips_and_can_never_edit(team, us
     employee = as_user(users["employee"])
     assert employee.get("/api/payroll/payslips").data["results"] == []  # drafts are not payslips
     assert employee.get(f"/api/payroll/payslips/{line.id}").status_code == 403
-    services.finalise(run, users["manager"], today=APRIL_15)
+    services.complete_run(run, users["manager"], users["hr"], users["admin"], today=APRIL_15)
     slips = employee.get("/api/payroll/payslips").data["results"]
     assert [s["id"] for s in slips] == [str(line.id)] and slips[0]["month_label"] == "March 2026"
     detail = employee.get(f"/api/payroll/payslips/{line.id}").data
@@ -361,7 +372,7 @@ def test_payslip_pdf_is_a_demo_document(team, users, march):
     for emp in [march, *team["peers"]]:
         services.set_pay(emp, users["manager"], "44000")
     run = services.runs_for(users["manager"], MARCH, APRIL_15)[0]
-    services.finalise(run, users["manager"], today=APRIL_15)
+    services.complete_run(run, users["manager"], users["hr"], users["admin"], today=APRIL_15)
     line = run.lines.get(employee=march)
     response = as_user(users["employee"]).get(f"/api/payroll/payslips/{line.id}/pdf")
     assert response.status_code == 200 and response["Content-Type"] == "application/pdf"

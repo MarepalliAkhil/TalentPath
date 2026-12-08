@@ -506,7 +506,12 @@ def policy_docs(employee) -> list[dict]:
             "body": s.body,
             "link": f"/hr/policies#{s.slug}",
         }
-        for s in HandbookSection.objects.all()
+        # Internal HR procedures (audience "hr") are only for HR (Prompt 10).
+        for s in HandbookSection.objects.filter(
+            audience__in=["employee", "hr"]
+            if employee is not None and employee.user.role == "hr"
+            else ["employee"]
+        )
     ]
     if employee is not None:
         for lt in LeaveType.objects.filter(location=employee.location, active=True):

@@ -86,6 +86,7 @@ def staff_offer_dict(offer, viewer) -> dict:
         "job": {"id": str(job.id), "title": job.title},
         "candidate": _candidate(offer),
         "terms": _terms(offer),
+        "letter_text": {k: offer.data.get(k, "") for k in services.LETTER_KEYS},
         "created_by": offer.created_by.full_name,
         "approvals": {
             "manager": {
@@ -269,3 +270,33 @@ class MyOffersView(PolicyAPIView):
     def get(self, request):
         offers = services.visible_offers(request.user)
         return Response({"results": [candidate_offer_dict(o) for o in offers]})
+
+
+class OfferLetterTextView(PolicyAPIView):
+    """Prompt 10: HR saves the welcome paragraph and role summary on a draft offer. The legal and pay
+    parts of the letter stay the fixed template; the offer still goes through submit, approval and send."""
+
+    policy_action = "offers.update"
+
+    def post(self, request, pk):
+        offer = services.set_letter_text(
+            _staff_offer(request, pk, owner=True),
+            request.user,
+            welcome=str(request.data.get("welcome_paragraph") or ""),
+            role_summary=str(request.data.get("role_summary") or ""),
+            request=request,
+        )
+        return Response(staff_offer_dict(offer, request.user))
+
+
+class OfferLetterDraftView(PolicyAPIView):
+    """Prompt 10: HIRA drafts the welcome paragraph and role summary. Nothing is saved: HR reads, edits
+    and saves it with letter-text."""
+
+    policy_action = "offers.update"
+
+    def post(self, request, pk):
+        from .drafting import draft_letter_text
+
+        offer = _staff_offer(request, pk, owner=True)
+        return Response(draft_letter_text(offer, request.user))

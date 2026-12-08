@@ -97,3 +97,19 @@ def rupees_text(paise: int) -> str:
             groups.insert(0, head)
         digits = ",".join(groups) + "," + tail
     return f"{sign}INR {digits}.{frac:02d}"
+
+
+# ---------------------------------------------------------------- performance bonus (Prompt 11, D-140)
+def bonus_percent(rating: int | None, table: dict) -> int:
+    """The % of monthly in-hand pay for a final review rating, from the configured table."""
+    if rating is None:
+        return 0
+    return int(table.get(str(rating), 0))
+
+
+def bonus_amount(monthly_paise: int, percent: int, cap_paise: int) -> tuple[int, bool]:
+    """(amount, capped): percent of the monthly in-hand pay, rounded once, then the cap."""
+    raw = round_paise(Decimal(monthly_paise) * Decimal(percent) / Decimal(100))
+    if cap_paise and raw > cap_paise:
+        return cap_paise, True
+    return raw, False

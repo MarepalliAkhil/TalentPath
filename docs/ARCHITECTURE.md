@@ -27,6 +27,7 @@ flowchart LR
 | `applications` | Resume validation and extraction, applications with the encrypted application form and drafts (`form.py`; the scorer never reads it), status history, dashboard summary; the pipeline rules (`pipeline.py`: stage order, who controls each stage, preconditions) |
 | `assessments` | Assignment templates (seeded), per-job assignment settings, attempts with a signed single-use link, window, server timer, autosave, auto-submit, rule scoring with review override, analysis (Prompt 2) |
 | `notifications` | In-app notifications, email outbox and send log, delivery through console, SMTP or Brevo/Resend with limits and retries (`delivery.py`, `docs/EMAIL.md`), branded templates (`templates.py`), WebSocket consumer and tickets, demo inbox |
+| `ai` | HIRA's AI layer (Prompt 8, docs/AI_ARCHITECTURE.md): provider adapter (fake, Anthropic, Gemini, OpenAI-compatible), admin switches, caps, budget and circuit breaker (`control.py`), orchestrator and specialist agents, tool registry with policy actions and proposal cards, labelled knowledge chunks with pgvector or BM25 search, safety checks, consent, encrypted memory, audit rows, `ai_reindex` and `run_ai_evals` |
 | `seeding` | `seed` and `bootstrap_admin` commands, synthetic PDF/DOCX generators |
 
 ### Permissions: one policy file

@@ -100,6 +100,14 @@ def build_offer_pdf(
     for line in _wrap(intro):
         text(48, y, line)
         y -= 15
+    # Prompt 10: HR's welcome paragraph and role summary (drafted by HIRA, reviewed by HR). The terms
+    # below and the closing are the fixed template, filled only from the offer record.
+    for extra in (data.get("welcome_paragraph"), data.get("role_summary")):
+        if extra:
+            y -= 6
+            for line in _wrap(str(extra))[:6]:
+                text(48, y, line)
+                y -= 15
     y -= 10
     rows = [
         ("Designation", data.get("designation", job_title)),

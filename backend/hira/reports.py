@@ -132,7 +132,9 @@ def manager_items(user, since, now) -> list[dict]:
     run_due = int(
         bool(me)
         and team.filter(joined_on__lte=payroll.month_end(last_month)).exists()
-        and not PayrollRun.objects.filter(month=last_month, manager=me, status=RunStatus.FINALISED).exists()
+        and not PayrollRun.objects.filter(month=last_month, manager=me)
+        .exclude(status=RunStatus.DRAFT)
+        .exists()  # Prompt 11: the manager's step is submitting to HR
     )
     return [
         _item("present", "Team members present today", len(present - on_leave), "/worktime"),
@@ -144,7 +146,7 @@ def manager_items(user, since, now) -> list[dict]:
             LeaveRequest.objects.filter(status=LeaveStatus.PENDING, approver=user).count(),
             "/leave/approvals",
         ),
-        _item("payroll_due", "Payroll to finalise", run_due, "/payroll"),
+        _item("payroll_due", "Payroll to submit to HR", run_due, "/payroll"),
         _item("pay_missing", "New joiners without a monthly pay", payroll.needs_pay(user), "/payroll"),
     ]
 

@@ -3,8 +3,8 @@
 First start of the free deployment. Run it once from your PC with DATABASE_URL pointing at Neon
 (docs/DEPLOY.md, step 2):
 
-1. creates the btree_gist extension the interview exclusion constraint needs (a clear error if the
-   database refuses);
+1. creates the btree_gist extension the interview exclusion constraint needs and the vector
+   extension (pgvector) HIRA's knowledge search uses (a clear error if the database refuses);
 2. applies every migration;
 3. seeds the demo data only when the database has no accounts yet.
 
@@ -49,6 +49,29 @@ def ensure_btree_gist(conn=connection) -> str:
     return "created"
 
 
+VECTOR_HELP = (
+    "Could not create the vector extension ({error}). HIRA's knowledge search stores embeddings with "
+    "pgvector. On Neon, open the SQL Editor for this database and run CREATE EXTENSION IF NOT EXISTS vector; "
+    "as the database owner. On your PC, rebuild the database image: docker compose build db && "
+    "docker compose up -d db (docs/AI_ARCHITECTURE.md). Then run this command again."
+)
+
+
+def ensure_vector(conn=connection) -> str:
+    if conn.vendor != "postgresql":
+        return "skipped (not PostgreSQL)"
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+        if cursor.fetchone():
+            return "already installed"
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    except DatabaseError as exc:
+        raise CommandError(VECTOR_HELP.format(error=str(exc).strip().splitlines()[0])) from exc
+    return "created"
+
+
 class Command(BaseCommand):
     help = (
         "First run of a free deployment: btree_gist, migrate, and seed the demo only into an empty database."
@@ -71,6 +94,7 @@ class Command(BaseCommand):
             )
 
         self.stdout.write(f"btree_gist: {ensure_btree_gist()}")
+        self.stdout.write(f"vector: {ensure_vector()}")
 
         call_command("migrate", interactive=False, verbosity=1, stdout=self.stdout)
 

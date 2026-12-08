@@ -72,6 +72,33 @@ def _clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def _no_outbound_calls(monkeypatch):
+    """Prompt 8: no test may reach the network. Local sockets (the test database) still work; anything
+    else fails the test. The AI adapter is also blocked in settings (AI_ALLOW_NETWORK=false)."""
+    import socket
+
+    from ai.providers import fake, http
+
+    real_connect = socket.socket.connect
+
+    def guarded(sock, address):
+        host = address[0] if isinstance(address, tuple) else address
+        if (
+            isinstance(host, str)
+            and host not in ("127.0.0.1", "::1", "localhost")
+            and not host.startswith("/")
+        ):
+            raise AssertionError(f"Outbound network call to {host} from a test")
+        return real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+    fake.reset()
+    http.ATTEMPTS.clear()
+    yield
+    fake.reset()
+
+
 @pytest.fixture
 def make_user(db):
     counter = itertools.count()

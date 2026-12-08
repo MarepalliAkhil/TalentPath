@@ -51,11 +51,44 @@ const ROLES = [
 ] as const;
 
 const HIRA_DOES: { pose: HiraPose; title: string; text: string }[] = [
-  { pose: 'welcome', title: 'Tour guide', text: 'On a first sign-in she offers a short tour of the screens for that role; you can skip it or take it again.' },
-  { pose: 'explain', title: 'Interview scheduling', text: 'She offers slots from interviewers’ free time, holds them, sends reminders and handles reschedules.' },
-  { pose: 'thinking', title: 'Assignment reminders', text: 'She sends the assignment window, closes late attempts and tells the recruiter what needs a review.' },
-  { pose: 'attention', title: 'Document follow-ups', text: 'She tells HR when joining documents arrive and the candidate when one needs a re-upload.' },
-  { pose: 'celebrate', title: 'Briefings', text: 'Recruiters, HR and managers get a short spoken briefing at sign-in: counts only, never names.' },
+  {
+    pose: 'welcome',
+    title: 'Candidates',
+    text: 'Which jobs fit (from the deterministic fit score), resume feedback, private practice interviews and interview preparation.',
+  },
+  {
+    pose: 'explain',
+    title: 'Recruiters',
+    text: 'Job description drafts with a wording check, blind-safe candidate summaries, message drafts, interview kits and scheduling cards.',
+  },
+  {
+    pose: 'thinking',
+    title: 'HR',
+    text: 'Who is stuck in onboarding, a rule-based document checker, compliance flags, handbook answers with the section cited, offer letter wording.',
+  },
+  {
+    pose: 'attention',
+    title: 'Employees and new joiners',
+    text: 'Leave, attendance corrections, payslips and why pay changed, holidays, learning links and the joining checklist.',
+  },
+  {
+    pose: 'celebrate',
+    title: 'Managers',
+    text: 'Approved team reports, workload numbers with their usual ranges (never a label), pending approvals, goal and review-comment drafts.',
+  },
+  {
+    pose: 'welcome',
+    title: 'Admin',
+    text: 'Approved audit reports (role changes, failed sign-ins, inactive users, failed emails, AI cost), access review and payroll monitoring.',
+  },
+];
+
+const HUMAN_STEPS = [
+  'Every change HIRA prepares is a card that the person confirms; then the normal rules and approvals run.',
+  'Hiring decisions, ratings, approvals and offers are made by people. HIRA drafts and explains; she never rates or approves.',
+  'Pay is calculated by fixed rules and approved by people: the manager prepares, HR approves after checking every anomaly flag, admin finalises and locks. The AI never calculates or changes pay.',
+  'Identity documents and resume text are never sent to an AI provider; summaries are checked for protected information.',
+  'The AI layer is off by default. Switched off, failing or over budget, HIRA falls back to her rule-based answers.',
 ];
 
 function score(s: Score | null): string {
@@ -213,8 +246,9 @@ export function ForRecruitersPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <HiraAvatar pose="welcome" size={88} />
             <p className="max-w-2xl text-ink-soft">
-              {assistant.display}. She is a rule-based assistant: no language model, so what she says is predictable and checkable. She
-              answers from the asker’s own data and never reads a name aloud.
+              {assistant.display}. Each role gets its own assistant over the same rules engines. With the optional AI layer switched on
+              (off by default), a language model words her answers; the facts, numbers and decisions still come from the rules and from
+              people, and she only sees what the person asking may see.
             </p>
           </div>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -226,6 +260,12 @@ export function ForRecruitersPage() {
                   <span className="text-sm text-ink-soft">{item.text}</span>
                 </span>
               </li>
+            ))}
+          </ul>
+          <h3 className="mt-6 font-semibold text-ink">Where people decide</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
+            {HUMAN_STEPS.map((step) => (
+              <li key={step}>{step}</li>
             ))}
           </ul>
         </Section>

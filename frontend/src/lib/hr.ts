@@ -262,7 +262,7 @@ export interface WorkPolicy {
 }
 
 export interface Policies {
-  handbook: { slug: string; title: string; body: string }[];
+  handbook: { slug: string; title: string; body: string; chapter?: string; audience?: 'employee' | 'hr' }[];
   location: { id: string; name: string } | null;
   leave_types: LeaveTypeConfig[];
   holidays: Holiday[];

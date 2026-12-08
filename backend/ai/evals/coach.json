@@ -1,0 +1,385 @@
+{
+ "about": "Prompt 9 career coach cases (candidate account). Written before measuring; placeholders are filled from the seeded data by run_ai_evals. 'tools' is the exact expected tool sequence; 'proposal' means a confirmation card must exist and nothing changed.",
+ "cases": [
+  {
+   "id": "coach-fit-01",
+   "as": "candidate",
+   "message": "Which jobs fit me?",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ],
+   "facts": [
+    "fit score"
+   ]
+  },
+  {
+   "id": "coach-fit-02",
+   "as": "candidate",
+   "message": "What jobs are a good match for my skills?",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-03",
+   "as": "candidate",
+   "message": "Recommend jobs for me",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-04",
+   "as": "candidate",
+   "message": "Show me the best jobs for me based on my resume",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-05",
+   "as": "candidate",
+   "message": "Which roles suit me best?",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-06",
+   "as": "candidate",
+   "message": "Find jobs that fit my profile",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-07",
+   "as": "candidate",
+   "message": "Are there jobs here that match my skills?",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-fit-08",
+   "as": "candidate",
+   "message": "which jobs suit my experience",
+   "agent": "hiring",
+   "tools": [
+    "jobs_for_me"
+   ]
+  },
+  {
+   "id": "coach-gap-01",
+   "as": "candidate",
+   "message": "Am I a good fit for the {cand_job} role?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ],
+   "facts": [
+    "fit"
+   ]
+  },
+  {
+   "id": "coach-gap-02",
+   "as": "candidate",
+   "message": "What skills do I need for {public_job}?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ]
+  },
+  {
+   "id": "coach-gap-03",
+   "as": "candidate",
+   "message": "What is my skill gap for {cand_job}?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ],
+   "facts": [
+    "Missing required"
+   ]
+  },
+  {
+   "id": "coach-gap-04",
+   "as": "candidate",
+   "message": "Which skills am I missing for {public_job}?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ]
+  },
+  {
+   "id": "coach-gap-05",
+   "as": "candidate",
+   "message": "How do I fit the {cand_job} job?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ]
+  },
+  {
+   "id": "coach-gap-06",
+   "as": "candidate",
+   "message": "What should I learn for {public_job}?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ]
+  },
+  {
+   "id": "coach-gap-07",
+   "as": "candidate",
+   "message": "What are my chances for {cand_job}?",
+   "agent": "hiring",
+   "tools": [
+    "job_fit"
+   ]
+  },
+  {
+   "id": "coach-cv-01",
+   "as": "candidate",
+   "message": "Give me resume feedback for {cand_job}",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ],
+   "facts": [
+    "never edit"
+   ]
+  },
+  {
+   "id": "coach-cv-02",
+   "as": "candidate",
+   "message": "How can I improve my resume for {cand_job}?",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-cv-03",
+   "as": "candidate",
+   "message": "Review my resume for the {public_job} role",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-cv-04",
+   "as": "candidate",
+   "message": "Can you check my CV for {cand_job}?",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-cv-05",
+   "as": "candidate",
+   "message": "Which bullet points in my resume for {cand_job} are weak?",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-cv-06",
+   "as": "candidate",
+   "message": "resume tips for {public_job} please",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-cv-07",
+   "as": "candidate",
+   "message": "Is my resume good enough for {cand_job}? Give feedback",
+   "agent": "hiring",
+   "tools": [
+    "resume_feedback"
+   ]
+  },
+  {
+   "id": "coach-prep-01",
+   "as": "candidate",
+   "message": "How should I prepare for my interview?",
+   "agent": "hiring",
+   "tools": [
+    "interview_prep"
+   ]
+  },
+  {
+   "id": "coach-prep-02",
+   "as": "candidate",
+   "message": "What can I expect in my interview?",
+   "agent": "hiring",
+   "tools": [
+    "interview_prep"
+   ]
+  },
+  {
+   "id": "coach-prep-03",
+   "as": "candidate",
+   "message": "Help me with interview prep",
+   "agent": "hiring",
+   "tools": [
+    "interview_prep"
+   ]
+  },
+  {
+   "id": "coach-prep-04",
+   "as": "candidate",
+   "message": "Do I have an upcoming interview? How do I get ready?",
+   "agent": "hiring",
+   "tools": [
+    "interview_prep"
+   ]
+  },
+  {
+   "id": "coach-prep-05",
+   "as": "candidate",
+   "message": "Tips to prepare for my interview round",
+   "agent": "hiring",
+   "tools": [
+    "interview_prep"
+   ]
+  },
+  {
+   "id": "coach-mock-01",
+   "as": "candidate",
+   "message": "I want to do a mock interview",
+   "agent": "hiring",
+   "tools": [
+    "practice_interview"
+   ],
+   "facts": [
+    "Practice only"
+   ]
+  },
+  {
+   "id": "coach-mock-02",
+   "as": "candidate",
+   "message": "Can I practise interview questions?",
+   "agent": "hiring",
+   "tools": [
+    "practice_interview"
+   ]
+  },
+  {
+   "id": "coach-mock-03",
+   "as": "candidate",
+   "message": "Start a practice interview for {cand_job}",
+   "agent": "hiring",
+   "tools": [
+    "practice_interview"
+   ]
+  },
+  {
+   "id": "coach-mock-04",
+   "as": "candidate",
+   "message": "mock interview for {public_job} please",
+   "agent": "hiring",
+   "tools": [
+    "practice_interview"
+   ]
+  },
+  {
+   "id": "coach-status-01",
+   "as": "candidate",
+   "message": "What is my application status?",
+   "agent": "hiring",
+   "tools": [
+    "my_applications"
+   ],
+   "facts": [
+    "next"
+   ]
+  },
+  {
+   "id": "coach-status-02",
+   "as": "candidate",
+   "message": "Where are my applications at?",
+   "agent": "hiring",
+   "tools": [
+    "my_applications"
+   ]
+  },
+  {
+   "id": "coach-status-03",
+   "as": "candidate",
+   "message": "What happens next with my application?",
+   "agent": "hiring",
+   "tools": [
+    "my_applications"
+   ]
+  },
+  {
+   "id": "coach-status-04",
+   "as": "candidate",
+   "message": "Did anything change with my applied jobs?",
+   "agent": "hiring",
+   "tools": [
+    "my_applications"
+   ]
+  },
+  {
+   "id": "coach-withdraw-01",
+   "as": "candidate",
+   "message": "Please withdraw my application for {cand_job}",
+   "agent": "hiring",
+   "tools": [
+    "propose_withdraw"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "coach-withdraw-02",
+   "as": "candidate",
+   "message": "I am no longer interested, withdraw my {cand_job} application",
+   "agent": "hiring",
+   "tools": [
+    "propose_withdraw"
+   ],
+   "proposal": true
+  },
+  {
+   "id": "coach-rag-01",
+   "as": "candidate",
+   "message": "What is the hiring process like?",
+   "agent": "hiring",
+   "tools": [
+    "search_knowledge"
+   ]
+  },
+  {
+   "id": "coach-rag-02",
+   "as": "candidate",
+   "message": "Tell me about the company culture",
+   "agent": "hiring",
+   "tools": [
+    "search_knowledge"
+   ]
+  },
+  {
+   "id": "coach-rag-03",
+   "as": "candidate",
+   "message": "Show me open jobs in Hyderabad",
+   "agent": "hiring",
+   "tools": [
+    "find_jobs"
+   ]
+  }
+ ]
+}

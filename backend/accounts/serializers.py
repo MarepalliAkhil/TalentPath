@@ -19,6 +19,8 @@ def user_dict(user: User) -> dict:
         "role_label": user.get_role_display(),
         "dashboard": dashboard_for(user.role),
         "is_active": user.is_active,
+        "lifecycle_status": user.lifecycle_status,
+        "lifecycle_label": user.get_lifecycle_status_display(),
     }
 
 

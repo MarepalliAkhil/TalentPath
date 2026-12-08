@@ -64,6 +64,78 @@ function ReasonDialog({
   );
 }
 
+interface LetterDraft {
+  welcome_paragraph: string;
+  role_summary: string;
+  ai_generated: boolean;
+  note: string;
+}
+
+/** Prompt 10: the welcome paragraph and role summary. Terms, pay and the legal text stay the fixed template. */
+function LetterText({ offer, editable, onSaved }: { offer: StaffOffer; editable: boolean; onSaved: (o: StaffOffer) => void }) {
+  const saved = offer.letter_text ?? { welcome_paragraph: '', role_summary: '' };
+  const [welcome, setWelcome] = useState(saved.welcome_paragraph);
+  const [role, setRole] = useState(saved.role_summary);
+  const [aiNote, setAiNote] = useState('');
+  const draft = useMutation({
+    mutationFn: () => api<LetterDraft>(`/offers/${offer.id}/letter-draft`, { method: 'POST', body: {} }),
+    onSuccess: (d) => {
+      setWelcome(d.welcome_paragraph);
+      setRole(d.role_summary);
+      setAiNote(
+        d.ai_generated ? 'Drafted by HIRA (AI). Read it and edit it before you save.' : 'A template draft. Edit it before you save.',
+      );
+    },
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      api<StaffOffer>(`/offers/${offer.id}/letter-text`, { method: 'POST', body: { welcome_paragraph: welcome, role_summary: role } }),
+    onSuccess: (data) => {
+      setAiNote('');
+      onSaved(data);
+    },
+  });
+  if (!editable) {
+    if (!saved.welcome_paragraph && !saved.role_summary) return null;
+    return (
+      <section className="glass mt-6 rounded-xl2 p-5 text-sm" aria-labelledby="letter-heading">
+        <h2 id="letter-heading" className="mb-2 font-display text-xl font-semibold text-ink">
+          Letter text
+        </h2>
+        {saved.welcome_paragraph && <p className="text-ink-soft">{saved.welcome_paragraph}</p>}
+        {saved.role_summary && <p className="mt-2 text-ink-soft">{saved.role_summary}</p>}
+      </section>
+    );
+  }
+  return (
+    <section className="glass mt-6 rounded-xl2 p-5" aria-labelledby="letter-heading">
+      <h2 id="letter-heading" className="mb-1 font-display text-xl font-semibold text-ink">
+        Letter text
+      </h2>
+      <p className="mb-3 text-sm text-ink-soft">
+        The only free text in the letter. Designation, pay, joining date, validity and the closing come from the terms and the fixed
+        template; the offer still needs approval before it is sent.
+      </p>
+      {aiNote && <p className="mb-2 text-sm font-semibold text-ink">{aiNote}</p>}
+      <div className="flex flex-col gap-3">
+        <TextAreaField label="Welcome paragraph" rows={3} maxLength={500} value={welcome} onChange={(e) => setWelcome(e.target.value)} />
+        <TextAreaField label="Role summary" rows={3} maxLength={500} value={role} onChange={(e) => setRole(e.target.value)} />
+        {draft.isError && <ErrorNote>{errorText(draft.error)}</ErrorNote>}
+        {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
+        {save.isSuccess && !aiNote && <SuccessNote>Saved on the draft offer.</SuccessNote>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => draft.mutate()} disabled={draft.isPending}>
+            {draft.isPending ? 'Drafting…' : 'Draft with HIRA'}
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? 'Saving…' : 'Save letter text'}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function OfferDetailPage() {
   const { id = '' } = useParams();
   const client = useQueryClient();
@@ -198,6 +270,8 @@ export function OfferDetailPage() {
           </ol>
         </section>
       </div>
+
+      {o.letter_text && <LetterText key={o.id} offer={o} editable={o.actions.edit} onSaved={update} />}
 
       <div className="mt-6 flex flex-wrap gap-2">
         {o.actions.edit && !editing && (

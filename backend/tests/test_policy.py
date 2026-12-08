@@ -126,7 +126,32 @@ ENDPOINTS = [
     E("payroll.pay", "post", "/api/payroll/pay/{emp}/preview"),
     E("payroll.review", "patch", "/api/payroll/lines/{pline}"),
     E("payroll.review", "post", "/api/payroll/lines/{pline}/corrections"),
-    E("payroll.review", "post", "/api/payroll/runs/{prun}/finalise"),
+    E("payroll.review", "post", "/api/payroll/runs/{prun}/submit"),
+    E("payroll.approve", "post", "/api/payroll/runs/{prun}/hr-decision"),
+    E("payroll.finalise", "post", "/api/payroll/runs/{prun}/finalise"),
+    E("payroll.queue", "get", "/api/payroll/review-queue"),
+    E("payroll.approve", "post", "/api/payroll/anomalies/{flag}/decide"),
+    E("payroll.config", "get", "/api/payroll/rules"),
+    E("payroll.config", "put", "/api/payroll/rules"),
+    # Prompt 11: performance, manager insights and the admin audit agent
+    E("performance.read", "get", "/api/performance"),
+    E("performance.cycles", "post", "/api/performance/cycles"),
+    E("performance.goals", "post", "/api/performance/goals"),
+    E("performance.goals", "post", "/api/performance/goals/suggest"),
+    E("performance.goals", "patch", "/api/performance/goals/{goal}"),
+    E("performance.read", "get", "/api/performance/reviews/{review}"),
+    E("performance.review", "post", "/api/performance/reviews/{review}/self"),
+    E("performance.review", "post", "/api/performance/reviews/{review}/manager"),
+    E("performance.review", "patch", "/api/performance/reviews/{review}/manager"),
+    E("performance.review", "post", "/api/performance/reviews/{review}/draft-comment"),
+    E("performance.calibrate", "post", "/api/performance/reviews/{review}/hr-decision"),
+    E("insights.team", "get", "/api/insights/reports"),
+    E("insights.team", "post", "/api/insights/reports"),
+    E("insights.team", "get", "/api/insights/workload"),
+    E("insights.team", "get", "/api/insights/pending"),
+    E("insights.mine", "get", "/api/me/workload"),
+    E("admin.reports", "get", "/api/admin/reports"),
+    E("admin.reports", "post", "/api/admin/reports"),
     E("payroll.corrections", "post", "/api/payroll/corrections/{pcorr}/decide"),
     E("payroll.payslips", "get", "/api/payroll/payslips"),
     E("payroll.payslip", "get", "/api/payroll/payslips/{pline}"),
@@ -227,6 +252,49 @@ ENDPOINTS = [
     E("audit.list", "get", "/api/audit"),
     E("outbox.list", "get", "/api/outbox"),
     E("demo.inbox", "get", "/api/demo/inbox"),
+    # Prompt 8: AI foundation and the person lifecycle
+    E("ai.status", "get", "/api/ai/status"),
+    E("ai.chat", "post", "/api/ai/chat"),
+    E("ai.consent", "get", "/api/ai/consent"),
+    E("ai.consent", "post", "/api/ai/consent"),
+    E("ai.consent", "delete", "/api/ai/consent"),
+    E("ai.memory", "get", "/api/ai/memory"),
+    E("ai.memory", "delete", "/api/ai/memory"),
+    E("ai.proposals", "get", "/api/ai/proposals"),
+    E("ai.proposals", "post", "/api/ai/proposals/{proposal}/confirm"),
+    E("ai.proposals", "post", "/api/ai/proposals/{proposal}/cancel"),
+    E("ai.settings", "get", "/api/ai/settings"),
+    E("ai.settings", "put", "/api/ai/settings"),
+    E("ai.usage", "get", "/api/ai/usage"),
+    E("ai.coach", "get", "/api/ai/coach/jobs"),
+    E("ai.coach", "post", "/api/ai/coach/resume-feedback"),
+    E("ai.coach", "get", "/api/ai/coach/interview-prep"),
+    E("ai.coach", "get", "/api/ai/coach/practice"),
+    E("ai.coach", "post", "/api/ai/coach/practice"),
+    E("ai.coach", "get", "/api/ai/coach/practice/{mock}"),
+    E("ai.coach", "post", "/api/ai/coach/practice/{mock}/answer"),
+    E("ai.copilot", "post", "/api/ai/copilot/job-description"),
+    E("ai.copilot", "post", "/api/ai/copilot/bias-check"),
+    E("ai.copilot", "get", "/api/ai/copilot/applications/{app}/summary"),
+    E("ai.copilot", "post", "/api/ai/copilot/applications/{app}/message-draft"),
+    E("ai.copilot", "post", "/api/ai/copilot/applications/{app}/message"),
+    E("ai.copilot", "post", "/api/ai/copilot/rounds/{round}/kit-draft"),
+    E("interviews.plan_read", "get", "/api/ai/copilot/rounds/{round}/kit"),
+    E("interviews.plan_update", "put", "/api/ai/copilot/rounds/{round}/kit"),
+    E("people.exit", "post", "/api/people/{user}/exit"),
+    E("people.hiring_record", "get", "/api/people/{user}/hiring-record"),
+    E("people.hiring_record_grant", "get", "/api/people/{user}/hiring-record/grants"),
+    E("people.hiring_record_grant", "post", "/api/people/{user}/hiring-record/grants"),
+    E("people.hiring_record_grant", "delete", "/api/people/{user}/hiring-record/grants/{grant}"),
+    # Prompt 10: HIRA for HR, new joiners and employees
+    E("offers.update", "post", "/api/offers/{offer}/letter-text"),
+    E("offers.update", "post", "/api/offers/{offer}/letter-draft"),
+    E("onboarding.review", "get", "/api/hr/pipeline/{app}/document-check"),
+    E("hr.compliance", "get", "/api/hr/compliance"),
+    E("hr.tickets", "get", "/api/hr/tickets"),
+    E("hr.tickets", "post", "/api/hr/tickets"),
+    E("hr.tickets_manage", "get", "/api/hr/tickets/all"),
+    E("hr.tickets_manage", "post", "/api/hr/tickets/{ticket}/answer"),
 ]
 
 POLICY_DENIAL_CODES = {"not_authenticated", "permission_denied"}
@@ -312,10 +380,59 @@ def world(users, org, skills, application, team):
     for emp in Employee.objects.filter(manager=team["boss"]):
         payroll.set_pay(emp, users["manager"], "44000")
     prun = payroll.runs_for(users["manager"], date(2026, 3, 1), date(2026, 4, 15))[0]
-    prun = payroll.finalise(prun, users["manager"], today=date(2026, 4, 15))
+    prun = payroll.complete_run(prun, users["manager"], users["hr"], users["admin"], today=date(2026, 4, 15))
     pline = prun.lines.get(employee=me)
     pcorr = payroll.request_correction(pline, users["manager"], amount="100", reason="Missed allowance")
+    from accounts.models import HiringRecordGrant
+    from ai.tools import create_proposal
+
+    proposal = create_proposal(
+        users["employee"], "propose_leave", {"leave_type": "casual"}, "Apply casual leave?"
+    )
+    grant = HiringRecordGrant.objects.create(
+        person=users["employee"],
+        grantee=users["manager"],
+        reason="Policy matrix test",
+        granted_by=users["hr"],
+        expires_at=timezone.now() + timedelta(days=1),
+    )
+    from ai.models import MockInterview
+
+    mock = MockInterview.objects.create(
+        user=users["candidate"],
+        job=job,
+        job_title=job.title,
+        round_type="hr",
+        questions=[{"text": "Q", "skill": "", "look_for": ["x"]}],
+    )
+    from hr.models import HRTicket
+
+    ticket = HRTicket.objects.create(user=users["employee"], subject="Pets", question="Can I bring my dog?")
+    from payroll.models import AnomalyFlag
+    from performance import services as perf
+    from performance.models import Goal
+
+    cycle = perf.create_cycle(users["hr"], {"starts_on": "2026-01-01"})
+    review = perf.review_for(team["me"], cycle)
+    goal = Goal.objects.create(
+        employee=team["me"],
+        cycle=cycle,
+        title="Ship",
+        measure="Items",
+        target="3",
+        weight=100,
+        due_on=cycle.ends_on,
+    )
+    flag = AnomalyFlag.objects.create(run=prun, code="pay_change", message="Test flag")
     return {
+        "review": review.id,
+        "goal": goal.id,
+        "flag": flag.id,
+        "ticket": ticket.id,
+        "mock": mock.id,
+        "round": interview.round_id,
+        "proposal": proposal.id,
+        "grant": grant.id,
         "prun": prun.id,
         "pline": pline.id,
         "pcorr": pcorr.id,
@@ -414,6 +531,8 @@ def test_unknown_action_is_denied():
         ("applications.notes", {"recruiter", "manager", "hr"}),
         ("applications.reveal", {"hr"}),
         ("hira.message", {"candidate"}),
+        ("ai.coach", {"candidate"}),
+        ("ai.copilot", {"recruiter", "hr"}),
         ("fairness.check", {"hr"}),
         ("interviews.plan_update", {"recruiter", "hr"}),
         ("interviews.schedule_manual", {"recruiter", "hr"}),
@@ -470,6 +589,14 @@ def test_unknown_action_is_denied():
         ("leave.adjust", {"hr"}),
         ("hr.config", {"hr"}),
         ("hr.attention", {"hr"}),
+        ("hr.compliance", {"hr"}),
+        ("payroll.approve", {"hr"}),
+        ("payroll.finalise", {"admin"}),
+        ("payroll.queue", {"hr", "admin"}),
+        ("performance.calibrate", {"hr"}),
+        ("performance.cycles", {"hr"}),
+        ("admin.reports", {"admin"}),
+        ("hr.tickets_manage", {"hr"}),
         *[
             (action, {"recruiter", "manager", "employee", "hr"})
             for action in (

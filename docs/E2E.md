@@ -39,12 +39,8 @@ cd frontend
 npx playwright install chromium
 ```
 
-If your backend uses a virtual environment, point the suite at its Python (once per window, or set it as a
-user environment variable):
-
-```bat
-set E2E_PYTHON=C:\Users\akhim\Downloads\talentpath\backend\.venv\Scripts\python.exe
-```
+The suite uses `backend\.venv\Scripts\python.exe` when it exists (it has the backend requirements), else
+`python` on the PATH. To use another interpreter, set `E2E_PYTHON` to its full path.
 
 Optional: create the database by hand to check the connection (the suite does this on every run anyway):
 
@@ -68,7 +64,7 @@ You do not need to stop your development servers: the suite uses ports 8001 and 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `E2E_DATABASE_URL` | `postgres://talentpath:talentpath@127.0.0.1:55432/talentpath_e2e` | e2e database; the name must end in `_e2e` |
-| `E2E_PYTHON` | `python` | interpreter with the backend requirements |
+| `E2E_PYTHON` | `backend\.venv\Scripts\python.exe` if present, else `python` | interpreter with the backend requirements |
 | `E2E_API_PORT` | `8001` | port of the test backend |
 | `E2E_WEB_PORT` | `5174` | port of the test frontend |
 | `E2E_WORKERS` | `1` | more workers are faster but data-changing tests may then race |
@@ -78,5 +74,5 @@ You do not need to stop your development servers: the suite uses ports 8001 and 
 
 - `recreating the empty e2e database failed`: Docker is not running (`docker compose up -d db`), or
   `E2E_DATABASE_URL` points at another Postgres.
-- `No module named django` / `psycopg`: set `E2E_PYTHON` to the backend's virtual-environment Python.
+- `No module named pypdf` (or `django`, `psycopg`): the Python used has no backend requirements. Create the venv (`python -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt` in `backend`) or set `E2E_PYTHON`.
 - `Port 5174 is already in use`: a previous run did not stop; close that window or `netstat -ano | findstr :5174`.

@@ -68,6 +68,9 @@ DEFAULT_LEAVE_TYPES = [
     },
 ]
 
+# Probation length for new joiners (handbook "Probation"); used by HR's compliance flags.
+PROBATION_MONTHS = 6
+
 DEFAULT_WORK_POLICY = {
     "shift_start": time(9, 30),
     "shift_end": time(18, 30),

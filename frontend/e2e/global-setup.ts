@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +20,15 @@ export const E2E_WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 const DEFAULT_URL = 'postgres://talentpath:talentpath@127.0.0.1:55432/talentpath_e2e';
 
 const backendDir = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'backend');
-const python = process.env.E2E_PYTHON ?? 'python';
+/** E2E_PYTHON, else the backend's virtual environment (backend\\.venv), else `python` on the PATH. */
+function findPython(): string {
+  if (process.env.E2E_PYTHON) return process.env.E2E_PYTHON;
+  for (const candidate of [resolve(backendDir, '.venv', 'Scripts', 'python.exe'), resolve(backendDir, '.venv', 'bin', 'python')]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return 'python';
+}
+const python = findPython();
 
 function backendEnv(databaseUrl: string): NodeJS.ProcessEnv {
   return {
@@ -41,12 +50,12 @@ function backendEnv(databaseUrl: string): NodeJS.ProcessEnv {
 }
 
 function run(args: string[], env: NodeJS.ProcessEnv, label: string) {
-  console.log(`[e2e setup] ${label}`);
-  const result = spawnSync(python, args, { cwd: backendDir, env, encoding: 'utf8', shell: process.platform === 'win32' });
+  console.log(`[e2e setup] ${label} (${python})`);
+  const result = spawnSync(python, args, { cwd: backendDir, env, encoding: 'utf8' });
   if (result.status !== 0) {
     throw new Error(
       `[e2e setup] "${label}" failed (exit ${result.status}).\n${result.stdout ?? ''}\n${result.stderr ?? ''}\n` +
-        'Is Docker running (docker compose up -d db) and is E2E_PYTHON the interpreter that has the backend requirements?',
+        'Is Docker running (docker compose up -d db)? Is that Python the one with the backend requirements (set E2E_PYTHON if not)?',
     );
   }
 }
@@ -79,7 +88,6 @@ export default async function globalSetup() {
     cwd: backendDir,
     env,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
   });
   await waitForApi(E2E_API_PORT, server);
 

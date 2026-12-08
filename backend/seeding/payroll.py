@@ -200,7 +200,29 @@ def seed_runs(today: date) -> dict:
                 payroll.adjust(
                     line, run.manager.user, adjustment="2500", reason="On-call allowance for the release week"
                 )
-            payroll.finalise(run, run.manager.user if run.manager_id else admin, today=today)
+            hr = (
+                User.objects.filter(role=Role.HR, is_active=True)
+                .exclude(employee__payroll_lines__run=run)
+                .first()
+            )
+            preparer = run.manager.user if run.manager_id else admin
+            if hr is not None:
+                payroll.complete_run(run, preparer, hr, admin, today=today)
+            else:
+                # The run holds the only HR person's own pay and the demo has no second HR person: the seed
+                # records the HR step itself (no approver name), then admin locks it as usual.
+                from payroll import anomalies
+
+                run = payroll.submit(run, preparer, today=today)
+                for flag in anomalies.open_flags(run):
+                    anomalies.decide(
+                        flag, admin, decision="acknowledged", note="Demo data, checked by the seed."
+                    )
+                PayrollRun.objects.filter(pk=run.pk).update(
+                    status=RunStatus.APPROVED, hr_approved_at=timezone.now()
+                )
+                run.refresh_from_db()
+                payroll.finalise(run, admin, today=today)
             finalised += 1
     # A correction waiting for admin on the latest finalised month (manager@demo.example's team).
     correction = 0

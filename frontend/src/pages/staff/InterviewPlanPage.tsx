@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { InterviewKitPanel } from '@/components/HiraCopilot';
 import { Button, ErrorNote, PageHeader, PageLoader, SelectField, SuccessNote, TextField } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -225,6 +226,22 @@ export function InterviewPlanPage() {
           </div>
         )}
       </form>
+      <section aria-labelledby="kits-heading" className="mt-6">
+        <h2 id="kits-heading" className="mb-1 font-display text-xl font-semibold text-ink">
+          Interview kits
+        </h2>
+        <p className="mb-3 text-sm text-muted">
+          Questions and a 1-to-5 rubric for each saved round, tied to the job's required skills. HIRA drafts; you confirm and edit.
+        </p>
+        <ul className="flex flex-col gap-4">
+          {plan.data.rounds.map((r) => (
+            <li key={r.id} className="glass rounded-xl2 p-4">
+              <h3 className="mb-2 font-semibold text-ink">{r.name}</h3>
+              <InterviewKitPanel roundId={r.id} canEdit={canEdit} />
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

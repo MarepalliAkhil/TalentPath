@@ -3,7 +3,10 @@
 # Production uses Neon.
 services:
   db:
-    image: postgres:16-alpine
+    # postgres:16-alpine plus the pgvector extension (Prompt 8). Build once with
+    # `docker compose build db`; the data volume below is kept.
+    build: ./docker/db
+    image: talentpath-db:16-pgvector
     container_name: talentpath-db
     environment:
       POSTGRES_USER: talentpath

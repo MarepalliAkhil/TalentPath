@@ -11,6 +11,12 @@ Everything below is for **Windows cmd.exe**. Run the commands from the repositor
 
 ## 2. Database (PostgreSQL in Docker)
 
+Since Prompt 8 the database image includes pgvector. Build it once (your data volume is kept):
+
+```bat
+docker compose build db
+```
+
 ```bat
 docker compose up -d db
 docker compose ps
@@ -85,8 +91,6 @@ cd C:\Users\akhim\Downloads\talentpath
 docker compose up -d db
 cd frontend
 npx playwright install chromium
-rem only if the backend uses a virtual environment:
-set E2E_PYTHON=C:\Users\akhim\Downloads\talentpath\backend\.venv\Scripts\python.exe
 npm run e2e
 ```
 
@@ -247,6 +251,82 @@ or a HIRA pose). Then:
 
 See `docs/DESIGN.md` for the tokens, glass levels, fallbacks, animation rules and image slots.
 
+### Prompt 8 walkthrough (AI foundation, person lifecycle)
+
+Everything works without an AI key. First time only:
+
+```bat
+docker compose build db
+docker compose up -d db
+cd backend
+.venv\Scripts\activate
+python manage.py migrate
+python manage.py ai_reindex
+python manage.py run_ai_evals
+```
+
+1. Sign in as admin, open **HIRA AI**: everything is off. Switch on the AI service and, say, the Employee
+   self-service agent, and save (the change is in the Audit log). The provider is `fake` until you add a key.
+2. Sign in as the employee and open **Ask HIRA**: accept the notice, ask "How many leaves do I have left?".
+   The answer streams and is marked "AI generated". Ask to apply casual leave: a card asks you to
+   **Confirm**; only then is the request sent to your manager. Tick **Use basic mode** to go back to the
+   rule-based HIRA.
+3. **Profile > HIRA and AI**: see when you accepted, withdraw consent, or clear HIRA's memory.
+4. As HR, open a person's hiring record (`/api/people/<id>/hiring-record`), grant a manager access to the
+   recruiter-only notes for a few days, and see the grant and every read in the Audit log.
+
+A real provider: see docs/AI_ARCHITECTURE.md ("Real provider"). Keys go only in `backend\.env`.
+
+### Prompt 9 walkthrough (career coach and recruiter copilot)
+
+Run `python manage.py migrate` once (adds practice interviews and interview kits). Everything below works
+with AI switched off; with AI on, HIRA also rewords drafts and explains in chat.
+
+1. As the candidate, open **Practice interview**: pick a job and a round, answer by typing (or **Answer by
+   voice** in Chrome or Edge) and read the feedback after each answer. Recruiters never see it.
+2. Open **Career map**, choose a job and press **Get resume feedback**: weaker bullet points come with a
+   rewrite you can copy. Ask HIRA "which jobs fit me?" or "how do I prepare for my interview?".
+3. As the recruiter, **Post a job**: type a title, pick skills, press **Draft with HIRA** (fills empty fields
+   only) and watch the **Wording check** flag words like "rockstar" or "young and energetic".
+4. Open an application: **Summarise with HIRA** (skills and gaps only, no identity) and **Email the
+   candidate** (draft, edit, **Review and send**, then **Confirm**).
+5. On a job's **Interview plan**, press **Draft a kit with HIRA** for a round and confirm the card.
+6. In HIRA's chat: "Schedule the technical round for candidate 7F3A next week" (use a real code from
+   the board): a card shows the slot; nothing is booked until you confirm.
+
+### Prompt 10 walkthrough (HIRA for HR, new joiners and employees)
+
+Run `python manage.py migrate` once (adds the structured handbook, questions for HR and the document
+fields) and then `python manage.py ai_reindex`. As admin, switch on the new **HR** agent on **HIRA AI**
+if AI is on. The pages below work with AI off.
+
+1. As HR, open **Compliance**: who is stuck in onboarding and the flags, each with a link. Open a joiner
+   from **Hiring pipeline** to see the **Document check** panel; approving a document can record an
+   expiry date.
+2. On a draft offer, press **Draft with HIRA** under **Letter text**, edit, **Save letter text**, then send
+   the offer for approval as usual.
+3. As the employee, ask HIRA "apply leave next Friday", "I forgot to check out yesterday", "why is my pay
+   lower this month?" or "can I carry forward earned leave?" (the answer links the handbook section).
+4. Ask something the handbook does not cover ("Is there a policy on pets?"), then "raise it with HR" and
+   confirm the card; HR answers it on **Questions for HR**.
+5. As the joiner (`joiner@demo.example`), ask "what documents do I need?" and type your name on an
+   upload.
+
+### Prompt 11 walkthrough (performance, payroll approvals, admin audit)
+
+Run `python manage.py migrate` once (adds goals and reviews, the payroll approval steps, the bonus rules
+and anomaly flags). A fresh `python manage.py seed --reset` also creates two review cycles with goals and
+one approved review, so last month's draft payroll shows a performance bonus.
+
+1. As HR, open **Performance**: open a cycle, then calibrate and approve the review waiting for HR.
+2. As the manager, open **Performance**, add a goal (try **Suggest SMART goals with HIRA**), open a review
+   and press **Draft the comment with HIRA**; choose the ratings yourself and submit.
+3. As the manager, open **Team insights**: run a report and read the workload numbers. Then open
+   **Payroll** and **Submit to HR** last month's draft.
+4. As HR, open **Payroll**: decide each anomaly flag and **Approve**. As admin, **Finalise and lock**.
+5. As the employee, open the payslip: the bonus line shows its rule. Ask HIRA "why is my pay higher?"
+6. As admin, open **Admin reports** or ask HIRA "who has not logged in for 60 days?".
+
 ## 8. Useful commands
 
 | Task | Command (in `backend` with the venv active) |
@@ -258,6 +338,8 @@ See `docs/DESIGN.md` for the tokens, glass levels, fallbacks, animation rules an
 | Nightly hook (leave accrual, carry-forward, missing check-outs) | same command with `/api/internal/nightly` |
 | Measure the HR assistant | `python manage.py evaluate_hr --split tune` and `--split holdout` (add `--show-misses`) |
 | Reset the demo by hand (same as the nightly job in demo mode) | `python manage.py seed --reset` |
+| Rebuild HIRA's knowledge index (and embeddings when switched on) | `python manage.py ai_reindex` (`--keyword-only` to skip embeddings) |
+| Measure HIRA's AI (routing, tools, red team; writes docs/AI_EVALS.md) | `python manage.py run_ai_evals` (`--provider anthropic` with a key costs money) |
 | Stop the database | `docker compose down` (add `-v` to delete its data) |
 | Re-parse resumes after an extractor change | `python manage.py reparse_profiles` (`--all` for everything) |
 | Re-score after changing `matching/weights.py` | `python manage.py rescore` |

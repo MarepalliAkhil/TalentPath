@@ -9,6 +9,9 @@ export interface User {
   role_label: string;
   dashboard: string;
   is_active: boolean;
+  /** Prompt 8: where the person is (Applied ... Active employee, Exited); the role stays the permissions. */
+  lifecycle_status?: string;
+  lifecycle_label?: string;
 }
 
 export interface Paginated<T> {
@@ -639,6 +642,8 @@ export interface StaffOffer extends OfferBrief {
   hired?: { employee: string; code: string; joined_on: string } | null;
   /** HR's page for this candidate (documents and Complete onboarding). */
   pipeline_link?: string | null;
+  /** Prompt 10: the only free text in the letter (HR writes or asks HIRA for a draft; pay stays in the terms). */
+  letter_text?: { welcome_paragraph: string; role_summary: string };
 }
 
 export interface CandidateOffer extends OfferBrief {
@@ -864,6 +869,9 @@ export interface OnboardingDoc {
   bank?: { holder: string; bank: string; ifsc: string; account_masked: string };
   reviewed_by?: string | null;
   reviewed_at?: string | null;
+  /** Prompt 10: the name the candidate typed for this document, and the expiry HR recorded. */
+  name_on_document?: string;
+  expires_on?: string | null;
 }
 
 export interface DocSummary {

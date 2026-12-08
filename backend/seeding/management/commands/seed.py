@@ -84,6 +84,22 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.rng = random.Random(2026)
         self.password_hash = make_password(os.environ.get("DEMO_PASSWORD") or DEFAULT_DEMO_PASSWORD)
+        from accounts import lifecycle
+
+        # Stages are written in bulk below; the person lifecycle is recomputed once at the end.
+        suspended = lifecycle.suspend()
+        try:
+            self.seed_all(options)
+        finally:
+            lifecycle.resume(suspended)
+        lifecycle.backfill()
+        from ai.retrieval import reindex
+        from hr import handbook
+
+        handbook.sync()  # the structured handbook (Prompt 10); insert or update by slug, never deletes
+        reindex(embed=False)  # keyword search works at once; `ai_reindex` adds embeddings when they are on
+
+    def seed_all(self, options):
         if options["reset"]:
             self.reset()
         with transaction.atomic():
@@ -108,6 +124,9 @@ class Command(BaseCommand):
         from seeding.pipeline import seed_prompt2
 
         prompt2 = seed_prompt2()
+        from seeding.performance import seed_prompt4
+
+        prompt4 = seed_prompt4()  # before payroll, so last month's draft shows the performance bonus
         from seeding.payroll import seed_prompt3
 
         prompt3 = seed_prompt3()
@@ -129,6 +148,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Companies and application forms: {prompt1}.")
         self.stdout.write(f"Assignments, HR rounds and joining documents: {prompt2}.")
         self.stdout.write(f"Login times and payroll: {prompt3}.")
+        self.stdout.write(f"Goals and reviews: {prompt4}.")
         demo = people["hire_demo"]
         if not demo.get("skipped"):
             self.stdout.write(

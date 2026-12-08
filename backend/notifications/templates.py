@@ -44,6 +44,7 @@ TEMPLATES: dict[str, Template] = {
     "application_status": Template("applications", "See your application"),
     "new_application": Template("team", "Review the application"),
     "candidate_message": Template("team", "Read the message"),
+    "recruiter_message": Template("applications", "See your application"),
     "sent_to_hr": Template("team", "Open the HR queue"),
     # Assignment, interviews and the HR round (Prompt 2)
     "assignment_link": Template("interviews", "Start the assignment"),
@@ -78,6 +79,10 @@ TEMPLATES: dict[str, Template] = {
     "buddy_assigned": Template("onboarding", "Meet your joiner"),
     "internal_move": Template("onboarding", "See the change"),
     "internal_mobility": Template("team", "See the application"),
+    "onboarding_reminder": Template("onboarding", "See what is left"),
+    # HR questions (Prompt 10)
+    "hr_ticket": Template("team", "Answer the question"),
+    "hr_ticket_answered": Template("account", "Read HR's answer"),
     # Leave, attendance and pay
     "leave_approval": Template("leave", "Review the request"),
     "leave_decided": Template("leave", "See the decision"),

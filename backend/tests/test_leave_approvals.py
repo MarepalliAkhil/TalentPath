@@ -188,7 +188,13 @@ def test_cannot_cancel_on_or_after_the_start_or_someone_elses(staff):
 def future_monday(weeks=3):
     today = today_ist(timezone.now())
     day = today + timedelta(days=7 * weeks)
-    return day - timedelta(days=day.weekday())
+    day -= timedelta(days=day.weekday())
+    # Tests book up to two weeks from this Monday; leave cannot cross 31 December, so in late December
+    # use a Monday in the new year instead (this test failed when run in December 2026).
+    if (day + timedelta(days=14)).year != day.year:
+        day = day.replace(year=day.year + 1, month=1, day=12)
+        day -= timedelta(days=day.weekday())
+    return day
 
 
 @pytest.mark.django_db

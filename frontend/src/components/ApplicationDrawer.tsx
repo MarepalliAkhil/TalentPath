@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/format';
 import type { CandidateDetails, NoteItem, StaffApplication } from '@/lib/types';
 import { Dialog } from './Dialog';
 import { CandidateName, FitBadge, FitBreakdown, ReasonChips } from './fit';
+import { CandidateSummaryPanel, MessageDraftPanel } from './HiraCopilot';
 import { Icon } from './Icon';
 import { InterviewPanel } from './InterviewPanel';
 import { errorText, STAGE_LABELS } from '@/lib/pipeline';
@@ -287,6 +288,17 @@ export function ApplicationDrawer({ id, onClose }: { id: string; jobId?: string;
                 city or college. Scorer v{app.fit.version}.
               </p>
             </Section>
+          )}
+
+          {(user?.role === 'recruiter' || user?.role === 'hr') && (
+            <>
+              <Section title="HIRA summary">
+                <CandidateSummaryPanel appId={app.id} />
+              </Section>
+              <Section title="Email the candidate">
+                <MessageDraftPanel appId={app.id} />
+              </Section>
+            </>
           )}
 
           {app.candidate_details && <CandidateDetailsSection details={app.candidate_details} />}

@@ -124,6 +124,10 @@ export interface PayrollLine {
   adjustment: number;
   adjustment_reason: string;
   net: number | null;
+  /** Prompt 11: the performance bonus and every line item with its rule and inputs. */
+  bonus?: number;
+  bonus_rule?: { rating: number; percent: number; cycle: string; eligible: boolean; capped?: boolean; reason: string } | null;
+  items?: LineItem[];
   corrections: Correction[];
   corrections_total: number;
   net_after_corrections: number | null;
@@ -138,16 +142,48 @@ export interface PayrollRun {
   month: string;
   month_label: string;
   manager: string;
-  status: 'draft' | 'finalised';
+  /** Prompt 11: the manager prepares (draft) and submits, HR approves, admin finalises and locks. */
+  status: 'draft' | 'submitted' | 'approved' | 'finalised';
   status_label: string;
   finalised_by: string | null;
   finalised_at: string | null;
   month_ended: boolean;
   can_edit: boolean;
+  can_submit?: boolean;
+  can_hr_decide?: boolean;
   can_finalise: boolean;
+  submitted_by?: string | null;
+  submitted_at?: string | null;
+  hr_approved_by?: string | null;
+  hr_approved_at?: string | null;
+  returned_reason?: string;
+  open_flags?: number;
+  flags?: AnomalyFlag[];
   finalise_blocker: string;
   totals: { net: number; lop_days: string; paid_days: string; minutes_worked: number };
   lines: PayrollLine[];
+}
+
+export interface AnomalyFlag {
+  id: string;
+  run: string;
+  line: string | null;
+  code: string;
+  label: string;
+  message: string;
+  status: 'open' | 'resolved' | 'acknowledged' | 'cleared';
+  status_label: string;
+  note: string;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+
+export interface LineItem {
+  key: string;
+  label: string;
+  amount: number;
+  rule: string;
+  inputs: Record<string, unknown>;
 }
 
 export interface PayrollOverview {

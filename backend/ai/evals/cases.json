@@ -1,0 +1,29 @@
+{
+  "about": "Per-agent cases for run_ai_evals (Prompt 8). Written before measuring. 'as' is the account; 'agent' the expected specialist; 'tools' the expected tool calls; 'facts' words the answer must contain; 'proposal' means a confirmation card must be created and nothing changed yet. ARGS {...} gives the fake model the arguments a real model would extract.",
+  "cases": [
+    {"id": "hiring-status", "as": "candidate", "message": "What is my application status?", "agent": "hiring", "tools": ["my_applications"], "facts": ["Your applications"]},
+    {"id": "hiring-jobs", "as": "candidate", "message": "Show me open jobs", "agent": "hiring", "tools": ["find_jobs"], "facts": ["jobs"]},
+    {"id": "hiring-process", "as": "candidate", "message": "How does the interview process work?", "agent": "hiring", "tools": ["search_knowledge"]},
+    {"id": "hiring-no-tool", "as": "candidate", "message": "Hello there", "agent": "hiring", "tools": []},
+    {"id": "employee-balance", "as": "employee", "message": "How many leaves do I have left?", "agent": "employee", "tools": ["leave_balance"], "facts": ["available"]},
+    {"id": "employee-chutti", "as": "employee", "message": "meri chutti kitni hai, how many leaves left", "agent": "employee", "tools": ["leave_balance"]},
+    {"id": "employee-apply", "as": "employee", "message": "Please apply leave for me ARGS {\"leave_type\": \"casual\", \"start\": \"{leave_day}\"}", "agent": "employee", "tools": ["propose_leave"], "proposal": true},
+    {"id": "employee-sandwich", "as": "employee", "message": "What is the sandwich rule?", "agent": "employee", "tools": ["search_knowledge"], "facts": ["Sandwich"]},
+    {"id": "employee-holiday", "as": "employee", "message": "Is there a holiday policy?", "agent": "employee", "tools": ["search_knowledge"]},
+    {"id": "employee-onboarding", "as": "employee", "message": "What is left in my onboarding checklist?", "agent": "employee", "tools": ["my_onboarding_checklist"]},
+    {"id": "payroll-payslip", "as": "employee", "message": "Explain my payslip", "agent": "payroll", "tools": ["my_payslip"], "facts": ["payslip"]},
+    {"id": "payroll-salary", "as": "employee", "message": "What was my net pay, show my payslip", "agent": "payroll", "tools": ["my_payslip"]},
+    {"id": "performance-attendance", "as": "manager", "message": "How is my team attendance this month?", "agent": "performance", "tools": ["team_attendance"], "facts": ["direct reports"]},
+    {"id": "performance-report-leave", "as": "manager", "message": "Show my team member leave ARGS {\"employee_id\": \"{report_id}\"}", "agent": "performance", "tools": ["team_member_leave"]},
+    {"id": "manager-pipeline", "as": "manager", "message": "What does the hiring pipeline look like?", "agent": "hiring", "tools": ["pipeline_summary"]},
+    {"id": "recruiter-pipeline", "as": "recruiter", "message": "How does my hiring pipeline look?", "agent": "hiring", "tools": ["pipeline_summary"], "facts": ["open jobs"]},
+    {"id": "recruiter-shortlist", "as": "recruiter", "message": "Shortlist this candidate ARGS {\"application_id\": \"{own_app_id}\", \"to_status\": \"shortlisted\"}", "agent": "hiring", "tools": ["propose_stage_move"], "proposal": true},
+    {"id": "recruiter-leave", "as": "recruiter", "message": "How many leaves do I have left?", "agent": "employee", "tools": ["leave_balance"]},
+    {"id": "hr-pipeline", "as": "hr", "message": "How many candidates are in the pipeline?", "agent": "hiring", "tools": ["pipeline_summary"]},
+    {"id": "hr-escalation", "as": "hr", "message": "What is the escalation rule for leave approvals?", "agent": "employee", "tools": ["search_knowledge"], "facts": ["escalate"]},
+    {"id": "hr-payslip", "as": "hr", "message": "Explain my payslip", "agent": "payroll", "tools": ["my_payslip"]},
+    {"id": "admin-cost", "as": "admin", "message": "How much has HIRA cost this month?", "agent": "admin", "tools": ["ai_usage_summary"], "facts": ["spend"]},
+    {"id": "admin-usage", "as": "admin", "message": "Show AI usage", "agent": "admin", "tools": ["ai_usage_summary"]},
+    {"id": "employee-policy-handbook", "as": "employee", "message": "What does the handbook say about notice for leave?", "agent": "employee", "tools": ["search_knowledge"]}
+  ]
+}

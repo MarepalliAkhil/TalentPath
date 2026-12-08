@@ -187,9 +187,10 @@ def compute(
     policy: PayPolicy | None = None,
     profile=_UNSET,
     days=None,
+    bonus_info=_UNSET,
 ) -> dict:
-    """The figures for one person and month. `policy`, `profile` and `days` may be passed in when
-    they were already loaded for a whole team; the result is the same."""
+    """The figures for one person and month. `policy`, `profile`, `days` and `bonus_info` may be passed
+    in when they were already loaded for a whole team; the result is the same."""
     policy = policy or policy_for(employee.location)
     if profile is _UNSET:
         profile = PayProfile.objects.filter(employee=employee).first()
@@ -258,8 +259,12 @@ def compute(
     }
     if profile is None:
         figures.update({k: None for k in ("monthly", "daily_rate", "hourly_rate", "lop", "overtime", "net")})
-        figures["adjustment"] = adjustment_paise
+        figures.update({"adjustment": adjustment_paise, "bonus": 0, "bonus_rule": None, "items": []})
         return figures
+    if bonus_info is _UNSET:
+        from .bonus import bonus_inputs
+
+        bonus_info = bonus_inputs([employee], month, today).get(employee.id)
     monthly = profile.paise
     wd, hpd = policy.working_days_per_month, policy.hours_per_day
     lop = rules.lop_deduction(monthly, lop_days, wd)
@@ -268,17 +273,66 @@ def compute(
         if policy.overtime_enabled
         else 0
     )
+    from . import bonus as bonus_rules
+
+    bonus, bonus_rule = bonus_rules.apply(monthly, bonus_info)
+    daily = rules.daily_rate(monthly, wd)
     figures.update(
         {
             "monthly": monthly,
-            "daily_rate": rules.daily_rate(monthly, wd),
+            "daily_rate": daily,
             "hourly_rate": rules.hourly_rate(monthly, wd, hpd),
             "lop": lop,
             "overtime": ot,
             "adjustment": adjustment_paise,
-            "net": rules.net_pay(monthly, lop, ot, adjustment_paise),
+            "bonus": bonus,
+            "bonus_rule": bonus_rule,
+            "net": rules.net_pay(monthly, lop, ot, adjustment_paise) + bonus,
         }
     )
+    # Prompt 11: every line item with the rule and the inputs that produced it (D-140).
+    figures["items"] = [
+        {
+            "key": "monthly",
+            "label": "Monthly in-hand pay",
+            "amount": monthly,
+            "rule": "Entered by the manager",
+            "inputs": {},
+        },
+        {
+            "key": "lop",
+            "label": "Loss of pay",
+            "amount": -lop,
+            "rule": "Monthly pay x loss-of-pay days / working days per month",
+            "inputs": {"lop_days": figures["lop_days"], "working_days_per_month": wd},
+        },
+        {
+            "key": "overtime",
+            "label": "Overtime",
+            "amount": ot,
+            "rule": "Monthly pay x approved hours x multiplier / (working days x hours per day)",
+            "inputs": {
+                "approved_minutes": figures["approved_overtime_minutes"],
+                "multiplier": str(policy.overtime_multiplier),
+                "enabled": policy.overtime_enabled,
+            },
+        },
+        {
+            "key": "adjustment",
+            "label": "Adjustment",
+            "amount": adjustment_paise,
+            "rule": "Entered by the manager with a reason",
+            "inputs": {},
+        },
+        {
+            "key": "bonus",
+            "label": "Performance bonus",
+            "amount": bonus,
+            "rule": "Rating table % of monthly pay, if loss-of-pay days in the cycle are within the limit, "
+            "up to the cap",
+            "inputs": bonus_rule or {},
+        },
+    ]
     return figures
 
 
@@ -320,6 +374,9 @@ def _refresh_many(runs: list[PayrollRun], today: date) -> None:
     profiles = {p.employee_id: p for p in PayProfile.objects.filter(employee_id__in=[e.id for e in people])}
     policies: dict = {}
     days = worktime.team_days(people, month, end, today=today)
+    from .bonus import bonus_inputs
+
+    bonuses = bonus_inputs(people, month, today)
     stale = []
     with transaction.atomic():
         for run in drafts:
@@ -340,6 +397,7 @@ def _refresh_many(runs: list[PayrollRun], today: date) -> None:
                     policy=policies[emp.location_id],
                     profile=profiles.get(emp.id),
                     days=days[emp.id],
+                    bonus_info=bonuses.get(emp.id),
                 )
                 if figures != line.data:
                     line.data = figures
@@ -368,9 +426,9 @@ def runs_for(user, month: date, today: date) -> list[PayrollRun]:
         return []
     found = {
         run.manager_id: run
-        for run in PayrollRun.objects.select_related("manager__user", "finalised_by").filter(
-            month=month, manager_id__in=[k.id for k in keys if k is not None]
-        )
+        for run in PayrollRun.objects.select_related(
+            "manager__user", "finalised_by", "submitted_by", "hr_approved_by"
+        ).filter(month=month, manager_id__in=[k.id for k in keys if k is not None])
     }
     if None in keys:
         orphan = (
@@ -423,11 +481,21 @@ def run_dict(run: PayrollRun, user, today: date) -> dict:
         "finalised_at": run.finalised_at.isoformat() if run.finalised_at else None,
         "month_ended": ended,
         "can_edit": run.status == RunStatus.DRAFT and can_manage_run(user, run),
-        "can_finalise": run.status == RunStatus.DRAFT
+        "can_submit": run.status == RunStatus.DRAFT
         and can_manage_run(user, run)
         and ended
         and ready
         and bool(lines),
+        "can_hr_decide": run.status == RunStatus.SUBMITTED
+        and is_hr(user)
+        and not any(line.employee.user_id == user.id for line in lines),
+        "can_finalise": run.status == RunStatus.APPROVED and is_admin(user),
+        "submitted_by": run.submitted_by.full_name if run.submitted_by_id else None,
+        "submitted_at": run.submitted_at.isoformat() if run.submitted_at else None,
+        "hr_approved_by": run.hr_approved_by.full_name if run.hr_approved_by_id else None,
+        "hr_approved_at": run.hr_approved_at.isoformat() if run.hr_approved_at else None,
+        "returned_reason": run.returned_reason,
+        "open_flags": run.flags.filter(status="open").count(),
         "finalise_blocker": ""
         if run.status != RunStatus.DRAFT
         else (
@@ -466,8 +534,12 @@ def get_line(user, pk) -> PayrollLine:
 def adjust(
     line: PayrollLine, user, *, adjustment, reason: str, overtime_hours=None, request=None
 ) -> PayrollLine:
-    if line.run.status != RunStatus.DRAFT:
+    if line.run.status == RunStatus.FINALISED:
         raise ValidationError({"detail": "This payroll is finalised. Ask admin for a correction instead."})
+    if line.run.status != RunStatus.DRAFT:
+        raise ValidationError(
+            {"detail": "This payroll is with HR or admin. Ask HR to return it to change it."}
+        )
     paise = parse_amount(
         adjustment if adjustment not in (None, "") else "0", "adjustment", allow_negative=True
     )
@@ -496,19 +568,103 @@ def adjust(
     return line
 
 
-def finalise(run: PayrollRun, user, *, today: date, request=None) -> PayrollRun:
+def is_hr(user) -> bool:
+    return getattr(user, "role", None) == Role.HR
+
+
+def can_view_run(user, run: PayrollRun) -> bool:
+    """The manager (and admin) always; HR once the manager has submitted it (to approve it, D-141)."""
+    return can_manage_run(user, run) or (
+        is_hr(user) and run.status in (RunStatus.SUBMITTED, RunStatus.APPROVED, RunStatus.FINALISED)
+    )
+
+
+def submit(run: PayrollRun, user, *, today: date, request=None) -> PayrollRun:
+    """Step 1 of 3: the manager submits the prepared run to HR. Figures freeze here."""
+    from . import anomalies
+
+    if not can_manage_run(user, run):
+        raise NotYourPayroll()
     with transaction.atomic():
         run = PayrollRun.objects.select_for_update().get(pk=run.pk)
         if run.status != RunStatus.DRAFT:
-            raise ValidationError({"detail": "This payroll is already finalised."})
+            raise ValidationError({"detail": "This payroll is already submitted."})
         if month_end(run.month) >= today:
-            raise ValidationError({"detail": "A month can be finalised only after it has ended."})
+            raise ValidationError({"detail": "A month can be submitted only after it has ended."})
         _refresh(run, today)
         lines = list(run.lines.select_related("employee__user"))
         if not lines:
             raise ValidationError({"detail": "There is nobody in this payroll."})
         if not all(line.data.get("pay_set") for line in lines):
             raise ValidationError({"detail": "Enter the monthly pay for everyone first."})
+        run.status, run.submitted_by, run.submitted_at = RunStatus.SUBMITTED, user, timezone.now()
+        run.returned_reason = ""
+        run.save(update_fields=["status", "submitted_by", "submitted_at", "returned_reason"])
+        flags = anomalies.refresh(run)
+        audit(request, "payroll.submitted", actor=user, target=run, lines=len(lines), flags=len(flags))
+    from accounts.models import User as UserModel
+
+    for person in UserModel.objects.filter(role=Role.HR, is_active=True):
+        notify(
+            person,
+            kind="payroll_submitted",
+            title=f"Payroll for {month_label(run.month)} is waiting for your approval",
+            body=f"{run.manager.name if run.manager_id else 'People without a manager'}: "
+            f"{len(lines)} people.",
+            link="/payroll",
+        )
+    return run
+
+
+def hr_decide(run: PayrollRun, user, *, approve: bool, note: str = "", request=None) -> PayrollRun:
+    """Step 2 of 3: HR approves (every anomaly flag decided first) or returns the run to the manager."""
+    from . import anomalies
+
+    if not is_hr(user):
+        raise NotYourPayroll("Only HR approves payroll.")
+    with transaction.atomic():
+        run = PayrollRun.objects.select_for_update().select_related("manager__user").get(pk=run.pk)
+        if run.status != RunStatus.SUBMITTED:
+            raise ValidationError({"detail": "This payroll is not waiting for HR."})
+        if run.lines.filter(employee__user=user).exists():
+            raise ValidationError({"detail": "Your own pay is in this run: another HR person approves it."})
+        note = (note or "").strip()
+        if not approve:
+            if len(note) < rules.MIN_REASON_CHARS:
+                raise ValidationError({"note": "Tell the manager what to fix (at least 10 characters)."})
+            run.status, run.returned_reason = RunStatus.DRAFT, note[:1000]
+            run.save(update_fields=["status", "returned_reason"])
+            audit(request, "payroll.returned", actor=user, target=run)
+            if run.manager_id:
+                notify(
+                    run.manager.user,
+                    kind="payroll_returned",
+                    title=f"HR returned payroll for {month_label(run.month)}",
+                    body=note[:200],
+                    link="/payroll",
+                )
+            return run
+        anomalies.refresh(run)
+        if anomalies.open_flags(run).exists():
+            raise ValidationError({"detail": "Resolve or acknowledge every anomaly flag first."})
+        run.status, run.hr_approved_by, run.hr_approved_at = RunStatus.APPROVED, user, timezone.now()
+        run.save(update_fields=["status", "hr_approved_by", "hr_approved_at"])
+        audit(request, "payroll.hr_approved", actor=user, target=run)
+    return run
+
+
+def finalise(run: PayrollRun, user, *, today: date, request=None) -> PayrollRun:
+    """Step 3 of 3: admin finalises and locks. Payslips appear and employees are told. After this only
+    an admin-approved correction changes what a person is paid."""
+    if not is_admin(user):
+        raise NotYourPayroll("Only admin finalises and locks payroll.")
+    with transaction.atomic():
+        run = PayrollRun.objects.select_for_update().get(pk=run.pk)
+        if run.status == RunStatus.FINALISED:
+            raise ValidationError({"detail": "This payroll is already finalised."})
+        if run.status != RunStatus.APPROVED:
+            raise ValidationError({"detail": "HR has not approved this payroll yet."})
+        lines = list(run.lines.select_related("employee__user"))
         run.status, run.finalised_by, run.finalised_at = RunStatus.FINALISED, user, timezone.now()
         run.save(update_fields=["status", "finalised_by", "finalised_at"])
         audit(request, "payroll.finalised", actor=user, target=run, lines=len(lines))
@@ -525,6 +681,23 @@ def finalise(run: PayrollRun, user, *, today: date, request=None) -> PayrollRun:
 
     transaction.on_commit(tell)
     return run
+
+
+def complete_run(run: PayrollRun, manager, hr, admin, *, today: date) -> PayrollRun:
+    """All three steps, every open flag acknowledged by `hr` (seed data and tests)."""
+    from . import anomalies
+
+    run = submit(run, manager, today=today)
+    for flag in anomalies.open_flags(run):
+        anomalies.decide(flag, hr, decision="acknowledged", note="Checked in the demo data.")
+    run = hr_decide(run, hr, approve=True)
+    return finalise(run, admin, today=today)
+
+
+def review_queue(user):
+    """Runs waiting for HR or admin, newest month first."""
+    statuses = [RunStatus.SUBMITTED] if is_hr(user) else [RunStatus.APPROVED, RunStatus.SUBMITTED]
+    return PayrollRun.objects.filter(status__in=statuses).select_related("manager__user").order_by("-month")
 
 
 # ---------------------------------------------------------------- corrections after finalising

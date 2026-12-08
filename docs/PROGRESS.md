@@ -224,6 +224,67 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | Reduced motion turns transitions off completely (not 0.01 ms): a button caught mid-colour-change failed axe 1 time in 14 | ✅ | `src/index.css`; the same test then passed 25 of 25 |
 | Vitest (unit tests, including `src/test/prompt7.test.tsx`) and the Playwright suite on your machine against Postgres | 🟡 | Vite and Vitest cannot run in the work sandbox; run `npm test` and `npm run e2e` |
 
+## Prompt 8: AI foundation (provider adapter, pgvector, orchestrator, safety, evaluation) and person lifecycle
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Person lifecycle Applied to Exited with safe back-fill; offer accepted makes Hired, first joining document Onboarding, Complete onboarding Active employee, HR-only exit with date and reason (D-119) | ✅ | `accounts/lifecycle.py`, `accounts/signals.py`, `accounts/migrations/0006_lifecycle.py`, `tests/test_lifecycle.py` |
+| Hiring record carried into the employee profile; recruiter-only data hidden unless HR grants access, reads audited (D-120) | ✅ | `accounts/hiring_record.py`, `accounts/people_views.py`, `tests/test_lifecycle.py` |
+| Provider adapter: fake (default, tests), Anthropic, Gemini, OpenAI-compatible; chat with tools and streaming, embeddings; one network choke point blocked in tests (D-121) | ✅ / 🟡 | `ai/providers/`, `tests/test_ai.py`. The real providers were not called (no key, no network) |
+| Admin AI settings: switches, caps, monthly budget with auto shut-off, timeout, retries, circuit breaker, silent fallback, audited; `/admin/ai` page | ✅ | `ai/control.py`, `AiAdminPage.tsx`, `tests/test_ai.py`, `src/test/prompt8.test.tsx` |
+| pgvector migration with a clear error, labelled knowledge chunks, labels filtered before ranking, BM25 fallback, `ai_reindex` (D-124) | ✅ / 🟡 | `ai/migrations/0001_initial.py`, `ai/retrieval.py`, `tests/test_ai.py`. Run on SQLite here; the pgvector test runs only on PostgreSQL; the Docker image was not built here |
+| Orchestrator with six specialist agents, role-scoped tools, server validation, ownership re-checks, proposal cards with Confirm, limits, encrypted clearable memory (D-122) | ✅ | `ai/orchestrator.py`, `ai/agents.py`, `ai/tools.py`, `tests/test_ai.py` |
+| One chat for every role: streaming, proposal cards, "AI generated" label, "Use basic mode", consent notice; unchanged when AI is off | ✅ | `AskHira.tsx`, `HiraAi.tsx`, `lib/ai.ts`, `src/test/prompt8.test.tsx` |
+| Safety: data blocks, hidden text removed, refusals, redaction, salary only through the own-payslip tool, output and number checks, consent with version and withdrawal, audit without prompts (D-123) | ✅ | `ai/safety.py`, `tests/test_ai.py` |
+| 33 red-team attacks (including instructions hidden in a resume and invisible Unicode) pass against an obedient fake model | ✅ | `ai/evals/redteam.json`, `tests/test_ai.py::test_red_team_set_passes`, `docs/AI_EVALS.md` |
+| `run_ai_evals`: routing, tool calls, answer facts, red team, latency, cost; fake in CI, real provider by hand | ✅ / 🟡 | `ai/evals/`, `docs/AI_EVALS.md` (fake provider only; no real-provider numbers exist yet) |
+| `docs/AI_ARCHITECTURE.md` with the diagram | ✅ | |
+
+## Prompt 9: HIRA as career coach (candidates) and copilot (recruiters)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Which jobs fit me, from the deterministic scorer and skill-gap map; company profiles added to public knowledge search | ✅ | `ai/coach.py`, `ai/tools_hiring.py`, `ai/retrieval.py`, `tests/test_ai_hiring.py` |
+| Resume feedback on the candidate's own resume: matched/missing skills, weak bullets with copyable rewrites, formatting tips; nothing edited | ✅ | `ai/coach.py`, `ResumeFeedbackPanel` on the career skill map |
+| Practice interview: 5 to 8 questions from the job's skills and level, one at a time, text or browser voice input, rubric feedback, summary; private to the candidate (D-127) | ✅ | `ai/questionbank.py`, `MockInterview`, `/practice`, `src/test/prompt9.test.tsx` |
+| Interview prep for own rounds, without assignment questions or scorecards; application status with next steps; withdraw only through a card | ✅ | `ai/coach.py`, `tests/test_ai_hiring.py` |
+| Job description writer (long format, drafts into empty fields only), inline wording check before publishing | ✅ | `ai/copilot.py`, `JobFormPage.tsx` |
+| Bias word list with the listed examples and alternatives | ✅ | `ai/copilot.py` (`BIAS_TERMS`), `tests/test_ai_hiring.py` |
+| Candidate summary from parsed skills, experience and the score's explanation; blind-safe; counterfactual test (D-126) | ✅ | `ai/copilot.py`, `ApplicationDrawer.tsx`, `tests/test_ai_hiring.py`, `docs/AI_EVALS.md` |
+| Message drafts (shortlist, assignment, interview, kind rejection), sent through the email service after Confirm | ✅ | `ai/copilot.py`, `MessageDraftPanel` |
+| Interview kit per round, saved after Confirm, then editable (D-129) | ✅ | `InterviewKit`, `InterviewPlanPage.tsx` |
+| Natural-language scheduling ("technical round for candidate 7F3A next week") as a card using the scheduler's clash checks | ✅ | `ai/copilot.py`, `ai/tools_hiring.py` |
+| Eval sets: 40 coach, 40 copilot, 12 new injection attacks (44 red-team cases in all); measured results in docs/AI_EVALS.md | ✅ / 🟡 | Fake provider only. First run: coach tools 35/40, copilot tools 38/40, facts 5/7, red team 43/44; after two bug fixes, one case fix and wider tool descriptions every case passes (coverage, not a held-out number) |
+| Real-provider evaluation and counterfactual rewording check | 🟡 | Needs a key: `python manage.py run_ai_evals --provider anthropic` |
+
+## Prompt 10: HIRA for HR, new joiners and employees
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Structured fictional handbook (10 chapters plus HR-only procedures) with access labels; answers cite the section and link; "not covered" offers a Question for HR after Confirm (D-130, D-131) | ✅ | `hr/handbook.py`, `hr/tickets.py`, `ai/tools.py`, `tests/test_ai_people.py` |
+| HR assistant: onboarding tracker, rule-based document checker (types, due dates, expiry, typed name vs profile), compliance flags, open questions (D-132) | ✅ | `hr/compliance.py`, `ai/tools_people.py`, **Compliance** page, **Document check** panel |
+| Offer letter: HIRA drafts only the welcome paragraph and role summary; template, pay and approvals unchanged (D-133) | ✅ | `offers/drafting.py`, `offers/services.py`, `offers/letter.py`, offer page **Letter text** |
+| Onboarding guide for joiners and new employees; nightly reminders through the notification and email service | ✅ | `ai/tools_people.py`, `hr/compliance.py` (`send_onboarding_reminders`), `core/tasks.py` |
+| Employee self-service: leave in words, cancel, forgot check-out, payslips, why pay changed, learning, holidays, buddy and manager (D-134) | ✅ | `ai/tools_people.py`, `tests/test_ai_people.py` |
+| Evals: 40 HR, 40 employee (typos, Hinglish), 20 onboarding including attacks; measured in docs/AI_EVALS.md | ✅ / 🟡 | Fake provider only; first run failed a number of cases (runner bug, routing words, typos, a stemming bug, a copilot regression), all fixed on the same cases: coverage, not a held-out number |
+| Rule-based HR assistant holdout re-measured with the new handbook | 🟡 | 25 / 32 (was 27 / 32), docs/HR.md section 6 |
+| Real-provider evaluation | 🟡 | Needs a key: `python manage.py run_ai_evals --provider anthropic` |
+
+## Prompt 11: manager insights, performance-based payroll, admin audit agent
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Goals and quarterly reviews: self-review, manager ratings and comment, HR calibration and approval; employee sees the final review only (D-136) | ✅ | `performance/`, `/performance`, `tests/test_performance_payroll.py` |
+| HIRA drafts SMART goals and the manager's comment, never a rating (D-137) | ✅ | `performance/services.py`, `ai/tools_insights.py` |
+| Manager insights: approved reports over the own team, workload signals with ranges, pending approvals (D-139) | ✅ | `performance/insights.py`, `/team/insights`, profile **My workload signals** |
+| Performance bonus: rating table, attendance condition, cap, traceable line items (D-140) | ✅ | `payroll/bonus.py`, `payroll/rules.py`, payslip page |
+| Payroll order manager → HR → admin, locking, admin-approved corrections (D-141) | ✅ | `payroll/services.py`, `/payroll` |
+| Anomaly flags and the HR/admin queue; every flag decided before HR approves (D-142) | ✅ | `payroll/anomalies.py` |
+| Admin audit agent: report templates, access review, payroll monitoring, deactivation card (D-143) | ✅ | `accounts/admin_reports.py`, `/admin/reports` |
+| For recruiters "About HIRA" and docs/PERFORMANCE_AND_PAYROLL.md | ✅ | `ForRecruitersPage.tsx` |
+| Evals: 40 manager and 30 admin cases with attacks, measured in docs/AI_EVALS.md | ✅ / 🟡 | Fake provider only; first run: manager tools 25/30, facts 20/25, admin tools 18/19, one Prompt 8 case broken; fixed by tool descriptions on the same cases (coverage, not held-out) |
+| Real-provider evaluation | 🟡 | Needs a key |
+
 ### Not started (estimates, not begun on purpose)
 
 | Item | Estimate |

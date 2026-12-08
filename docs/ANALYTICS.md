@@ -90,3 +90,9 @@ from before Prompt 2 were mapped in the data migration (Screening to
 Shortlisted, Interview to Technical interview), so history keeps counting. The
 HIRA automation section also counts assignments sent and auto-scored and HR
 rounds scheduled.
+
+## Manager insights (Prompt 11)
+
+Managers also get **Team insights** (`/team/insights`): a fixed list of approved reports over their own
+direct reports, workload signals with usual ranges and pending approvals. See
+docs/PERFORMANCE_AND_PAYROLL.md, section 2.

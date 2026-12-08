@@ -194,9 +194,13 @@ was only measured, never used to change the rules.
 | Split | Intent accuracy |
 | --- | --- |
 | Tuning | **32 / 32 (100 %)** |
-| Holdout | **27 / 32 (84 %)** |
+| Holdout | **25 / 32 (78 %)** (was 27 / 32 before the Prompt 10 handbook) |
 
-Holdout misses, kept as they are:
+Re-measured after Prompt 10 replaced the handbook with structured chapters (section 13). Two holdout
+answers changed with the new sections and now count as misses as the questions were written: "is work
+from home allowed" picks the home-setup section instead of the hybrid-work one, and "who can i talk to
+about harassment" picks the new POSH section instead of the code of conduct. The holdout expectations
+were not changed. Holdout misses, kept as they are:
 
 | Question | Expected | Got |
 | --- | --- | --- |
@@ -204,7 +208,9 @@ Holdout misses, kept as they are:
 | who approves my leave | my manager | pending for me |
 | which documents do i still need to upload | onboarding status | sick-leave documents policy |
 | did i miss any check outs | attendance this month | attendance policy |
-| mere paas kya pending hai | pending for me | fallback |
+| mere paas kya pending hai | pending for me | leave cancellation section |
+| is work from home allowed | hybrid-work section | home-setup section |
+| who can i talk to about harassment | code of conduct section | POSH section |
 
 The pattern: questions that mix a policy word (earned, documents, check-out)
 with a personal one lean towards the policy answer. Fixing that belongs to a
@@ -299,10 +305,87 @@ Code: `backend/payroll/` (`rules.py` holds every rule and rate), pages `/payroll
 | Enter pay | The joiner's manager (or admin) | Monthly in-hand pay; the hourly and daily rates are shown before saving with OK |
 | Draft | Automatic | One run per manager per month; recomputed from attendance and leave until finalised |
 | Review | Manager | Adjustment with a reason (audited), approved overtime when the location has it switched on |
-| Finalise | Manager | After the month has ended and with every pay entered, with OK; the month is locked and employees are told |
+| Submit | Manager | After the month has ended and with every pay entered, with OK; the figures freeze (Prompt 11) |
+| Approve | HR | After deciding every anomaly flag, with OK, or return to the manager with a reason (Prompt 11) |
+| Finalise and lock | Admin | With OK; payslips appear and employees are told (Prompt 11, D-141) |
 | Correction | Manager asks, admin approves | Added to the payslip as its own line; the finalised line never changes |
 | Payslip | Employee | Read only, with the attendance and leave behind it, and a PDF marked as a demo |
 
 Per location settings (HR or admin, `/api/payroll/policies`): working days per month (default 22),
 hours per day (8), overtime on or off (off) and its multiplier (1.0). Amounts are integer paise,
-rounded half up once per amount. Pay is encrypted and seen only by the employee, their manager and admin.
+rounded half up once per amount. Pay is encrypted and seen only by the employee, their manager and admin
+(and HR while approving a submitted run, D-138). Performance bonus, anomaly flags and the approval order:
+docs/PERFORMANCE_AND_PAYROLL.md.
+
+## 13. HIRA for HR, new joiners and employees (Prompt 10)
+
+### Handbook
+
+`hr/handbook.py` holds a fictional handbook as structured sections (chapter, slug, title, keywords, body,
+audience): leave policy (overview with each leave type's quota, accrual and carry-forward written from the
+same defaults the leave engine uses, applying, cancelling, sandwich rule, carry forward, sick-leave
+documents, parental leave), attendance and working hours (shift, grace, regularisation), work from home,
+code of conduct (dress code, gifts), anti-harassment (POSH) and grievances, expenses and travel, IT and
+data security, holidays, probation and notice period, and payroll basics (pay date, corrections, bank
+details). Five "HR procedures" sections are HR-only (POSH inquiry, document verification, leave
+escalation, probation confirmation, exit). Migration `hr/0007` and `seed` / `ai_reindex` insert or
+update sections by slug and never delete one.
+
+The policies page groups sections by chapter with an anchor per section (`/hr/policies#<slug>`); HR also
+sees the HR-only sections, marked "HR only". In knowledge search the HR-only sections carry the `hr`
+label, which is filtered before ranking (D-124), so they never reach an employee, a manager, a recruiter
+or a candidate, not even as a low-ranked hit.
+
+HIRA's answers name the exact section with its link; if the model's answer leaves the link out, the
+server adds "Source: …". A hit must share at least two of the question's topic words (all of them if it
+has fewer) or HIRA says the handbook does not cover it and offers to send the question to HR: a card the
+person confirms, then a **Question for HR** that HR answers on **Questions for HR** (`/hr/tickets`, with
+notifications both ways). For leave questions the answer also includes the person's location's live leave
+rules as the leave engine describes them, so the numbers never come from the model.
+
+### HR (rules, not AI)
+
+| What | Where | Rules |
+| --- | --- | --- |
+| Onboarding tracker ("who is stuck?") | **Compliance** page, HIRA `onboarding_tracker` | Joiners at Onboarding with documents not uploaded, re-upload requested or waiting for review, items allowed after joining with due dates, and new employees with overdue checklist tasks; each with a link |
+| Document checker | Candidate page (**Document check**), HIRA `check_joiner_documents` | Missing or overdue documents (joining date from the accepted offer, after-joining due dates), wrong file types (photo must be an image; extension must match the content), documents HR marked as expiring (an optional expiry date when approving; warning 60 days ahead), and a name typed on the form that does not match the profile name (word sets, order and initials ignored) |
+| Compliance flags | **Compliance** page, HIRA `compliance_flags` | Overdue documents, probation ending within 30 days (joining date plus 6 months), missing approved bank details for hired employees, pending leave older than the location's escalation limit |
+| Offer letter text | Offer page (**Letter text**), HIRA `draft_offer_letter` | See below |
+
+Identity documents never go to an AI provider: the checker reads files and typed names on the server and
+HIRA's tools pass on only document labels, statuses, dates and the flag text (no file, ID number, account
+number or typed name). A test checks what the fake provider received.
+
+**Offer letters.** The letter is the fixed template filled from the offer record (designation, pay,
+joining date, validity and closing). The only free text is a welcome paragraph and a role summary
+(500 characters each). **Draft with HIRA** writes them from facts without pay (first name, company,
+designation, department, location, manager, joining date, the job's responsibilities); the model may only
+reword that draft and anything with pay words is replaced by the rule draft. Nothing is saved by drafting:
+HR edits, saves (pay in the free text is refused) and then submits the offer for the hiring manager's and
+HR's approval as before. Saving is possible only on a draft or a returned offer.
+
+### New joiners
+
+A candidate with an accepted offer gets the onboarding guide: what is still to upload and how (PDF, JPG or
+PNG up to 5 MB, bank details as a form), the joining date and reporting manager from the offer, what
+happens next, and handbook answers. Each upload can carry "your name as written on this document"
+(optional, not for the photo) for the name check. A new employee in onboarding gets their buddy, manager,
+first-week sessions and checklist. Reminders: the nightly job notifies each joiner of pending documents,
+after-joining items due within 3 days and their own checklist tasks due by tomorrow, at most once every
+3 days, through the normal notification and email service.
+
+### Employees (own data only)
+
+| Ask | What happens |
+| --- | --- |
+| Leave balance | The leave engine's balances |
+| "Apply leave next Friday", "kal chutti chahiye" | Dates read from words (typos and Hinglish too), then a card checked by the leave engine (days counted, clash warning); the request exists only after Confirm and goes to the manager |
+| Cancel a future leave | A card; after Confirm the normal cancellation (only before it starts) |
+| "I forgot to check out yesterday" | A regularisation card for a past working day (times from the record or the shift); after Confirm it goes to the manager |
+| Payslips | The person's finalised payslips with links |
+| "Why is my pay lower this month?" | Loss-of-pay days, paid leave, overtime, adjustments and corrections with their reasons and the difference from last month, all from the stored payroll lines; the number checker replaces any answer with a figure not in those results by this breakdown |
+| Learning | The next level's missing skills from the skill graph with curated links only |
+| Holidays, buddy, manager, handbook | From the location calendar, the employee record and the handbook |
+
+HIRA has no tool that approves anything, reads another employee's leave, attendance or pay, or changes a
+payroll figure.

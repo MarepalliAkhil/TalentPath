@@ -58,6 +58,7 @@ python manage.py first_run_free
 `first_run_free` does three things, in order:
 
 1. creates the `btree_gist` extension (the interview scheduler's no-double-booking constraint needs it). If Neon refuses, it stops with a clear message: open Neon's **SQL Editor** and run `CREATE EXTENSION IF NOT EXISTS btree_gist;`, then run the command again;
+   It also creates the `vector` extension for HIRA's knowledge search (Prompt 8). If Neon refuses, run `CREATE EXTENSION IF NOT EXISTS vector;` in the SQL Editor the same way;
 2. applies every migration;
 3. seeds the demo data **only if the database has no accounts yet**. A database that already holds accounts is never seeded or reset. Run it as often as you like.
 
@@ -237,6 +238,7 @@ The dump contains encrypted fields as ciphertext; it is readable only with the s
 | Live updates do not arrive | The CSP allows `wss://*.onrender.com`; check that `vercel.json` names your Render host and the browser console shows a WebSocket to it. Pages still refresh by polling. |
 | Demo data looks garbled or "cannot decrypt" | `first_run_free` ran with different encryption keys than Render. Use the same keys, reset the demo (`seed --reset` with the right keys). |
 | `first_run_free`: "Could not create the btree_gist extension" | Run `CREATE EXTENSION IF NOT EXISTS btree_gist;` in Neon's SQL Editor, then run the command again. |
+| `first_run_free` or `migrate`: "could not create the vector extension" / "could not enable the pgvector extension" | Run `CREATE EXTENSION IF NOT EXISTS vector;` in Neon's SQL Editor, then run the command again. |
 
 ## The real admin account
 

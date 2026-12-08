@@ -24,6 +24,15 @@ export function PayslipPage() {
   ];
   if (s.policy.overtime_enabled) rows.push(['Approved overtime', rupees(s.overtime)]);
   if (s.adjustment) rows.push([`Adjustment: ${s.adjustment_reason}`, rupees(s.adjustment)]);
+  if (s.bonus) {
+    const r = s.bonus_rule;
+    rows.push([
+      r
+        ? `Performance bonus: rating ${r.rating} in ${r.cycle}, ${r.percent} % of monthly pay${r.capped ? ' (capped)' : ''}`
+        : 'Performance bonus',
+      rupees(s.bonus),
+    ]);
+  }
   rows.push(['Net pay', rupees(s.net)]);
   for (const c of s.corrections.filter((x) => x.status === 'approved')) rows.push([`Correction: ${c.reason}`, c.amount_text]);
   if (s.corrections_total) rows.push(['Net pay after corrections', rupees(s.net_after_corrections)]);

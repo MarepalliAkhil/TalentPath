@@ -14,7 +14,14 @@ os.environ.setdefault("SITE_URL", "https://careers.test")
 os.environ.setdefault("DEMO_MODE", "true")
 # Tests never send real email, whatever the shell has set (D-86).
 os.environ["EMAIL_PROVIDER"] = "console"
+# Tests only ever use the fake AI provider and may never call out (Prompt 8).
+os.environ["AI_PROVIDER"] = "fake"
+os.environ["AI_EMBED_PROVIDER"] = "fake"
+os.environ["AI_ALLOW_NETWORK"] = "false"
 for _name in (
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "OPENAI_COMPAT_API_KEY",
     "EMAIL_HOST_USER",
     "EMAIL_HOST_PASSWORD",
     "EMAIL_API_KEY",

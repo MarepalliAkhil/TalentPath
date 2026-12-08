@@ -244,7 +244,8 @@ class DocumentUploadView(PolicyAPIView):
         )
         file = None if doc.kind == DocKind.BANK_DETAILS else read_document(request, field="file")
         payload = {
-            k: request.data.get(k) for k in ("id_type", "id_number", "holder", "bank", "ifsc", "account")
+            k: request.data.get(k)
+            for k in ("id_type", "id_number", "holder", "bank", "ifsc", "account", "name_on_document")
         }
         documents.submit_document(doc, request.user, file=file, payload=payload, request=request)
         return Response(documents.document_dict(doc, for_hr=False))
@@ -262,9 +263,25 @@ class DocumentReviewView(PolicyAPIView):
             decision=str(request.data.get("decision") or ""),
             reason=str(request.data.get("reason") or ""),
             due_on=str(request.data.get("due_on") or ""),
+            expires_on=str(request.data.get("expires_on") or ""),
             request=request,
         )
         return Response(documents.document_dict(doc, for_hr=True))
+
+
+class DocumentCheckView(PolicyAPIView):
+    """Prompt 10: the document checker for one joiner (rules, not AI)."""
+
+    policy_action = "onboarding.review"
+
+    def get(self, request, pk):
+        from interviews.timeutil import today_ist
+
+        from .compliance import check_documents
+
+        application = get_object_or_404(Application.objects.select_related("candidate"), pk=pk)
+        flags = check_documents(application, today_ist(timezone.now()))
+        return Response({"flags": flags, "count": len(flags)})
 
 
 class DocumentFileView(PolicyAPIView):

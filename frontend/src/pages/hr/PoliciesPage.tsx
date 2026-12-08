@@ -98,15 +98,37 @@ export function PoliciesPage() {
         <h2 id="handbook-heading" className="mb-3 font-display text-xl font-semibold text-ink">
           Handbook
         </h2>
-        <div className="space-y-3">
-          {data.handbook.map((s) => (
-            <article key={s.slug} id={s.slug} tabIndex={-1} className="glass scroll-mt-20 rounded-xl2 p-5">
-              <h3 className="font-semibold text-ink">{s.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.body}</p>
-            </article>
+        <div className="space-y-6">
+          {chapters(data.handbook).map(([chapter, sections]) => (
+            <div key={chapter || 'handbook'}>
+              {chapter && <h3 className="mb-2 font-display text-lg font-semibold text-ink">{chapter}</h3>}
+              <div className="space-y-3">
+                {sections.map((s) => (
+                  <article key={s.slug} id={s.slug} tabIndex={-1} className="glass scroll-mt-20 rounded-xl2 p-5">
+                    <h4 className="font-semibold text-ink">
+                      {s.title}
+                      {s.audience === 'hr' && (
+                        <span className="ml-2 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-ink">HR only</span>
+                      )}
+                    </h4>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.body}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </section>
     </>
   );
+}
+
+/** Sections grouped by handbook chapter, in the order HR wrote them. */
+function chapters(sections: Policies['handbook']): [string, Policies['handbook']][] {
+  const out = new Map<string, Policies['handbook']>();
+  for (const s of sections) {
+    const key = s.chapter ?? '';
+    out.set(key, [...(out.get(key) ?? []), s]);
+  }
+  return [...out.entries()];
 }

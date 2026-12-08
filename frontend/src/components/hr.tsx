@@ -216,7 +216,7 @@ export function LeaveForm({ balances, onDone }: { balances: Balances; onDone?: (
             accept="application/pdf,image/png,image/jpeg"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             aria-invalid={Boolean(errors.document) || undefined}
-            className="text-sm"
+            className="block w-full max-w-full text-sm"
           />
           {errors.document && <p className="text-sm font-medium text-danger">{errors.document}</p>}
         </div>

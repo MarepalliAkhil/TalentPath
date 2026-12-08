@@ -38,7 +38,7 @@ export function getCookie(name: string): string | null {
 }
 
 let csrfPromise: Promise<void> | null = null;
-async function ensureCsrf(): Promise<void> {
+export async function ensureCsrf(): Promise<void> {
   if (getCookie('csrftoken')) return;
   csrfPromise ??= fetchWithWake('/api/auth/csrf', { credentials: 'same-origin' })
     .then(() => undefined)

@@ -160,6 +160,8 @@ def document_dict(doc: OnboardingDocument, *, for_hr: bool) -> dict:
             "ifsc": form.get("ifsc", ""),
             "account_masked": mask(form.get("account", "")),
         }
+    data["name_on_document"] = doc.name_on_document
+    data["expires_on"] = doc.expires_on.isoformat() if doc.expires_on else None
     if for_hr:
         data["reviewed_by"] = doc.reviewed_by.full_name if doc.reviewed_by else None
         data["reviewed_at"] = doc.reviewed_at.isoformat() if doc.reviewed_at else None
@@ -237,6 +239,9 @@ def submit_document(doc: OnboardingDocument, candidate, *, file=None, payload=No
                 doc.previous_files = [*doc.previous_files, str(doc.file_id)]
             doc.file = save_file(owner=candidate, original_name=name, content_type=content_type, raw=raw)
             doc.filename = name
+    typed = str(payload.get("name_on_document") or "").strip()[:120]
+    if typed:
+        doc.name_on_document = typed  # the document checker compares it with the profile name
     doc.status = DocStatus.SUBMITTED
     doc.uploads += 1
     doc.uploaded_at = timezone.now()
@@ -252,7 +257,14 @@ def submit_document(doc: OnboardingDocument, candidate, *, file=None, payload=No
 
 # ------------------------------------------------------------------ HR review
 def review(
-    doc: OnboardingDocument, actor, *, decision: str, reason: str = "", due_on: str = "", request=None
+    doc: OnboardingDocument,
+    actor,
+    *,
+    decision: str,
+    reason: str = "",
+    due_on: str = "",
+    expires_on: str = "",
+    request=None,
 ):
     """Approve, ask for a re-upload (reason, emailed) or allow after joining (reason and due date)."""
     application = doc.application
@@ -287,6 +299,11 @@ def review(
         doc.status, doc.reason, doc.due_on = DocStatus.EXCUSED, reason[:300], due
     else:
         raise ValidationError({"decision": "Choose approve, reupload or excuse."})
+    if expires_on:
+        try:
+            doc.expires_on = date.fromisoformat(expires_on)
+        except ValueError as exc:
+            raise ValidationError({"expires_on": "Give the expiry date as YYYY-MM-DD."}) from exc
     doc.reviewed_by, doc.reviewed_at = actor, timezone.now()
     doc.save()
     audit(request, "onboarding.document_reviewed", actor=actor, target=doc, kind=doc.kind, decision=decision)
