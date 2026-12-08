@@ -7,15 +7,19 @@ export interface BootRoutes {
   default: string;
   routes: string[][];
 }
+type ManifestEntry = { src: string; variants: { w: number; src: string }[] };
 export interface BootManifest {
-  backgrounds?: Record<string, { src: string; variants: { w: number; src: string }[] }>;
+  backgrounds?: Record<string, ManifestEntry>;
+  hero?: Record<string, ManifestEntry>;
 }
 
 export const PORTRAIT_QUERY = '(orientation: portrait) and (max-width: 900px)';
 
 export function bootData(routes: BootRoutes, manifest: BootManifest) {
   const images: Record<string, { src: string; srcset?: string }> = {};
-  for (const [name, entry] of Object.entries(manifest.backgrounds ?? {})) {
+  // The backgrounds, plus the home hero's sky (Prompt 13), which boot.js preloads on the home page.
+  const hero = Object.entries(manifest.hero ?? {}).filter(([name]) => name.startsWith('hero-sky'));
+  for (const [name, entry] of [...Object.entries(manifest.backgrounds ?? {}), ...hero]) {
     const sorted = [...entry.variants].sort((a, b) => a.w - b.w);
     images[name] = sorted.length
       ? { src: sorted[sorted.length - 1].src, srcset: sorted.map((v) => `${v.src} ${v.w}w`).join(', ') }

@@ -4,6 +4,7 @@ import type { AiProposal, BiasFlag, CandidateSummary, InterviewKit, MessageDraft
 import { api } from '@/lib/api';
 import { errorText } from '@/lib/pipeline';
 import { AiLabel, ProposalCard } from './HiraAi';
+import { CompareSlider } from './RoleSections';
 import { Button, ErrorNote, SelectField, TextAreaField, TextField } from './ui';
 
 /** Copy a draft to the clipboard. Drafts are never applied anywhere by HIRA itself. */
@@ -309,6 +310,9 @@ export function ResumeFeedbackPanel({ jobId }: { jobId: string }) {
               Matched: {data.matched.join(', ') || 'none of the required skills yet'}. Missing required:{' '}
               {data.missing_required.join(', ') || 'none'}.
             </p>
+          )}
+          {data.weak_bullets.length > 0 && (
+            <CompareSlider before={data.weak_bullets.map((b) => b.line)} after={data.weak_bullets.map((b) => b.suggestion)} />
           )}
           {data.weak_bullets.length > 0 && (
             <div>

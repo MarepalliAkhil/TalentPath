@@ -124,8 +124,9 @@ describe('ranked list with explanations', () => {
   it('ranks candidates, hides identity while blind and explains the score', async () => {
     mockApi(staffApi);
     renderApp('/recruiter/jobs/j1/applications', 'recruiter');
-    expect(await screen.findByText('Candidate #7F3A')).toBeInTheDocument();
-    expect(screen.getByText('Ravi Kumar')).toBeInTheDocument();
+    // UI Part 2: the "Top candidates" stack shows the same people again above the ranked list.
+    expect((await screen.findAllByText('Candidate #7F3A')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Ravi Kumar').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByText('Has Python (projects)').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: /Explain score for Candidate #7F3A/ }));

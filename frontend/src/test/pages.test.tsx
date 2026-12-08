@@ -12,7 +12,8 @@ describe('public pages', () => {
   it('home renders one h1, latest jobs and is axe clean', async () => {
     renderApp('/');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(await screen.findByRole('link', { name: 'Backend Engineer' })).toBeInTheDocument();
+    // UI Part 2: the featured role in the hero and the "Latest roles" card both link to the job.
+    expect((await screen.findAllByRole('link', { name: 'Backend Engineer' })).length).toBeGreaterThan(0);
     expect(await axeViolations()).toEqual([]);
   });
 

@@ -1,4 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import { HiraAvatar } from '@/components/HiraAvatar';
+import { payslipExplanation } from '@/lib/roleData';
+import { useStill } from '@/lib/appearance';
+import { assistant } from '@/lib/brand';
 import { Link, useParams } from 'react-router-dom';
 import { ErrorNote, PageHeader, PageLoader, StatTile } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,6 +18,7 @@ export function PayslipPage() {
   const { id = '' } = useParams();
   const data = useQuery({ queryKey: ['payslip', id], queryFn: () => api<PayrollLine>(`/payroll/payslips/${id}`) });
   useDocumentTitle('Payslip');
+  const still = useStill();
   if (data.isPending) return <PageLoader />;
   if (data.isError) return <ErrorNote onRetry={() => void data.refetch()}>{errorText(data.error)}</ErrorNote>;
   const s = data.data;
@@ -72,27 +78,65 @@ export function PayslipPage() {
         <StatTile label="Net pay" value={rupees(s.corrections_total ? s.net_after_corrections : s.net)} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="glass rounded-xl2 p-5" aria-labelledby="pay-breakdown">
-          <h2 id="pay-breakdown" className="mb-3 font-display text-xl font-semibold text-ink">
-            Pay
-          </h2>
-          <table className="w-full text-sm">
-            <caption className="sr-only">Pay breakdown in INR</caption>
-            <tbody>
-              {rows.map(([label, value]) => (
-                <tr key={label} className="border-b border-ink/5">
-                  <th
-                    scope="row"
-                    className={`py-2 pr-3 text-left ${label.startsWith('Net pay') ? 'font-semibold text-ink' : 'font-normal text-ink-soft'}`}
+        <section aria-labelledby="pay-breakdown">
+          {/* The receipt unrolls from the top and prints line by line (UI Part 2); still with "Reduce motion". */}
+          <motion.div
+            className="receipt overflow-hidden"
+            initial={still ? false : { opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+          >
+            <h2 id="pay-breakdown" className="mb-1 font-display text-xl font-semibold text-ink">
+              Pay
+            </h2>
+            <p className="mb-3 border-b border-dashed border-ink/25 pb-2 text-xs uppercase tracking-[0.14em] text-muted">
+              {s.month_label} · {s.employer ?? s.employee.code}
+            </p>
+            <table className="w-full text-sm">
+              <caption className="sr-only">Pay breakdown in INR</caption>
+              <tbody>
+                {rows.map(([label, value], i) => (
+                  <motion.tr
+                    key={label}
+                    className={`border-b border-dashed border-ink/15 ${label.startsWith('Net pay') ? 'border-t-2 border-solid border-t-ink/40' : ''}`}
+                    initial={still ? false : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.25 + i * 0.09, duration: 0.25 }}
                   >
-                    {label}
-                  </th>
-                  <td className={`py-2 text-right tabular-nums ${label.startsWith('Net pay') ? 'font-semibold' : ''}`}>{value}</td>
-                </tr>
+                    <th
+                      scope="row"
+                      className={`py-2 pr-3 text-left ${label.startsWith('Net pay') ? 'font-semibold text-ink' : 'font-normal text-ink-soft'}`}
+                    >
+                      {label}
+                    </th>
+                    <td
+                      className={`whitespace-nowrap py-2 pl-2 text-right tabular-nums ${label.startsWith('Net pay') ? 'font-semibold' : ''}`}
+                    >
+                      {value}
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-xs text-muted">Amounts are rounded half up to the nearest paisa, once per amount.</p>
+          </motion.div>
+          <motion.div
+            className="glass mt-4 rounded-xl2 p-4"
+            initial={still ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 + rows.length * 0.09, duration: 0.3 }}
+          >
+            <div className="flex items-center gap-2">
+              <HiraAvatar size={36} />
+              <h3 className="font-display font-semibold text-ink">{assistant.name} explains this payslip</h3>
+            </div>
+            <ul className="mt-2 space-y-1.5 text-sm text-ink">
+              {payslipExplanation(s).map((line) => (
+                <li key={line}>{line}</li>
               ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-xs text-muted">Amounts are rounded half up to the nearest paisa, once per amount.</p>
+            </ul>
+            <p className="mt-2 text-xs text-muted">Worked out from the figures on this payslip; no AI is used for this note.</p>
+          </motion.div>
         </section>
         <section className="glass rounded-xl2 p-5" aria-labelledby="pay-days">
           <h2 id="pay-days" className="mb-3 font-display text-xl font-semibold text-ink">

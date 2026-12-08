@@ -203,6 +203,7 @@ ENDPOINTS = [
     E("attendance.regularise", "post", "/api/attendance/regularisations"),
     E("attendance.approve", "post", "/api/attendance/regularisations/{reg}/decide"),
     E("attendance.team", "get", "/api/attendance/team"),
+    E("attendance.team_days", "get", "/api/attendance/team/days"),
     # week 4A: career map, internal mobility, analytics, demo mode
     E("career.profile", "get", "/api/career/profile"),
     E("career.profile", "post", "/api/career/profile"),
@@ -227,6 +228,7 @@ ENDPOINTS = [
         )
     ],
     E("careers.list", "get", "/api/public/jobs"),
+    E("careers.stats", "get", "/api/public/stats"),
     E("careers.detail", "get", "/api/public/jobs/{slug}"),
     E("jobs.list", "get", "/api/jobs"),
     E("jobs.create", "post", "/api/jobs"),

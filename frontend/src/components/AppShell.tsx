@@ -7,7 +7,7 @@ import { useLiveInvalidation } from '@/lib/live';
 import { navFor, type NavItem } from '@/lib/nav';
 import type { User } from '@/lib/types';
 import { AskHira } from './AskHira';
-import { Backdrop } from './Backdrop';
+import { useBackground } from './Backdrop';
 import { BrandMark } from './BrandMark';
 import { HiraBriefing } from './HiraBriefing';
 import { Icon } from './Icon';
@@ -53,7 +53,7 @@ function Sidebar({ user, collapsed = false, onToggle }: { user: User; collapsed?
                   <>
                     <span
                       aria-hidden="true"
-                      className={`absolute bottom-2 left-0 top-2 w-1 rounded-full ${isActive ? 'bg-primary' : 'bg-transparent'}`}
+                      className={`absolute bottom-2 left-0 top-2 w-1 rounded-full ${isActive ? 'bg-lime shadow-glow-lime' : 'bg-transparent'}`}
                     />
                     <Icon name={item.icon} className="h-5 w-5 shrink-0" />
                     <span className={fade}>{item.label}</span>
@@ -144,6 +144,7 @@ export function AppShell() {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
+  useBackground(backgroundFor(location.pathname, 'bg-dashboard'));
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
 
@@ -171,11 +172,9 @@ export function AppShell() {
       return !value;
     });
 
-  const background = backgroundFor(location.pathname, 'bg-dashboard');
   if (loading)
     return (
       <div className="min-h-dvh px-4 pt-10">
-        <Backdrop name={background} />
         <div className="on-photo mx-auto max-w-6xl">
           <PageLoader />
         </div>
@@ -192,7 +191,6 @@ export function AppShell() {
 
   return (
     <div className="aurora min-h-dvh">
-      <Backdrop name={background} />
       <a href="#main" className="skip-link">
         Skip to content
       </a>

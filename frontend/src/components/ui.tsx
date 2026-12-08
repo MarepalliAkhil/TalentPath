@@ -12,7 +12,8 @@ import { CountUp } from './motion';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-primary text-white shadow-card hover:bg-primary-strong hover:shadow-glow',
+  // Prompt 13: lime with midnight-teal text (10:1), a soft lime glow on hover.
+  primary: 'bg-lime text-midnight shadow-card hover:shadow-glow-lime hover:brightness-[1.04]',
   secondary: 'glass-pill text-ink shadow-card hover:border-primary hover:text-primary-strong',
   ghost: 'btn-ghost text-ink-soft hover:bg-ink/5',
   danger: 'bg-danger text-white shadow-card hover:brightness-95',
@@ -20,7 +21,7 @@ const VARIANTS: Record<Variant, string> = {
 
 // eslint-disable-next-line react-refresh/only-export-components -- class helper for Link buttons
 export function buttonClass(variant: Variant = 'primary', extra = '') {
-  return `press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-[transform,box-shadow,background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${extra}`;
+  return `press inline-flex min-h-11 [text-shadow:none] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-[transform,box-shadow,background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${extra}`;
 }
 
 export function Button({

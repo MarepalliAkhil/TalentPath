@@ -1,8 +1,8 @@
 /*
  * Runs before the first paint (the CSP allows only same-origin scripts, so this is a file, not inline):
  * - sets <html> classes from the saved appearance (src/lib/appearance.ts): dark, solid, still;
- * - preloads this page's background photo (route map and sizes come from the #tp-boot JSON that
- *   vite.config.ts writes into index.html, the same srcset the page's <img> uses).
+ * - preloads this page's background photo, and on the home page the hero sky (route map and sizes come
+ *   from the #tp-boot JSON that vite.config.ts writes into index.html, the same srcset the page's <img> uses).
  */
 (function () {
   var root = document.documentElement;
@@ -38,17 +38,22 @@
       break;
     }
   }
-  var tall = data.images[name + '-mobile'];
-  var entry = tall && mq(data.portrait) ? tall : data.images[name];
-  if (!entry) return;
-  var link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'image';
-  link.href = entry.src;
-  if (entry.srcset) {
-    link.setAttribute('imagesrcset', entry.srcset);
-    link.setAttribute('imagesizes', '100vw');
+  function preload(key) {
+    var tall = data.images[key + '-mobile'];
+    var entry = tall && mq(data.portrait) ? tall : data.images[key];
+    if (!entry) return;
+    var link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = entry.src;
+    if (entry.srcset) {
+      link.setAttribute('imagesrcset', entry.srcset);
+      link.setAttribute('imagesizes', '100vw');
+    }
+    link.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(link);
   }
-  link.setAttribute('fetchpriority', 'high');
-  document.head.appendChild(link);
+  // The home page opens with its hero: its sky is the first thing seen (Prompt 13).
+  if (path === '/') preload('hero-sky');
+  preload(name);
 })();

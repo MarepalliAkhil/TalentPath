@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { ErrorNote, PageHeader, PageLoader, StatTile, buttonClass } from '@/components/ui';
 import { CountUp } from '@/components/motion';
+import { AnomalyList } from '@/components/RoleSections';
+import { anomaliesFrom } from '@/lib/roleData';
+import type { PayrollRun } from '@/lib/payroll';
 import { api } from '@/lib/api';
 import { firstName } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -24,7 +27,30 @@ export function AdminOverview() {
   useDocumentTitle('Organisation overview');
   const { user } = useAuth();
   const summary = useQuery({ queryKey: ['summary'], queryFn: () => api<Summary>('/dashboard/summary') });
+  // Payroll runs waiting for HR or to be locked, with their anomaly flags (admin may read this queue).
+  const queue = useQuery({
+    queryKey: ['payroll', 'queue'],
+    queryFn: () => api<{ results: PayrollRun[] }>('/payroll/review-queue'),
+    staleTime: 300_000,
+    retry: false,
+  });
   const s = summary.data;
+  const runs = queue.data?.results ?? [];
+  const flags = runs.flatMap((r) => r.flags ?? []);
+  const openFlags = flags.filter((f) => f.status === 'open').length;
+  const tiles: { label: string; value: number; note: string }[] = s
+    ? [
+        {
+          label: 'Active accounts',
+          value: Object.values(s.users_by_role ?? {}).reduce((a, b) => a + b, 0),
+          note: 'People who can sign in',
+        },
+        { label: 'Emails sent', value: s.emails_by_status?.sent ?? 0, note: 'Delivered by the mail provider' },
+        { label: 'Emails failed', value: s.emails_by_status?.failed ?? 0, note: 'See the email log' },
+        { label: 'Payroll runs waiting', value: runs.length, note: 'For HR approval or locking' },
+        { label: 'Open payroll flags', value: openFlags, note: 'Anomalies not yet decided' },
+      ]
+    : [];
   return (
     <>
       <PageHeader
@@ -40,6 +66,28 @@ export function AdminOverview() {
       {summary.isError && <ErrorNote onRetry={() => void summary.refetch()}>We could not load the overview.</ErrorNote>}
       {s && (
         <>
+          <section aria-labelledby="health-heading" className="mb-8">
+            <h2 id="health-heading" className="font-display text-xl font-semibold text-ink">
+              System health
+            </h2>
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {tiles.map((t) => (
+                <div key={t.label} className="glass lift rounded-xl2 p-4">
+                  <dt className="text-sm text-muted">{t.label}</dt>
+                  <dd className="font-display text-3xl font-semibold tabular-nums text-ink">
+                    <CountUp value={t.value} />
+                  </dd>
+                  <dd className="text-xs text-ink-soft">{t.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section aria-labelledby="anomaly-heading" className="mb-8">
+            <h2 id="anomaly-heading" className="mb-3 font-display text-xl font-semibold text-ink">
+              Anomalies
+            </h2>
+            <AnomalyList items={anomaliesFrom(flags, s.emails_by_status)} />
+          </section>
           <section aria-labelledby="accounts-heading">
             <h2 id="accounts-heading" className="font-display text-xl font-semibold text-ink">
               Active accounts

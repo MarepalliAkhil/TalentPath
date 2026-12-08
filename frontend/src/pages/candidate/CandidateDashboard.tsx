@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { TodayCard } from '@/components/RoleSections';
 import { Button, EmptyState, ErrorNote, PageHeader, PageLoader, StatusBadge, SuccessNote, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { firstName, formatDate } from '@/lib/format';
@@ -27,7 +28,7 @@ function Progress({ status }: { status: string }) {
     <ol className="mt-4 grid grid-cols-7 gap-1" aria-label="Application progress">
       {STEPS.map((step, i) => (
         <li key={step.key} className="flex flex-col gap-1">
-          <span className={`h-1.5 rounded-full ${i <= index ? 'bg-primary' : 'bg-ink/10'}`} aria-hidden="true" />
+          <span className={`h-1.5 rounded-full ${i <= index ? 'bg-lime ring-1 ring-midnight/20' : 'bg-ink/10'}`} aria-hidden="true" />
           <span className={`text-[11px] leading-tight ${i === index ? 'font-semibold text-ink' : 'text-muted'}`}>
             {step.label}
             {i === index && <span className="sr-only"> (current step)</span>}
@@ -147,6 +148,7 @@ export function CandidateDashboard() {
           <SuccessNote>{flash}</SuccessNote>
         </div>
       )}
+      {apps.data && <TodayCard apps={apps.data.results} />}
       <MyOffers />
       <MyInterviews />
       {apps.isPending && <PageLoader />}

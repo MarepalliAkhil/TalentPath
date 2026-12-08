@@ -114,6 +114,7 @@
     "org.manage": {"roles": ["admin"], "description": "Create, edit or delete organisation data"},
 
     "careers.list": {"roles": ["any"], "description": "Public job search"},
+    "careers.stats": {"roles": ["any"], "description": "UI Part 2: public counts for the home page ticker (open roles, companies hiring, new this week, median days to hire, open roles per department)"},
     "careers.detail": {"roles": ["any"], "description": "Public job detail page data"},
 
     "jobs.list": {"roles": ["recruiter", "manager", "hr"], "description": "Staff job list (scoped by role)"},
@@ -229,6 +230,7 @@
     "attendance.regularise": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Request a correction for a past day"},
     "attendance.approve": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Approve or reject a correction waiting for me (never my own)"},
     "attendance.team": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Monthly attendance summary of my direct reports (HR: everyone)"},
+    "attendance.team_days": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "UI Part 2: day-by-day status and today's presence for the same people as attendance.team (HR: everyone, a manager: direct reports, others: nobody)"},
 
     "audit.list": {"roles": ["admin"], "description": "Audit log of sensitive actions"},
 

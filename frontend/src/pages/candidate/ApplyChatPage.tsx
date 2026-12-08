@@ -20,41 +20,79 @@ import type { FitChip, PublicJob, User } from '@/lib/types';
  * Apply with HIRA (D-144): the same application as the form, as a conversation. A full-screen sheet on
  * phones, a card on larger screens. Submit is always the candidate's own button on the review card.
  */
+const PHASES = ['Resume', 'Details', 'Screening questions', 'Review'] as const;
+
+/** Where the conversation is, in four phases (Prompt 13): resume, details, screening questions, review. */
+function phaseOf(state?: ChatState | null): number {
+  if (!state) return 0;
+  if (state.stage === 'submitted') return PHASES.length;
+  if (state.stage === 'review' || state.stage === 'fit') return 3;
+  if (state.stage === 'fields' && state.asking?.key.startsWith('answers.')) return 2;
+  if (state.stage === 'resume') return 0;
+  return 1;
+}
+
+function Phases({ state }: { state: ChatState }) {
+  const current = phaseOf(state);
+  return (
+    <ol aria-label="Application progress" className="flex items-center gap-1.5 border-b border-ink/10 px-3 py-2 sm:px-4">
+      {PHASES.map((phase, i) => {
+        const done = i < current;
+        const now = i === current;
+        return (
+          <li key={phase} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={now ? 'step' : undefined}>
+            <span
+              aria-hidden="true"
+              className={`h-1.5 rounded-full ${done ? 'bg-lime ring-1 ring-midnight/20' : now ? 'bg-ink/60' : 'bg-ink/10'}`}
+            />
+            <span className={`text-[11px] font-semibold leading-tight ${now ? 'text-ink' : 'text-muted'}`}>
+              {phase}
+              <span className="sr-only">{done ? ' (done)' : now ? ' (now)' : ''}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Shell({
   title,
   slug,
   progress,
+  state,
   children,
 }: {
   title: string;
   slug: string;
   progress?: { done: number; total: number };
+  state?: ChatState;
   children: ReactNode;
 }) {
   return (
     <section
       aria-label="Apply with HIRA"
-      className="glass-strong fixed inset-0 z-50 flex flex-col bg-snow sm:static sm:z-auto sm:mx-auto sm:min-h-[70dvh] sm:max-w-2xl sm:rounded-xl2 sm:shadow-lift"
+      className="glass-strong fixed inset-0 z-50 flex flex-col sm:static sm:z-auto sm:mx-auto sm:min-h-[70dvh] sm:max-w-2xl sm:rounded-xl2 sm:shadow-lift"
     >
       <header className="flex items-center gap-3 border-b border-ink/10 p-3 sm:p-4">
-        <HiraAvatar size={40} />
+        <HiraAvatar pose="avatar" size={44} float />
         <div className="mr-auto min-w-0">
           <h1 className="truncate font-display text-lg font-semibold text-ink">Apply with HIRA</h1>
-          <p className="truncate text-xs text-muted">{title}</p>
+          <p className="truncate text-xs text-muted">
+            {title}
+            {state?.mode === 'llm' && ' · AI generated, check before you act'}
+          </p>
         </div>
         {progress && progress.total > 0 && (
           <p className="text-xs font-medium text-muted" aria-label={`${progress.done} of ${progress.total} answers done`}>
             {progress.done}/{progress.total}
           </p>
         )}
-        <Link
-          to={`/jobs/${slug}`}
-          aria-label="Close and go back to the job"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-ink/5"
-        >
+        <Link to={`/jobs/${slug}`} aria-label="Close and go back to the job" className="icon-btn">
           <Icon name="close" className="h-5 w-5" />
         </Link>
       </header>
+      {state && <Phases state={state} />}
       {children}
     </section>
   );
@@ -63,10 +101,11 @@ function Shell({
 function Bubble({ line }: { line: Pick<ChatLine, 'role' | 'text'> }) {
   const mine = line.role === 'you';
   return (
-    <div className={mine ? 'ml-10 text-right' : 'mr-6'}>
+    <div className={mine ? 'ml-10 text-right' : 'mr-6 flex items-start gap-2'}>
+      {!mine && <HiraAvatar pose="avatar" size={28} />}
       <p className="sr-only">{mine ? 'You said:' : 'HIRA said:'}</p>
       <p
-        className={`inline-block whitespace-pre-line rounded-xl px-3 py-2 text-left text-sm ${mine ? 'bg-ink text-white' : 'bg-white text-ink'}`}
+        className={`inline-block whitespace-pre-line rounded-xl px-3 py-2 text-left text-sm shadow-card ${mine ? 'bg-midnight text-snow' : 'bg-white text-ink'}`}
       >
         {line.text}
       </p>
@@ -84,7 +123,7 @@ function Chips({ chips, onPick, disabled }: { chips: ChatChip[]; onPick: (chip: 
           type="button"
           disabled={disabled}
           onClick={() => onPick(chip)}
-          className="min-h-9 rounded-full border border-primary/30 bg-white px-3 py-1 text-sm font-medium text-primary-strong hover:bg-primary-soft disabled:opacity-50"
+          className="glass-pill min-h-9 rounded-full px-3 py-1 text-sm font-medium text-ink hover:border-lime hover:shadow-glow-lime disabled:opacity-50"
         >
           {chip.label}
         </button>
@@ -354,7 +393,7 @@ function Composer({ state, busy, onSend }: { state: ChatState; busy: boolean; on
         type="submit"
         aria-label="Send"
         disabled={busy || !text.trim()}
-        className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white disabled:opacity-50"
+        className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime text-midnight shadow-card hover:shadow-glow-lime disabled:opacity-50"
       >
         <Icon name="send" className="h-5 w-5" />
       </button>
@@ -481,7 +520,7 @@ function CandidateChat({ slug, title }: { slug: string; title: string }) {
   const showAi = state.ai.available && !state.ai.consented && !basic;
 
   return (
-    <Shell title={title} slug={slug} progress={state.progress}>
+    <Shell title={title} slug={slug} progress={state.progress} state={state}>
       <div ref={log} role="log" aria-live="polite" aria-label="Conversation" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
         {lines.map((line, i) => (
           <Bubble key={`${line.at}-${i}`} line={line} />

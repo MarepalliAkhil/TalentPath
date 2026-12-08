@@ -970,4 +970,53 @@ class AttendanceTeamView(PolicyAPIView):
         )
 
 
+PRESENCE = {"office": "checked_in", "remote": "remote"}
+
+
+class AttendanceTeamDaysView(PolicyAPIView):
+    """GET /api/attendance/team/days (UI Part 2, D-156): the same people as /attendance/team, with each
+    day's status for the heatmap and today's presence for the team cards. Read only; no times or reasons."""
+
+    policy_action = "attendance.team_days"
+
+    def get(self, request):
+        today = today_ist(timezone.now())
+        month = attendance.month_bounds(request.query_params.get("month"), today)
+        viewer = maybe_me(request)
+        people = attendance.employees_in_scope(request.user, viewer).select_related("department")
+        members = []
+        for emp in people.order_by("user__full_name")[:60]:
+            days = attendance.summary(emp, month, today=today)["days"]
+            now = next((d for d in days if d["date"] == today.isoformat()), None)
+            if now is None:
+                presence = "unknown"
+            elif now["status"] == "present":
+                presence = PRESENCE.get(now["mode"] or "", "checked_in")
+            elif now["status"] == "leave":
+                presence = "on_leave"
+            elif now["status"] in ("weekly_off", "holiday"):
+                presence = "off"
+            else:
+                presence = "not_checked_in"
+            members.append(
+                {
+                    "employee": str(emp.id),
+                    "name": emp.name,
+                    "code": emp.code,
+                    "designation": emp.designation,
+                    "department": emp.department.name,
+                    "today": presence,
+                    "days": [{"date": d["date"], "status": d["status"], "mode": d["mode"]} for d in days],
+                }
+            )
+        return Response(
+            {
+                "month": month.strftime("%Y-%m"),
+                "today": today.isoformat(),
+                "scope": "all" if request.user.role == Role.HR else "reports",
+                "members": members,
+            }
+        )
+
+
 __all__ = ["AttendanceRecord", "WorkPolicy", "timedelta"]

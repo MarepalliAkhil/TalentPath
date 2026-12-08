@@ -24,11 +24,17 @@ const PATHS: Record<
   | 'download'
   | 'chevronLeft'
   | 'chevronRight'
+  | 'plus'
+  | 'pause'
+  | 'code'
   | 'moon',
   string
 > = {
   chevronLeft: 'm15 6-6 6 6 6',
   chevronRight: 'm9 6 6 6-6 6',
+  plus: 'M12 5v14M5 12h14',
+  pause: 'M8 5v14m8-14v14',
+  code: 'm8 8-4 4 4 4m8-8 4 4-4 4m-6 3 4-14',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   briefcase:

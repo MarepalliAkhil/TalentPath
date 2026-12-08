@@ -351,3 +351,20 @@ export const LEAVE_STATUS_STYLE: Record<string, string> = {
 };
 
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** UI Part 2 (D-156): GET /api/attendance/team/days, the same people as the team summary. */
+export type Presence = 'checked_in' | 'remote' | 'on_leave' | 'off' | 'not_checked_in' | 'unknown';
+export interface TeamDays {
+  month: string;
+  today: string;
+  scope: 'all' | 'reports';
+  members: {
+    employee: string;
+    name: string;
+    code: string;
+    designation: string;
+    department: string;
+    today: Presence;
+    days: { date: string; status: AttendanceDay['status']; mode: string | null }[];
+  }[];
+}

@@ -9,6 +9,7 @@ import { firstName } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
 import { day, type Onboarding } from '@/lib/hr';
 import { HiraAvatar } from '@/components/HiraAvatar';
+import { Confetti } from '@/components/motion';
 
 /** First login after one-click hire: checklist, buddy, manager and the first-week plan. */
 export function WelcomePage() {
@@ -37,6 +38,8 @@ export function WelcomePage() {
   const e = data.employee;
   return (
     <>
+      {/* A lime confetti moment the first time a new employee arrives (decorative; none with Reduce motion). */}
+      {pending && <Confetti />}
       <PageHeader
         actions={<HiraAvatar pose="celebrate" size={80} float priority />}
         title={`Welcome to ${brand.employerName}, ${firstName(e.name)}`}

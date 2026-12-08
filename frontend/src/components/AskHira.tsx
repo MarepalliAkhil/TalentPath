@@ -243,9 +243,11 @@ export function AskHira() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={open ? `${titleId}-panel` : undefined}
-        className="press fixed bottom-4 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r from-[#3B3F9E] to-[#0B6E78] py-1 pl-1 pr-4 font-semibold text-snow shadow-lift transition-shadow hover:shadow-glow"
+        className="hira-launcher press fixed bottom-4 right-4 z-40 inline-flex h-16 w-16 items-center justify-center rounded-full shadow-lift transition-shadow hover:shadow-glow-lime"
       >
-        <HiraAvatar pose="avatar" size={40} /> Ask {assistant.name}
+        {/* A floating round HIRA button (Prompt 13); the label stays for screen readers. */}
+        <HiraAvatar pose="avatar" size={52} />
+        <span className="sr-only">Ask {assistant.name}</span>
       </button>
       {open && (
         <div
@@ -300,7 +302,7 @@ export function AskHira() {
                       key={chip}
                       type="button"
                       onClick={() => send(chip)}
-                      className="rounded-full border border-primary/30 bg-white px-2.5 py-1 text-xs font-medium hover:bg-primary-soft"
+                      className="glass-pill rounded-full px-2.5 py-1 text-xs font-medium text-ink hover:border-lime hover:shadow-glow-lime"
                     >
                       {chip}
                     </button>
@@ -311,7 +313,8 @@ export function AskHira() {
             {turns
               .filter((turn) => turn.text || turn.reply || turn.ai?.proposals.length)
               .map((turn) => (
-                <div key={turn.id} className={turn.from === 'you' ? 'ml-8 text-right' : 'mr-4'}>
+                <div key={turn.id} className={turn.from === 'you' ? 'ml-8 text-right' : 'mr-4 flex items-start gap-2'}>
+                  {turn.from !== 'you' && <HiraAvatar pose="avatar" size={28} />}
                   <p className="sr-only">{turn.from === 'you' ? 'You said:' : `${assistant.name} said:`}</p>
                   <div
                     className={`inline-block rounded-xl px-3 py-2 text-left text-sm ${turn.from === 'you' ? 'bg-ink text-white' : 'bg-white text-ink'}`}
@@ -370,7 +373,7 @@ export function AskHira() {
               type="submit"
               aria-label="Send"
               disabled={!text.trim() || busy || showConsent}
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white disabled:opacity-50"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime text-midnight shadow-card hover:shadow-glow-lime disabled:opacity-50"
             >
               <Icon name="send" />
             </button>

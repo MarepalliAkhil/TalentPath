@@ -578,5 +578,289 @@
       ],
       "skipped": []
     }
+  },
+  "hero": {
+    "climber-reach": {
+      "src": "/hero/climber-reach.webp",
+      "width": 1024,
+      "height": 1024,
+      "variants": [
+        {
+          "w": 256,
+          "src": "/hero/generated/climber-reach-256.webp"
+        },
+        {
+          "w": 512,
+          "src": "/hero/generated/climber-reach-512.webp"
+        },
+        {
+          "w": 768,
+          "src": "/hero/generated/climber-reach-768.webp"
+        },
+        {
+          "w": 1024,
+          "src": "/hero/generated/climber-reach-1024.webp"
+        }
+      ],
+      "skipped": [],
+      "alpha": true
+    },
+    "climber-summit": {
+      "src": "/hero/climber-summit.webp",
+      "width": 1024,
+      "height": 1024,
+      "variants": [
+        {
+          "w": 256,
+          "src": "/hero/generated/climber-summit-256.webp"
+        },
+        {
+          "w": 512,
+          "src": "/hero/generated/climber-summit-512.webp"
+        },
+        {
+          "w": 768,
+          "src": "/hero/generated/climber-summit-768.webp"
+        },
+        {
+          "w": 1024,
+          "src": "/hero/generated/climber-summit-1024.webp"
+        }
+      ],
+      "skipped": [],
+      "alpha": true
+    },
+    "climber-walk": {
+      "src": "/hero/climber-walk.webp",
+      "width": 1024,
+      "height": 1024,
+      "variants": [
+        {
+          "w": 256,
+          "src": "/hero/generated/climber-walk-256.webp"
+        },
+        {
+          "w": 512,
+          "src": "/hero/generated/climber-walk-512.webp"
+        },
+        {
+          "w": 768,
+          "src": "/hero/generated/climber-walk-768.webp"
+        },
+        {
+          "w": 1024,
+          "src": "/hero/generated/climber-walk-1024.webp"
+        }
+      ],
+      "skipped": [],
+      "alpha": true
+    },
+    "hero-full": {
+      "src": "/hero/hero-full.webp",
+      "width": 1376,
+      "height": 768,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/hero/generated/hero-full-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/hero/generated/hero-full-1080.webp"
+        },
+        {
+          "w": 1376,
+          "src": "/hero/generated/hero-full-1376.webp"
+        }
+      ],
+      "skipped": [
+        1600,
+        2400
+      ]
+    },
+    "hero-mountain": {
+      "src": "/hero/hero-mountain.webp",
+      "width": 1024,
+      "height": 1024,
+      "variants": [
+        {
+          "w": 256,
+          "src": "/hero/generated/hero-mountain-256.webp"
+        },
+        {
+          "w": 512,
+          "src": "/hero/generated/hero-mountain-512.webp"
+        },
+        {
+          "w": 768,
+          "src": "/hero/generated/hero-mountain-768.webp"
+        },
+        {
+          "w": 1024,
+          "src": "/hero/generated/hero-mountain-1024.webp"
+        }
+      ],
+      "skipped": [],
+      "alpha": true
+    },
+    "hero-sky-mobile": {
+      "src": "/hero/hero-sky-mobile.webp",
+      "width": 768,
+      "height": 1376,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/hero/generated/hero-sky-mobile-640.webp"
+        },
+        {
+          "w": 768,
+          "src": "/hero/generated/hero-sky-mobile-768.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600,
+        2400
+      ]
+    },
+    "hero-sky": {
+      "src": "/hero/hero-sky.webp",
+      "width": 1376,
+      "height": 768,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/hero/generated/hero-sky-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/hero/generated/hero-sky-1080.webp"
+        },
+        {
+          "w": 1376,
+          "src": "/hero/generated/hero-sky-1376.webp"
+        }
+      ],
+      "skipped": [
+        1600,
+        2400
+      ]
+    }
+  },
+  "departments": {
+    "dept-data": {
+      "src": "/departments/dept-data.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-data-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-data-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-design": {
+      "src": "/departments/dept-design.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-design-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-design-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-engineering": {
+      "src": "/departments/dept-engineering.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-engineering-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-engineering-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-hr": {
+      "src": "/departments/dept-hr.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-hr-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-hr-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-sales": {
+      "src": "/departments/dept-sales.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-sales-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-sales-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-support": {
+      "src": "/departments/dept-support.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-support-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-support-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    }
   }
 }

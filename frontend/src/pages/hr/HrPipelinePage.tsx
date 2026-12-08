@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { OfferBadge } from '@/components/OfferBadge';
+import { StepPath } from '@/components/RoleSections';
 import { EmptyState, ErrorNote, PageHeader, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -61,6 +62,16 @@ export function HrPipelinePage() {
                     {row.job.title}
                     {row.company ? ` · ${row.company}` : ''} · since {formatDate(row.since)}
                   </p>
+                  {row.documents && row.documents.total > 0 && (
+                    <div className="mt-2 max-w-sm">
+                      <StepPath
+                        total={row.documents.total}
+                        done={row.documents.resolved}
+                        review={row.documents.counts.submitted ?? 0}
+                        label="Joining documents"
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   {row.hr_round?.starts_at && <span className="text-ink-soft">HR round {ist(row.hr_round.starts_at)}</span>}

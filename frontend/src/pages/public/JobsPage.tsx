@@ -2,13 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { JobCard } from '@/components/JobCard';
+import { DepartmentStrips, PathCarousel, TopRoles } from '@/components/JobsSections';
+import { categoryFor } from '@/lib/jobsData';
 import { Button, EmptyState, ErrorNote, Pager, SelectField, TextField } from '@/components/ui';
 import { api, qs } from '@/lib/api';
-import { brand } from '@/lib/brand';
+import { assistant, brand } from '@/lib/brand';
 import { useSeo } from '@/lib/hooks';
 import type { Department, Location, Paginated, PublicJob, Skill } from '@/lib/types';
 
-const FILTERS = ['q', 'department', 'location', 'work_mode', 'skill'] as const;
+const FILTERS = ['q', 'department', 'location', 'work_mode', 'skill', 'employment_type', 'level'] as const;
 const SEO = {
   title: `Open jobs | ${brand.name}`,
   description: `Browse open roles at ${brand.employerName} by department, location, work mode and skill.`,
@@ -48,10 +50,16 @@ export function JobsPage() {
   };
 
   const count = jobs.data?.count ?? 0;
+  const category = categoryFor(params);
   return (
     <>
       <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Open roles</h1>
       <p className="mt-1 text-muted">Filter by what matters to you. Skill search understands common short forms like “JS” or “k8s”.</p>
+      {params.get('with') === 'hira' && (
+        <p className="glass-subtle mt-4 rounded-xl px-4 py-3 text-sm text-ink">
+          Pick a role, then press <strong>Apply with {assistant.name}</strong> on its page: {assistant.name} asks one question at a time.
+        </p>
+      )}
 
       <form onSubmit={onSubmit} className="glass mt-6 grid gap-4 rounded-xl2 p-4 sm:grid-cols-2 lg:grid-cols-6" aria-label="Job filters">
         <div className="lg:col-span-2">
@@ -95,8 +103,10 @@ export function JobsPage() {
         </div>
       </form>
 
+      <PathCarousel active={category?.key} onPick={(c) => apply(category?.key === c.key ? {} : c.params)} />
+
       <p className="mt-6 text-sm font-medium text-ink-soft" role="status" aria-live="polite">
-        {jobs.isPending ? 'Searching…' : `${count} ${count === 1 ? 'role' : 'roles'} found`}
+        {jobs.isPending ? 'Searching…' : `${count} ${count === 1 ? 'role' : 'roles'} found${category ? ` in ${category.label}` : ''}`}
       </p>
       {jobs.isError && <ErrorNote onRetry={() => void jobs.refetch()}>We could not load jobs. Please try again.</ErrorNote>}
       {jobs.data && jobs.data.results.length === 0 && (
@@ -115,6 +125,8 @@ export function JobsPage() {
         hasPrevious={Boolean(jobs.data?.previous)}
         onChange={(p) => apply(current, p)}
       />
+      <TopRoles />
+      <DepartmentStrips />
     </>
   );
 }

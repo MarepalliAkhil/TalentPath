@@ -68,7 +68,7 @@ export function FitBreakdown({ fit }: { fit: Fit }) {
               </span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-ink/10" aria-hidden="true">
-              <div className="h-1.5 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              <div className="h-1.5 rounded-full bg-lime ring-1 ring-midnight/20" style={{ width: `${pct}%` }} />
             </div>
           </li>
         );

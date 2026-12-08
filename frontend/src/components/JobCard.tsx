@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { formatDate } from '@/lib/format';
 import type { PublicJob } from '@/lib/types';
 import { Icon } from './Icon';
+import { ShortlistToggle } from './Shortlist';
 import { Chip } from './ui';
 
 /** Up to two initials of the company (or the department) for the card's badge. */
@@ -14,7 +15,16 @@ function initials(name: string) {
     .join('');
 }
 
-export function JobCard({ job, headingLevel = 'h2' }: { job: PublicJob; headingLevel?: 'h2' | 'h3' }) {
+export function JobCard({
+  job,
+  headingLevel = 'h2',
+  shortlist = true,
+}: {
+  job: PublicJob;
+  headingLevel?: 'h2' | 'h3';
+  /** The + button that adds the job to "Your shortlist" (UI Part 2). */
+  shortlist?: boolean;
+}) {
   const Heading = headingLevel;
   const badge = initials(job.company?.name ?? job.department.name);
   return (
@@ -22,7 +32,7 @@ export function JobCard({ job, headingLevel = 'h2' }: { job: PublicJob; headingL
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B3F9E] to-[#0B6E78] font-display text-sm font-bold text-snow shadow-card"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B3048] to-[#0E5270] font-display text-sm font-bold text-snow shadow-card ring-2 ring-lime/70"
         >
           {badge}
         </span>
@@ -31,6 +41,11 @@ export function JobCard({ job, headingLevel = 'h2' }: { job: PublicJob; headingL
           <span aria-hidden="true">·</span>
           <span>{job.level}</span>
         </div>
+        {shortlist && (
+          <div className="-mr-1 -mt-1 ml-auto">
+            <ShortlistToggle job={job} />
+          </div>
+        )}
       </div>
       <Heading className="mt-2 font-display text-lg font-semibold text-ink">
         <Link to={`/jobs/${job.slug}`} className="after:absolute after:inset-0 after:rounded-xl2 focus:outline-none">

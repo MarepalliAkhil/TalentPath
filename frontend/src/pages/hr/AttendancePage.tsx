@@ -17,6 +17,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
 import { day, monthLabel, shiftMonth, thisMonth, todayIso, type AttendanceDay, type AttendanceMe, type AttendanceTeam } from '@/lib/hr';
+import { TeamPresence } from '@/components/RoleSections';
 import { errorText } from '@/lib/pipeline';
 
 const STATUS_LABEL: Record<AttendanceDay['status'], string> = {
@@ -238,6 +239,7 @@ export function AttendancePage() {
       <>
         <PageHeader title="Attendance" />
         {missing ? <EmptyState title="No employee record yet" /> : <ErrorNote>We could not load attendance.</ErrorNote>}
+        {user?.role === 'hr' && <TeamPresence month={month} />}
         {user?.role === 'hr' && <TeamSummary month={month} />}
       </>
     );
@@ -340,6 +342,7 @@ export function AttendancePage() {
           </tbody>
         </table>
       </div>
+      <TeamPresence month={month} />
       <TeamSummary month={month} />
     </>
   );

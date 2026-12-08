@@ -185,7 +185,7 @@ export function Confetti({ pieces = 28 }: { pieces?: number }) {
           x: Math.cos(angle) * reach,
           y: Math.sin(angle) * reach * 0.7 - 60,
           rotate: (i * 47) % 360,
-          color: ['#5ECDD6', '#FFB38A', '#A5B4FC', '#86EFAC', '#FDE68A'][i % 5],
+          color: ['#B9F12F', '#D4F77A', '#B9F12F', '#F2F0E9', '#0E5270'][i % 5], // mostly lime (Prompt 13)
         };
       }),
     [pieces],

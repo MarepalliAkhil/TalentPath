@@ -26,10 +26,10 @@ function Progress({ step }: { step: number }) {
       <p className="mb-2 text-sm font-semibold text-ink">
         Step {step + 1} of {STEPS.length}: {STEPS[step]}
       </p>
-      <div className="h-2 overflow-hidden rounded-full bg-canvas-deep" aria-hidden="true">
+      <div className="h-2 overflow-hidden rounded-full bg-ink/10 ring-1 ring-midnight/15" aria-hidden="true">
         {/* Fills with a transform (no layout animation). */}
         <div
-          className="h-full w-full origin-left rounded-full bg-gradient-to-r from-primary to-indigo transition-transform duration-300 ease-out"
+          className="h-full w-full origin-left rounded-full bg-lime transition-transform duration-300 ease-out"
           style={{ transform: `scaleX(${(step + 1) / STEPS.length})` }}
         />
       </div>
@@ -39,7 +39,7 @@ function Progress({ step }: { step: number }) {
             key={label}
             aria-current={i === step ? 'step' : undefined}
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
-              i === step ? 'bg-primary-soft font-semibold text-primary-strong' : i < step ? 'text-ink-soft' : ''
+              i === step ? 'glass-pill font-semibold text-ink shadow-card' : i < step ? 'text-ink-soft' : ''
             }`}
           >
             {i < step && <Icon name="check" className="h-3.5 w-3.5 text-success" />}

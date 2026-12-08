@@ -42,7 +42,7 @@ export function ProgressBar({ percent, label }: { percent: number; label: string
         aria-valuenow={percent}
         className="mt-1 h-2.5 overflow-hidden rounded-full bg-canvas-deep"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-lime ring-1 ring-midnight/20" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );

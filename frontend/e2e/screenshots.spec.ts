@@ -13,6 +13,11 @@ const SIZES = [
 
 test.use({ reducedMotion: 'no-preference' });
 
+// UI Part 2: the logo intro plays once per browser session; the pictures skip it with its session flag.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem('tp-intro-seen', '1'));
+});
+
 for (const [who, paths] of Object.entries(PAGES)) {
   test(`screenshots: ${who}`, async ({ page }, testInfo) => {
     test.skip(!process.env.SCREENSHOTS, 'Only with SCREENSHOTS=1');
@@ -37,3 +42,137 @@ for (const [who, paths] of Object.entries(PAGES)) {
     }
   });
 }
+
+/*
+ * Prompt 13: the climbing hero on desktop and on a phone (after the climb, about 6 s), the HIRA chat open,
+ * and Apply with HIRA, light and dark.
+ */
+test('screenshots: hero, HIRA chat and Apply with HIRA', async ({ page }, testInfo) => {
+  test.skip(!process.env.SCREENSHOTS, 'Only with SCREENSHOTS=1');
+  test.skip(testInfo.project.name !== 'desktop', 'Sets its own sizes; runs once');
+  test.setTimeout(300_000);
+  const sizes = [...SIZES, { name: 'small', width: 320, height: 640 }, { name: 'wide', width: 1920, height: 1080 }];
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const size of sizes) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/');
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(7000); // the climb takes about 6 seconds
+      await page.screenshot({ path: `screenshots/hero/home-${size.name}-${scheme}.png`, fullPage: false });
+      await page.screenshot({ path: `screenshots/hero/home-${size.name}-${scheme}-full.png`, fullPage: true });
+    }
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Ask HIRA' }).click();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `screenshots/hira/ask-hira-desktop-${scheme}.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/jobs');
+    const first = page.getByRole('article').first().getByRole('link').first();
+    await first.click();
+    await page
+      .getByRole('link', { name: /Apply with HIRA/ })
+      .first()
+      .click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `screenshots/hira/apply-with-hira-phone-${scheme}.png` });
+  }
+  await signIn(page, 'candidate@demo.example');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/jobs');
+    await page.getByRole('article').first().getByRole('link').first().click();
+    await page
+      .getByRole('link', { name: /Apply with HIRA/ })
+      .first()
+      .click();
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `screenshots/hira/apply-with-hira-candidate-${scheme}.png` });
+  }
+});
+
+/*
+ * UI Part 2: the signature sections. Home (ticker, featured role and skill chips, flip-book), jobs
+ * (shortlist tray and comparison, Find your path, Top roles, department strips), the profile hero, the
+ * recruiter's flipped pipeline card, the manager's team, the employee's payslip and the admin's health
+ * tiles, light and dark, phone and desktop.
+ */
+test('screenshots: UI Part 2 sections', async ({ page }, testInfo) => {
+  test.skip(!process.env.SCREENSHOTS, 'Only with SCREENSHOTS=1');
+  test.skip(testInfo.project.name !== 'desktop', 'Sets its own sizes; runs once');
+  test.setTimeout(600_000);
+  const shot = async (name: string, full = true) => {
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `screenshots/part2/${name}.png`, fullPage: full });
+  };
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/');
+      await page.waitForTimeout(6500);
+      await shot(`home-${size.name}-${scheme}`);
+      await page.goto('/jobs');
+      await page
+        .getByRole('button', { name: /^Add .* to your shortlist$/ })
+        .first()
+        .click();
+      await page
+        .getByRole('button', { name: /^Add .* to your shortlist$/ })
+        .first()
+        .click();
+      await shot(`jobs-${size.name}-${scheme}`);
+      await page.getByRole('button', { name: /^Shortlist/ }).click();
+      for (const box of await page.getByRole('checkbox', { name: /^Compare / }).all()) await box.check();
+      await page.getByRole('button', { name: /^Compare \(/ }).click();
+      await shot(`compare-${size.name}-${scheme}`, false);
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => window.localStorage.removeItem('tp-shortlist'));
+    }
+  }
+  const roles: [string, string[]][] = [
+    ['candidate@demo.example', ['/profile', '/candidate']],
+    ['recruiter@demo.example', ['/profile']],
+    ['manager@demo.example', ['/manager', '/attendance']],
+    ['employee@demo.example', ['/profile', '/hr/policies', '/payroll']],
+    ['hr@demo.example', ['/hr/pipeline', '/onboarding']],
+    ['admin@demo.example', ['/admin']],
+  ];
+  for (const [email, paths] of roles) {
+    await signIn(page, email);
+    const who = email.split('@')[0];
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const size of SIZES) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        for (const path of paths) {
+          await page.goto(path);
+          await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+          await shot(`${who}${path.replaceAll('/', '-')}-${size.name}-${scheme}`);
+        }
+        if (who === 'recruiter') {
+          await page.goto('/recruiter/jobs');
+          await page
+            .getByRole('link', { name: /Board|Pipeline/ })
+            .first()
+            .click()
+            .catch(() => undefined);
+          const why = page.getByRole('button', { name: /^Why this score/ }).first();
+          if (await why.count()) await why.click();
+          await shot(`recruiter-board-${size.name}-${scheme}`, false);
+        }
+        if (who === 'employee') {
+          const slip = page.getByRole('link', { name: /payslip/i }).first();
+          if (await slip.count()) {
+            await slip.click();
+            await shot(`employee-payslip-${size.name}-${scheme}`);
+          }
+        }
+      }
+    }
+    await page.context().clearCookies();
+  }
+});

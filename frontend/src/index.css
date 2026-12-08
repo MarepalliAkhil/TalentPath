@@ -15,23 +15,24 @@
 @layer base {
   :root {
     color-scheme: light;
-    /* White frosted glass (Prompt 7, docs/DESIGN.md). Light mode puts a light scrim over the photo, so
-       text straight on the photo is dark. Every value below keeps WCAG AA (4.5:1) even over a black photo
-       pixel: on-photo colours against white 75 % over black, glass text against the pane over that. */
-    --p-ink: 11 27 43;
-    --p-ink-soft: 37 56 75;
-    --p-muted: 37 56 75;
-    --p-primary: 8 79 87;
-    --p-primary-strong: 6 63 70;
-    --p-accent: 118 40 8;
-    --p-success: 18 80 47;
-    --p-danger: 138 26 18;
+    /* Prompt 13 palette (docs/DESIGN.md): Deep Midnight Teal #0B3048, Soft Pearl #F2F0E9, Neon Lime
+       #B9F12F. Light mode puts a soft pearl scrim over the photo, so text straight on the photo is midnight
+       teal. Every value keeps WCAG AA (4.5:1) even over a black photo pixel: on-photo colours against the
+       pearl scrim (74 %) over black, glass text against the pane over that. Lime is never text here. */
+    --p-ink: 11 48 72;
+    --p-ink-soft: 22 58 82;
+    --p-muted: 43 66 85;
+    --p-primary: 11 63 92;
+    --p-primary-strong: 11 48 72;
+    --p-accent: 122 42 6;
+    --p-success: 15 71 42;
+    --p-danger: 126 22 15;
     --p-warning: 92 59 0;
-    /* Glass: white at 60 / 68 / 74 % (subtle, standard, strong), a 60 % white rim, blur 20 px. */
-    --g-bg: 255 255 255;
-    --g-subtle: 0.6;
-    --g-standard: 0.68;
-    --g-strong: 0.74;
+    /* Glass: pearl-white at 55 / 62 / 72 % (subtle, standard, strong), a 60 % white rim, blur 20 px. */
+    --g-bg: 251 250 246;
+    --g-subtle: 0.55;
+    --g-standard: 0.62;
+    --g-strong: 0.72;
     --g-nested: 0.5;
     --g-hi: 255 255 255;
     --g-hi-alpha: 0.85;
@@ -39,21 +40,24 @@
     --g-border-alpha: 0.6;
     --g-blur: 20px;
     --g-radius: 20px;
-    --scrim: 244 247 250;
-    --scrim-alpha: 0.75;
-    /* What shows before the photo loads, and what a contrast checker measures glass against. */
-    --page-base: 230 236 242;
+    --scrim: 242 240 233;
+    --scrim-alpha: 0.74;
+    /* What shows before the photo loads, and what a contrast checker measures glass against: pearl. */
+    --page-base: 242 240 233;
+    /* The lime accent glow (buttons, reached milestones). */
+    --glow-lime: 185 241 47;
   }
   .dark {
     color-scheme: dark;
-    --t-ink: 230 237 245;
-    --t-ink-soft: 203 214 226;
-    --t-muted: 169 184 200;
-    --t-canvas: 11 18 32;
-    --t-canvas-deep: 24 34 54;
-    --t-primary: 94 205 214;
-    --t-primary-strong: 150 228 234;
-    --t-primary-soft: 16 62 70;
+    /* Dark mode: teal-tinted dark glass; lime may be text here (links, highlights). */
+    --t-ink: 234 241 244;
+    --t-ink-soft: 207 221 229;
+    --t-muted: 169 191 203;
+    --t-canvas: 6 24 36;
+    --t-canvas-deep: 12 40 58;
+    --t-primary: 185 241 47;
+    --t-primary-strong: 212 247 122;
+    --t-primary-soft: 28 58 40;
     --t-accent: 255 160 110;
     --t-accent-soft: 72 36 18;
     --t-success: 112 222 160;
@@ -62,30 +66,30 @@
     --t-danger-soft: 72 24 22;
     --t-warning: 245 202 104;
     --t-warning-soft: 64 48 10;
-    --t-white: 17 26 44;
+    --t-white: 10 38 56;
     --t-indigo: 129 140 248;
-    /* Text on a photo in dark mode: light, over the navy scrim. */
+    /* Text on a photo in dark mode: light, over the teal scrim. */
     --p-ink: 255 255 255;
     --p-ink-soft: 236 241 247;
     --p-muted: 214 223 233;
-    --p-primary: 150 228 234;
-    --p-primary-strong: 178 238 242;
-    --p-accent: 255 196 160;
+    --p-primary: 201 245 90;
+    --p-primary-strong: 220 250 150;
+    --p-accent: 255 205 176;
     --p-success: 160 232 190;
     --p-danger: 255 182 172;
     --p-warning: 250 218 140;
-    --g-bg: 15 23 42;
+    --g-bg: 8 36 53;
     --g-subtle: 0.5;
-    --g-standard: 0.58;
-    --g-strong: 0.72;
+    --g-standard: 0.6;
+    --g-strong: 0.74;
     --g-nested: 0.45;
-    --g-hi: 148 163 184;
-    --g-hi-alpha: 0.22;
-    --g-border: 148 163 184;
+    --g-hi: 148 180 196;
+    --g-hi-alpha: 0.2;
+    --g-border: 148 180 196;
     --g-border-alpha: 0.22;
-    --scrim: 8 14 28;
-    --scrim-alpha: 0.66;
-    --page-base: 11 18 32;
+    --scrim: 5 22 34;
+    --scrim-alpha: 0.7;
+    --page-base: 6 24 36;
   }
   html {
     -webkit-text-size-adjust: 100%;
@@ -171,6 +175,7 @@
     .bg-ink,
     .bg-ink-soft,
     .bg-primary,
+    .bg-lime,
     .bg-primary-strong,
     .bg-primary-soft,
     .bg-accent,
@@ -307,9 +312,9 @@
     overflow: hidden;
     /* Shown when a photo is missing or still loading. */
     background:
-      radial-gradient(60rem 40rem at 15% 10%, rgb(59 63 158 / 0.55), transparent 60%),
-      radial-gradient(50rem 36rem at 90% 90%, rgb(11 110 120 / 0.45), transparent 60%),
-      linear-gradient(160deg, #0b1220, #131c3a 55%, #0b1220);
+      radial-gradient(60rem 40rem at 15% 10%, rgb(14 82 112 / 0.6), transparent 60%),
+      radial-gradient(40rem 30rem at 88% 85%, rgb(185 241 47 / 0.18), transparent 60%),
+      linear-gradient(160deg, #061824, #0b3048 55%, #082435);
   }
   .backdrop img {
     position: absolute;
@@ -400,6 +405,246 @@
   }
 }
 
+/* ---------------------------------------------------------------- home hero (Prompt 13) */
+@layer components {
+  /* The sky's own fallback colour (missing files): a teal gradient, never a broken image. */
+  .hero-sky {
+    background: linear-gradient(180deg, #0b3048 0%, #1c4a5e 45%, #e9e3d6 100%);
+  }
+  /* A soft pearl scrim on the text side, so midnight text stays at AA on the busy sky. */
+  .hero-scrim {
+    background:
+      linear-gradient(90deg, rgb(var(--scrim) / 0.88) 0%, rgb(var(--scrim) / 0.72) 38%, rgb(var(--scrim) / 0) 62%),
+      linear-gradient(180deg, transparent 70%, rgb(var(--scrim) / 0.55) 100%);
+  }
+  @media (max-width: 767px) {
+    .hero-scrim {
+      background: linear-gradient(180deg, rgb(var(--scrim) / 0.86) 0%, rgb(var(--scrim) / 0.7) 55%, rgb(var(--scrim) / 0.35) 100%);
+    }
+  }
+  /* Clouds drawn with soft radial gradients: no file and no animation. */
+  .hero-clouds {
+    background:
+      radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.55) 55%, transparent) 8% 70% / 34% 70% no-repeat,
+      radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.4) 60%, transparent) 38% 85% / 40% 80% no-repeat,
+      radial-gradient(closest-side, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.5) 55%, transparent) 72% 78% / 36% 75% no-repeat,
+      radial-gradient(closest-side, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.35) 60%, transparent) 96% 60% / 30% 70% no-repeat;
+  }
+  .hero-clouds-back {
+    opacity: 0.55;
+  }
+  .dark .hero-clouds-back {
+    opacity: 0.25;
+  }
+  .hero-clouds-front {
+    opacity: 0.92;
+  }
+  .dark .hero-clouds-front {
+    opacity: 0.6;
+  }
+  /* Milestone markers: glass circles; reached ones glow lime with midnight numbers. */
+  .milestone {
+    @apply relative inline-flex items-center justify-center rounded-full font-display font-bold text-midnight shadow-glass transition-[transform,box-shadow,background-color] duration-300;
+    background-color: rgb(255 255 255 / 0.85);
+    border: 2px solid rgb(11 48 72 / 0.55);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    text-shadow: none;
+  }
+  .milestone:hover,
+  .milestone:focus-visible {
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+  .milestone.is-lit {
+    @apply bg-lime shadow-glow-lime;
+    border-color: rgb(11 48 72 / 0.85);
+  }
+  .milestone-ring {
+    @apply pointer-events-none absolute inset-[-6px] animate-ring rounded-full;
+    border: 2px solid rgb(185 241 47 / 0.8);
+  }
+  /* "How it works": a lime line joining the steps (horizontal on desktop, vertical on phones). */
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 1.5rem;
+    top: 1.5rem;
+    bottom: 1.5rem;
+    width: 3px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgb(185 241 47), rgb(14 82 112));
+  }
+  @media (min-width: 1024px) {
+    .timeline::before {
+      left: 6%;
+      right: 6%;
+      top: 1.5rem;
+      bottom: auto;
+      width: auto;
+      height: 3px;
+      background: linear-gradient(90deg, rgb(185 241 47), rgb(14 82 112));
+    }
+  }
+  /* A lime highlighter behind words (the text stays midnight teal: lime is never text on pearl). */
+  /* The floating round HIRA button: white glass with a lime rim. */
+  .hira-launcher {
+    background-color: rgb(var(--g-hi) / var(--g-hi-alpha));
+    border: 2px solid rgb(185 241 47 / 0.9);
+    -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
+    backdrop-filter: blur(var(--g-blur)) saturate(180%);
+  }
+  .solid .hira-launcher {
+    background-color: rgb(var(--g-bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lime-mark {
+    @apply rounded-md px-1 text-midnight;
+    background: linear-gradient(180deg, transparent 8%, rgb(185 241 47) 8%, rgb(185 241 47) 92%, transparent 92%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    text-shadow: none;
+  }
+}
+
+/* ---------------------------------------------------------------- UI Part 2: signature motion */
+@layer components {
+  /* Marquees (ticker, outlined dividers): two copies side by side slide left forever; hover, the page's
+     "Pause moving text" switch and "Reduce motion" stop them. Transform only. */
+  .marquee {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  }
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marquee var(--marquee-duration, 60s) linear infinite;
+    will-change: transform;
+  }
+  .marquee:hover .marquee-track,
+  .marquee:focus-within .marquee-track,
+  .motion-paused .marquee-track {
+    animation-play-state: paused;
+  }
+  /* Large outlined words between home sections (decorative). */
+  .outline-text {
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgb(var(--c-ink) / 0.32);
+  }
+  /* Skill chips around the mountain and on the profile card: glass pills that bob gently. */
+  .skill-chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold text-ink shadow-glass;
+    background-color: rgb(var(--g-hi) / 0.82);
+    border: 1px solid rgb(var(--g-border) / 0.8);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    text-shadow: none;
+  }
+  .dark .skill-chip {
+    background-color: rgb(8 36 53 / 0.82);
+  }
+  .solid .skill-chip {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(var(--g-bg));
+  }
+  .chip-pointer {
+    stroke: rgb(var(--c-ink) / 0.45);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    fill: none;
+  }
+  /* Flip-book: pages are paper-white glass; the turning leaf rotates around the spine. */
+  .book {
+    perspective: 1800px;
+  }
+  .book-page {
+    @apply rounded-xl2 p-5 sm:p-7;
+    background: linear-gradient(90deg, rgb(11 48 72 / 0.08), transparent 6%), rgb(var(--g-bg) / 0.9);
+    border: 1px solid rgb(var(--g-border) / 0.7);
+    box-shadow: 0 18px 40px -18px rgb(6 24 36 / 0.45);
+  }
+  .book-leaf {
+    backface-visibility: hidden;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  /* A card that flips to show its back (pipeline score explanation). */
+  .flip {
+    perspective: 1200px;
+    display: grid;
+  }
+  .flip > .flip-inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .flip.is-flipped > .flip-inner {
+    transform: rotateY(180deg);
+  }
+  .flip-face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .flip-back {
+    transform: rotateY(180deg);
+  }
+  /* Presence dots (team cards) and the attendance heatmap. */
+  .presence-dot {
+    @apply inline-block h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/80;
+  }
+  /* Receipt (payslip): a torn bottom edge. */
+  .receipt {
+    @apply relative rounded-t-xl2 px-5 pb-8 pt-5;
+    background: rgb(var(--g-bg) / 0.95);
+    border: 1px solid rgb(var(--g-border) / 0.7);
+    border-bottom: 0;
+    -webkit-mask-image: linear-gradient(#000, #000), radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px);
+    -webkit-mask-size:
+      100% calc(100% - 8px),
+      16px 100%;
+    -webkit-mask-position: top, bottom;
+    -webkit-mask-repeat: no-repeat, repeat-x;
+    mask-image: linear-gradient(#000, #000), radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px);
+    mask-size:
+      100% calc(100% - 8px),
+      16px 100%;
+    mask-position: top, bottom;
+    mask-repeat: no-repeat, repeat-x;
+  }
+  /* The logo intro: a midnight curtain with the logo and HIRA's sparkle. */
+  .intro-curtain {
+    background: radial-gradient(circle at 50% 45%, rgb(14 82 112 / 0.9), transparent 60%), #0b3048;
+  }
+}
+
+/* Heatmap squares fill in column by column (scale and fade), once, when the heatmap is first seen. */
+.heat-cell {
+  animation: heat-in 0.35s ease-out both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+@keyframes heat-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* ---------------------------------------------------------------- fallbacks */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass,
@@ -447,6 +692,17 @@
 .still .press:active {
   transform: none;
 }
+.still .milestone-ring {
+  display: none;
+}
+/* Marquees stand still (no loop) and cards turn without movement. */
+.still .marquee-track,
+.still .heat-cell {
+  animation: none !important;
+}
+.still .flip > .flip-inner {
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -463,5 +719,9 @@
   .path-line {
     stroke-dashoffset: 0;
     animation: none;
+  }
+  .marquee-track,
+  .heat-cell {
+    animation: none !important;
   }
 }

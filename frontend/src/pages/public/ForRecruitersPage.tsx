@@ -215,8 +215,9 @@ export function ForRecruitersPage() {
           </p>
           <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="The flow, step by step">
             {FLOW.map(([title, text], i) => (
-              <li key={title} className="glass flex gap-3 rounded-xl2 p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white" aria-hidden="true">
+              // "Shortlist" is where the home page's "Explainable matching" link lands.
+              <li key={title} id={title === 'Shortlist' ? 'matching' : undefined} className="glass flex scroll-mt-24 gap-3 rounded-xl2 p-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-semibold text-midnight" aria-hidden="true">
                   {i + 1}
                 </span>
                 <span>
@@ -262,7 +263,9 @@ export function ForRecruitersPage() {
               </li>
             ))}
           </ul>
-          <h3 className="mt-6 font-semibold text-ink">Where people decide</h3>
+          <h3 id="fair-screening" className="mt-6 scroll-mt-24 font-semibold text-ink">
+            Where people decide
+          </h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
             {HUMAN_STEPS.map((step) => (
               <li key={step}>{step}</li>

@@ -70,7 +70,7 @@ export function TeamCalendarPage() {
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${view === v ? 'bg-primary text-white' : 'text-ink-soft'}`}
+                className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${view === v ? 'bg-lime text-midnight' : 'text-ink-soft'}`}
               >
                 {v === 'team' ? 'My team' : 'My reports'}
               </button>

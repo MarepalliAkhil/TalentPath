@@ -37,7 +37,7 @@ function SectionBars({ sections }: { sections: AssignmentAnalysis['sections'] })
             </span>
           </div>
           <div className="mt-1 h-2 rounded-full bg-ink/10" aria-hidden="true">
-            <div className="h-2 rounded-full bg-primary" style={{ width: `${Math.min(100, s.percent)}%` }} />
+            <div className="h-2 rounded-full bg-lime ring-1 ring-midnight/20" style={{ width: `${Math.min(100, s.percent)}%` }} />
           </div>
         </li>
       ))}

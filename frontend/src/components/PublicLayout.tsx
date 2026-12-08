@@ -1,21 +1,25 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
-import { brand } from '@/lib/brand';
+import { assistant, brand } from '@/lib/brand';
 import { backgroundFor } from '@/lib/images';
 import { AskHira } from './AskHira';
-import { Backdrop } from './Backdrop';
+import { useBackground } from './Backdrop';
 import { BrandMark } from './BrandMark';
+import { Icon } from './Icon';
+import { Reveal } from './motion';
+import { ShortlistTray } from './Shortlist';
 import { PageTransition } from './motion';
 import { buttonClass } from './ui';
 
 export function PublicLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const background = backgroundFor(pathname, 'bg-home');
+  useBackground(backgroundFor(pathname, 'bg-home'));
+  const home = pathname === '/';
+  const auth = /^\/(login|register|forgot-password|reset-password)/.test(pathname);
+  const visitorOrCandidate = !user || user.role === 'candidate';
   return (
     <div className="aurora flex min-h-dvh flex-col">
-      {/* The home page crossfades slowly to two more photos as it scrolls. */}
-      <Backdrop name={background} crossfade={pathname === '/' ? ['bg-recruiters', 'bg-onboarding'] : []} />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -58,11 +62,45 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="on-photo mx-auto w-full max-w-6xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:py-12">
+      {/* The home page draws its own full-bleed hero (under the floating header), so it gets no frame. */}
+      <main
+        id="main"
+        tabIndex={-1}
+        className={`on-photo w-full flex-1 focus:outline-none ${home ? '' : 'mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12'}`}
+      >
         <PageTransition id={pathname}>
           <Outlet />
         </PageTransition>
       </main>
+      {!auth && (
+        <Reveal as="section" className="mx-auto mb-6 mt-4 w-full max-w-6xl px-4 sm:px-6">
+          <div
+            aria-labelledby="footer-cta-heading"
+            role="region"
+            className="glass-strong relative overflow-hidden rounded-xl2 px-6 py-10 sm:px-10 sm:py-12"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime/30 blur-3xl"
+            />
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-strong">{brand.employerName} careers</p>
+            <h2 id="footer-cta-heading" className="mt-2 max-w-xl font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+              Your next step starts here
+            </h2>
+            <p className="mt-2 max-w-xl text-ink-soft">
+              Browse open roles, or let {assistant.name} walk you through an application one question at a time.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/jobs" className={buttonClass('primary', 'min-h-12 px-5 text-base')}>
+                Explore jobs <Icon name="arrow" className="h-4 w-4" />
+              </Link>
+              <Link to="/jobs?with=hira" className={buttonClass('secondary', 'min-h-12 px-5 text-base')}>
+                Apply with {assistant.name}
+              </Link>
+            </div>
+          </div>
+        </Reveal>
+      )}
       <footer className="glass-panel mx-3 mb-3">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
           <p>
@@ -82,7 +120,8 @@ export function PublicLayout() {
           </nav>
         </div>
       </footer>
-      {(!user || user.role === 'candidate') && <AskHira />}
+      {visitorOrCandidate && !auth && <ShortlistTray always={pathname.startsWith('/jobs')} />}
+      {visitorOrCandidate && <AskHira />}
     </div>
   );
 }

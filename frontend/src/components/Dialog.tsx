@@ -12,12 +12,15 @@ export function Dialog({
   children,
   variant = 'center',
   description,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   variant?: 'center' | 'drawer';
   description?: string;
+  /** A wider centred panel (side-by-side comparisons). */
+  wide?: boolean;
 }) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -50,7 +53,11 @@ export function Dialog({
       <ModalBackdrop onClick={onClose} />
       <ModalPanel
         from={drawer ? 'right' : 'center'}
-        className={drawer ? 'absolute inset-y-0 right-0 w-full max-w-2xl' : 'relative mx-auto mt-[8vh] w-[calc(100%-2rem)] max-w-lg'}
+        className={
+          drawer
+            ? 'absolute inset-y-0 right-0 w-full max-w-2xl'
+            : `relative mx-auto mt-[8vh] w-[calc(100%-2rem)] ${wide ? 'max-w-4xl' : 'max-w-lg'}`
+        }
       >
         <div
           ref={panel}

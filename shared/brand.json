@@ -15,21 +15,30 @@
     "linkedin": "https://www.linkedin.com/in/akhil-marepalli-56694532b"
   },
   "colors": {
-    "ink": "#0B1B2B",
-    "inkSoft": "#25384B",
-    "muted": "#4A5B6C",
-    "canvas": "#F3F7FA",
-    "canvasDeep": "#E2ECF3",
-    "primary": "#0B6E78",
-    "primaryStrong": "#084F57",
-    "primarySoft": "#D5EEF0",
-    "accent": "#B8400A",
+    "ink": "#0B3048",
+    "inkSoft": "#1F4560",
+    "muted": "#45596A",
+    "canvas": "#F2F0E9",
+    "canvasDeep": "#E4E1D5",
+    "primary": "#0E5270",
+    "primaryStrong": "#0B3048",
+    "primarySoft": "#E8F7C4",
+    "accent": "#A83A08",
     "accentSoft": "#FFE6D5",
     "success": "#1B6B41",
     "successSoft": "#DAF3E4",
     "danger": "#B42318",
     "dangerSoft": "#FDE4E1",
     "warning": "#7A4F00",
-    "warningSoft": "#FFF1CC"
+    "warningSoft": "#FFF1CC",
+    "midnight": "#0B3048",
+    "pearl": "#F2F0E9",
+    "lime": "#B9F12F"
+  },
+  "palette": {
+    "note": "Prompt 13 brand palette (docs/DESIGN.md). Lime is never text on pearl or white; lime buttons carry midnight-teal text.",
+    "midnightTeal": "#0B3048",
+    "softPearl": "#F2F0E9",
+    "neonLime": "#B9F12F"
   }
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApplicationDrawer } from '@/components/ApplicationDrawer';
+import { FanStack } from '@/components/FanStack';
 import { CandidateName, FitBadge, ReasonChips } from '@/components/fit';
 import { Icon } from '@/components/Icon';
 import { STAGE_LABELS } from '@/lib/pipeline';
@@ -85,6 +86,10 @@ export function JobApplicationsPage() {
   if (apps.isError || !apps.data) return <ErrorNote>We could not load candidates for this job.</ErrorNote>;
   const { job } = apps.data;
   const offset = (page - 1) * 20;
+  const top = apps.data.results
+    .filter((a) => a.fit)
+    .sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0))
+    .slice(0, 5);
 
   return (
     <>
@@ -138,6 +143,47 @@ export function JobApplicationsPage() {
         {apps.data.count} {apps.data.count === 1 ? 'candidate' : 'candidates'}
       </p>
       {apps.data.results.length === 0 && <EmptyState title="No candidates match these filters" />}
+      {page === 1 && top.length > 1 && (
+        <section aria-labelledby="top-candidates-heading" className="mb-8">
+          <h2 id="top-candidates-heading" className="font-display text-xl font-semibold text-ink">
+            Top candidates
+          </h2>
+          <p className="mb-4 text-sm text-ink-soft">
+            The highest fit scores in this view.{job.blind_screening ? ' Codes, not names, while blind screening applies.' : ''}
+          </p>
+          <FanStack
+            items={top}
+            label="Top candidates"
+            itemLabel="candidate"
+            height="h-[15rem]"
+            getKey={(a) => a.id}
+            renderCard={(app, i) => (
+              <article className="glass-strong flex h-full flex-col rounded-xl2 p-5 shadow-lift">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-display text-4xl font-bold leading-none text-ink/25" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <FitBadge fit={app.fit} />
+                </div>
+                <h3 className="mt-2 font-display text-lg font-semibold text-ink">
+                  <CandidateName app={app} />
+                </h3>
+                <p className="text-xs text-muted">
+                  {app.status_label} · applied {formatDate(app.created_at)}
+                </p>
+                {app.fit && (
+                  <div className="mt-2">
+                    <ReasonChips chips={app.fit.explanation.chips} limit={3} />
+                  </div>
+                )}
+                <Button variant="secondary" className="mt-auto self-start" onClick={() => setOpenId(app.id)}>
+                  Open details<span className="sr-only"> for {app.blind ? app.candidate.code : app.candidate.full_name}</span>
+                </Button>
+              </article>
+            )}
+          />
+        </section>
+      )}
       <ol className="flex flex-col gap-3">
         {apps.data.results.map((app, index) => (
           <li key={app.id} className="glass rounded-xl2 p-4">

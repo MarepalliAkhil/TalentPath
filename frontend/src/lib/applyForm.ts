@@ -123,7 +123,7 @@ export function flattenErrors(data: unknown, prefix = ''): Record<string, string
 export function stepErrors(step: number, f: FormState, ctx: ApplyContext, file: File | null): Record<string, string> {
   const e: Record<string, string> = {};
   for (const field of APPLY_SCHEMA.fields) {
-    if (field.step !== step || !field.required) continue;
+    if (field.step !== step || field.required === false) continue;
     if (field.only_if && Object.entries(field.only_if).some(([k, want]) => valueAt(f, k) !== want)) continue;
     if (field.key === 'answers.*') {
       for (const q of ctx.job.screening_questions) {

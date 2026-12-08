@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -13,7 +13,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { ApplicationDrawer } from '@/components/ApplicationDrawer';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { CandidateName, FitBadge } from '@/components/fit';
+import { CandidateName, FitBadge, FitBreakdown, ReasonChips } from '@/components/fit';
+import { FlipCard } from '@/components/RoleSections';
 import { Icon } from '@/components/Icon';
 import { MoveTo, RejectDialog } from '@/components/pipeline';
 import { errorText, STAGE_LABELS, useMoveMutation } from '@/lib/pipeline';
@@ -50,13 +51,16 @@ function Card({
   });
   const who = app.blind || !app.candidate.full_name ? app.candidate.code : app.candidate.full_name;
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
-  return (
-    <li
-      ref={setNodeRef}
-      style={style}
-      data-testid={`card-${app.id}`}
-      className={`glass-strong rounded-xl p-3 transition-[transform,box-shadow] duration-150 ${isDragging ? 'z-10 scale-[1.02] opacity-90 shadow-lift' : 'hover:-translate-y-0.5 hover:shadow-lift'}`}
-    >
+  const [flipped, setFlipped] = useState(false);
+  const openBtn = useRef<HTMLButtonElement>(null);
+  const backBtn = useRef<HTMLButtonElement>(null);
+  const turn = (to: boolean) => {
+    setFlipped(to);
+    // Focus follows the card: the back's button, or the button that turned it.
+    window.requestAnimationFrame(() => (to ? backBtn.current : openBtn.current)?.focus());
+  };
+  const front = (
+    <div className="glass-strong h-full rounded-xl p-3">
       <div className="flex items-start gap-2">
         {draggable && (
           <button
@@ -92,7 +96,57 @@ function Card({
         <Button variant="ghost" className="min-h-9 justify-start px-2" onClick={onOpen}>
           Details and notes<span className="sr-only"> for {who}</span>
         </Button>
+        {app.fit && (
+          <button
+            ref={openBtn}
+            type="button"
+            onClick={() => turn(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-semibold text-primary-strong hover:bg-ink/5"
+          >
+            <Icon name="sparkle" className="h-4 w-4" /> Why this score<span className="sr-only"> for {who}</span>
+          </button>
+        )}
       </div>
+    </div>
+  );
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      data-testid={`card-${app.id}`}
+      className={`rounded-xl transition-[transform,box-shadow] duration-150 ${isDragging ? 'z-10 scale-[1.02] opacity-90 shadow-lift' : 'hover:-translate-y-0.5 hover:shadow-lift'}`}
+    >
+      {app.fit ? (
+        <FlipCard
+          flipped={flipped}
+          front={front}
+          back={
+            <div className="h-full rounded-xl bg-midnight p-3 text-[#F2F0E9]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[#FFFFFF]">
+                  {app.fit.score} · {app.fit.band_label}
+                </p>
+                <button
+                  ref={backBtn}
+                  type="button"
+                  onClick={() => turn(false)}
+                  className="min-h-9 rounded-lg px-2 text-xs font-semibold text-lime underline hover:bg-[#FFFFFF]/10"
+                >
+                  Back to the card<span className="sr-only"> for {who}</span>
+                </button>
+              </div>
+              <div className="mt-2 rounded-lg bg-white p-2 text-ink">
+                <ReasonChips chips={app.fit.explanation.chips} limit={4} />
+                <div className="mt-2">
+                  <FitBreakdown fit={app.fit} />
+                </div>
+              </div>
+            </div>
+          }
+        />
+      ) : (
+        front
+      )}
     </li>
   );
 }

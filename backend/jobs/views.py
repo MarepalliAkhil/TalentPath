@@ -9,9 +9,9 @@ from core.utils import paginate
 from core.views import PolicyAPIView
 from org.taxonomy import resolve_skill
 
-from .models import Job, JobStatus, WorkMode
+from .models import EmploymentType, Job, JobStatus, WorkMode
 from .serializers import JobWriteSerializer, public_job_dict, staff_job_dict
-from .services import change_status, editable_jobs, unique_job_slug, visible_jobs
+from .services import change_status, editable_jobs, public_stats, unique_job_slug, visible_jobs
 
 
 def _public_qs():
@@ -42,6 +42,14 @@ class CareerJobListView(PolicyAPIView):
             if p["work_mode"] not in WorkMode.values:
                 return Response({"work_mode": "Unknown work mode."}, status=400)
             qs = qs.filter(work_mode=p["work_mode"])
+        # UI Part 2 (D-156): read-only filters for the "Find your path" categories on the jobs page.
+        if p.get("employment_type"):
+            if p["employment_type"] not in EmploymentType.values:
+                return Response({"employment_type": "Unknown employment type."}, status=400)
+            qs = qs.filter(employment_type=p["employment_type"])
+        if p.get("level"):
+            names = [n.strip() for n in p["level"].split(",") if n.strip()][:6]
+            qs = qs.filter(level__name__in=names)
         if p.get("skill"):
             skill = resolve_skill(p["skill"])
             if skill is None:
@@ -49,6 +57,16 @@ class CareerJobListView(PolicyAPIView):
             else:
                 qs = qs.filter(Q(required_skills=skill) | Q(nice_to_have_skills=skill)).distinct()
         return paginate(self, request, qs, public_job_dict)
+
+
+class CareerStatsView(PolicyAPIView):
+    """GET /api/public/stats (UI Part 2, D-156): live numbers for the home page ticker and the department
+    strips. Counts only, read only, the same public jobs as the career site; no names or pay."""
+
+    policy_action = "careers.stats"
+
+    def get(self, request):
+        return Response(public_stats())
 
 
 class CareerJobDetailView(PolicyAPIView):

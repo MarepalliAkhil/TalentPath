@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { TeamPresence } from '@/components/RoleSections';
+import { thisMonth } from '@/lib/hr';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { EmptyState, ErrorNote, PageHeader, PageLoader, StatTile, StatusBadge, buttonClass } from '@/components/ui';
@@ -46,6 +48,7 @@ export function StaffOverview({ role }: { role: keyof typeof TITLES }) {
           <StatTile label="In interviews" value={(s.applications_by_status?.technical ?? 0) + (s.applications_by_status?.hr_round ?? 0)} />
         </div>
       )}
+      {role === 'manager' && <TeamPresence month={thisMonth()} />}
       {s?.users_by_role && (
         <section className="mt-8" aria-labelledby="people-heading">
           <h2 id="people-heading" className="font-display text-xl font-semibold text-ink">

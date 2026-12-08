@@ -5,6 +5,7 @@ import { WorkloadCard } from '@/components/WorkloadCard';
 import { useAuth } from '@/auth/AuthContext';
 import { AppearanceCard } from '@/components/AppearanceCard';
 import { ResumeCard } from '@/components/growth';
+import { ProfileHero } from '@/components/RoleSections';
 import { Icon } from '@/components/Icon';
 import { Button, Card, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField, TextField } from '@/components/ui';
 import type { AiConsent, AiStatus } from '@/lib/ai';
@@ -472,6 +473,7 @@ export function ProfilePage() {
           </SuccessNote>
         </div>
       )}
+      <ProfileHero p={p} role={user?.role} />
       <div className="flex flex-col gap-6">
         <IdentityCard p={p} onSaved={store} />
         <PhotoCard hasPhoto={p.has_photo} onChanged={store} />

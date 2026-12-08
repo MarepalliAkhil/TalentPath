@@ -1,0 +1,54 @@
+{
+  "title": "Your hiring journey",
+  "intro": "One chapter for each step, from creating your account to your first payslip. The steps are the same for everyone.",
+  "chapters": [
+    {
+      "step": "Register",
+      "what": "Create your account with your email and upload your resume. We read it once to fill in your profile: skills, education and experience. Check what we filled in and correct anything before you apply.",
+      "hira": "HIRA explains each field and answers questions about the site. It never applies for you.",
+      "tip": "Add a short headline and your strongest skills; they are what the matching reads first."
+    },
+    {
+      "step": "Apply",
+      "what": "Apply with the form, or press Apply with HIRA and answer one question at a time. Your application gets a fit score with its reasons, the same score the recruiter sees.",
+      "hira": "With Apply with HIRA, she asks the questions, shows a review card and waits for your Submit.",
+      "tip": "Answer the screening questions in your own words. A specific example beats a long list."
+    },
+    {
+      "step": "Assignment",
+      "what": "Some roles send a short assignment. You get an email with a window (in IST) and a single-use link. The timer starts only when you press Start, and you have one attempt.",
+      "hira": "HIRA tells you when the window opens and how long the assignment takes, never the answers.",
+      "tip": "Open the link early in the window on a stable connection, so you are not rushed."
+    },
+    {
+      "step": "Technical interview",
+      "what": "HIRA offers times when your interviewers are free. Choosing a time holds it for a short while; confirming books it, with a calendar file and the meeting link.",
+      "hira": "She suggests slots and reminds you, and explains how to reschedule if a time stops working.",
+      "tip": "Use the practice interview on your dashboard: it scores your answers and shows what to work on."
+    },
+    {
+      "step": "HR round",
+      "what": "After the technical round the recruiter sends you to HR. The HR round is a conversation about the role, the team, your expectations and your joining date.",
+      "hira": "HIRA explains what HR will ask about and what documents you will need later.",
+      "tip": "Have your expected CTC and notice period ready; HR plans your offer around them."
+    },
+    {
+      "step": "Offer",
+      "what": "Your offer letter arrives in your dashboard and by email: the role, CTC, joining date and the terms. You accept or decline it there.",
+      "hira": "She can walk you through each part of the letter in plain words. People, not HIRA, decide the offer.",
+      "tip": "Read the terms before you accept. If something looks wrong, message the recruiter first."
+    },
+    {
+      "step": "Onboarding",
+      "what": "Upload your joining documents: identity proof, education certificates and bank details. HR reviews each one and approves it or asks for a clearer copy.",
+      "hira": "HIRA checks what is still missing and why a document was sent back.",
+      "tip": "Scan documents flat and in good light; most re-uploads are blurry photos."
+    },
+    {
+      "step": "Employee",
+      "what": "On day one you become an employee: check in, apply for leave, see the team calendar and your payslip, all in the same account.",
+      "hira": "HIRA now answers handbook questions and explains your payslip line by line.",
+      "tip": "Read the handbook's leave rules early; they differ by location."
+    }
+  ]
+}

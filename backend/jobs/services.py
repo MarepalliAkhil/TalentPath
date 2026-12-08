@@ -70,3 +70,41 @@ def change_status(job: Job, new_status: str) -> Job:
         job.closed_at = now
     job.save(update_fields=["status", "published_at", "closed_at", "updated_at"])
     return job
+
+
+def public_stats(now=None) -> dict:
+    """UI Part 2 (D-156): counts for the public home page, from the same jobs the career site lists.
+
+    median_days_to_hire is the median number of days from application to Employee over hires in the
+    last 365 days (the same definition as the hiring analytics); None when there are no hires yet.
+    """
+    from datetime import timedelta
+    from statistics import median
+
+    from applications.models import ApplicationEvent
+    from applications.models import ApplicationStatus as S
+
+    now = now or timezone.now()
+    public = Job.objects.public()
+    by_dept = (
+        public.values("department__slug", "department__name")
+        .annotate(open_roles=Count("id"))
+        .order_by("department__name")
+    )
+    hires = ApplicationEvent.objects.filter(
+        to_status=S.HIRED, created_at__gte=now - timedelta(days=365)
+    ).values_list("created_at", "application__created_at")
+    days = [
+        (hired - applied).total_seconds() / 86400 for hired, applied in hires if applied and hired >= applied
+    ]
+    return {
+        "open_roles": public.count(),
+        "companies_hiring": public.values("company_id").distinct().count(),
+        "new_this_week": public.filter(published_at__gte=now - timedelta(days=7)).count(),
+        "median_days_to_hire": round(median(days), 1) if days else None,
+        "hires_counted": len(days),
+        "departments": [
+            {"slug": d["department__slug"], "name": d["department__name"], "open_roles": d["open_roles"]}
+            for d in by_dept
+        ],
+    }

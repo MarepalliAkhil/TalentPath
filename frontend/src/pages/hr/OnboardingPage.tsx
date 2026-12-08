@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { ProgressBar } from '@/components/hr';
+import { StepPath } from '@/components/RoleSections';
 import { EmptyState, ErrorNote, PageHeader, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -94,7 +95,11 @@ export function OnboardingPage() {
                 Joins {day(row.joined_on)} · manager {row.manager ?? 'not set'} · buddy {row.buddy ?? 'not set'}
               </p>
               <div className="mt-3">
-                <ProgressBar percent={row.progress.percent} label={`${row.progress.done} of ${row.progress.total} tasks done`} />
+                {row.progress.total <= 10 ? (
+                  <StepPath total={row.progress.total} done={row.progress.done} label="Checklist" />
+                ) : (
+                  <ProgressBar percent={row.progress.percent} label={`${row.progress.done} of ${row.progress.total} tasks done`} />
+                )}
               </div>
               {row.overdue > 0 && <p className="mt-2 text-sm font-semibold text-danger">{row.overdue} overdue</p>}
             </li>

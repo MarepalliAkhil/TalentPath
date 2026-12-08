@@ -1,0 +1,22 @@
+{
+  "note": "Home hero milestones (docs/DESIGN.md, 'Climb to your career peak'). x and y are percentages of the mountain image (public/hero/hero-mountain.webp): 0,0 is its top-left corner, 100,100 its bottom-right. Change a number, save, and the marker moves; the climber follows the same points in order, then walks to `summit` beside the flag. `climberWidth` is the climber's width as a percentage of the mountain image.",
+  "steps": [
+    { "name": "Register", "line": "Create your account and add your resume once.", "icon": "user", "x": 52, "y": 66 },
+    { "name": "Apply", "line": "Apply with the form, or chat with HIRA for about three minutes.", "icon": "send", "x": 27.8, "y": 58.6 },
+    { "name": "Assignment", "line": "A timed, single-use test, scored by clear rules.", "icon": "clipboard", "x": 34.2, "y": 52.2 },
+    {
+      "name": "Technical interview",
+      "line": "Pick a slot that suits you; the panel scores with one rubric.",
+      "icon": "chat",
+      "x": 55.7,
+      "y": 48.8
+    },
+    { "name": "HR round", "line": "Talk to HR about the role, the pay and your joining date.", "icon": "users", "x": 59.4, "y": 42.2 },
+    { "name": "Offer", "line": "Read your offer online, ask questions, then accept it.", "icon": "document", "x": 42.5, "y": 36.6 },
+    { "name": "Onboarding", "line": "Upload your joining documents and finish the checklist.", "icon": "check", "x": 59.6, "y": 29.5 },
+    { "name": "Employee", "line": "Day one: your employee ID, a buddy, attendance and payslips.", "icon": "sparkle", "x": 50.3, "y": 20.5 }
+  ],
+  "summit": { "x": 57.5, "y": 21.5 },
+  "climberWidth": 15,
+  "durationSeconds": 6
+}

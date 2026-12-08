@@ -15,7 +15,12 @@ interface Entry {
   height: number;
   variants: { w: number; src: string }[];
 }
-const images = manifest as unknown as { backgrounds: Record<string, Entry>; hira: Record<string, Entry> };
+const images = manifest as unknown as {
+  backgrounds: Record<string, Entry>;
+  hira: Record<string, Entry>;
+  hero?: Record<string, Entry & { alpha?: boolean }>;
+  departments?: Record<string, Entry>;
+};
 
 /** The background for a path (first matching rule in background-routes.json). */
 export function backgroundFor(pathname: string, fallback?: BackgroundName): BackgroundName {
@@ -77,4 +82,36 @@ export function hiraSources(pose?: HiraPose): Sources[] {
   if (pose) list.push(sources(images.hira[`hira-${pose}`], `/hira/hira-${pose}.webp`));
   list.push(sources(images.hira.hira, '/hira/hira.webp'));
   return list;
+}
+
+/**
+ * Home hero layers (public/hero/). The mountain and the climber poses need a transparent background,
+ * which `npm run images` cuts out (`alpha: true` in the manifest); without those copies the hero uses
+ * hero-full.webp instead, and without that the teal gradient. Never a broken image.
+ */
+export type HeroLayer =
+  'hero-sky' | 'hero-sky-mobile' | 'hero-full' | 'hero-mountain' | 'climber-walk' | 'climber-reach' | 'climber-summit';
+
+export function heroSources(name: HeroLayer): Sources {
+  return sources(images.hero?.[name], `/hero/${name}.webp`);
+}
+
+/** True when the cut-out mountain and all three climber poses exist (otherwise: hero-full.webp). */
+export function heroLayered(): boolean {
+  return (['hero-mountain', 'climber-walk', 'climber-reach', 'climber-summit'] as const).every((n) => images.hero?.[n]?.alpha);
+}
+
+/** Which of the six department photos suits a department (by words in its slug). */
+const DEPARTMENT_PHOTO: [RegExp, string][] = [
+  [/data|analytic|finance/, 'data'],
+  [/design|product|ux/, 'design'],
+  [/people|hr|talent/, 'hr'],
+  [/sales|market|growth/, 'sales'],
+  [/support|success|service/, 'support'],
+];
+
+/** A department photo's sized copies (public/departments/), or the original file. */
+export function departmentSources(slug: string): Sources {
+  const name = DEPARTMENT_PHOTO.find(([re]) => re.test(slug))?.[1] ?? 'engineering';
+  return sources(images.departments?.[`dept-${name}`], `/departments/dept-${name}.webp`);
 }

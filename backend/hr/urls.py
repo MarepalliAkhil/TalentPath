@@ -91,6 +91,7 @@ urlpatterns = [
         name="attendance-regularisation-decide",
     ),
     path("attendance/team", views.AttendanceTeamView.as_view(), name="attendance-team"),
+    path("attendance/team/days", views.AttendanceTeamDaysView.as_view(), name="attendance-team-days"),
     path("worktime", worktime_views.WorkTimeView.as_view(), name="worktime"),
     path("worktime.csv", worktime_views.WorkTimeExportView.as_view(), name="worktime-csv"),
 ]

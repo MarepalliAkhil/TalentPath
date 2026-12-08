@@ -302,6 +302,39 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | 81 scripted conversations in both modes | ✅ / 🟡 | Fake provider for "model on" |
 | Two PostgreSQL-only bugs from earlier prompts, found by running the full suite on PostgreSQL: HR payroll approval locked a nullable join (now `FOR UPDATE OF` the run only), and a proposal card longer than 300 characters (the text is now unlimited, migration `ai/0003`) | ✅ | `payroll/services.py`, `ai/models.py` |
 
+## Prompt 13: complete UI (palette, floating glass, page backgrounds, climbing hero, HIRA)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Midnight teal, pearl and lime palette in one place; lime never text on pearl; contrast recomputed (D-151) | ✅ | `shared/brand.json`, `src/index.css`, `tailwind.config.ts`, docs/DESIGN.md |
+| Pearl-white floating glass (three levels), teal dark glass, solid fallbacks | ✅ | `src/index.css` |
+| Lime primary buttons, glass secondary and icon buttons, lime active menu bar, lime progress | ✅ | `ui.tsx`, `AppShell.tsx` |
+| One persistent background with a 600 ms crossfade, portrait photos, prefetch of the likely next photo (D-152) | ✅ | `Backdrop.tsx` |
+| "Climb to your career peak" hero: parallax layers, tunable milestones, climber, feature bar, How it works (D-153) | ✅ | `HeroClimb.tsx`, `src/data/hero-milestones.json`, `HomePage.tsx` |
+| Image script for hero cut-outs and department photos | ✅ | `scripts/optimise-images.mjs` |
+| HIRA: round floating button, avatar on her messages, Apply with HIRA phases | ✅ | `AskHira.tsx`, `ApplyChatPage.tsx` |
+| Lime confetti for a new employee | ✅ | `motion.tsx`, `WelcomePage.tsx` |
+| Every page at 320 to 1920 px, light and dark, axe clean | 🟡 | Checked in a sandbox build with mocked data (see the Prompt 13 report); the Playwright design and screenshot runs need your machine |
+| Lighthouse on the mobile home page | ❌ | Not run here |
+| Tailwind class scanner bug from Prompt 12 fixed: `!field.required` in `applyForm.ts` was read as an `!important` class and overrode theme text colours (D-155) | ✅ | `src/lib/applyForm.ts`, `blocklist` in `tailwind.config.ts` |
+| Existing unit tests | 🟡 | A stand-in runner here passed shell, pages, prompt2, prompt3, prompt6, prompt8, prompt12, week2 and forms. week3b had 1 axe failure (`heading-order` on /hr/policies) that failed the same way on the last commit; the handbook flip-book (UI Part 2) gives every chapter an h3, and week3b now passes. Suites that use `vi.mock` (prompt1 and others) and the For recruiters tests need the real `npm test` |
+
+## UI Part 2: signature motion and interactive sections
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Logo intro (once per session, skippable, 2.3 s, session flag for screenshots) | ✅ | `components/HomeMotion.tsx` |
+| Hero: skill chips around the mountain, featured role switcher (real jobs, pause, keyboard), live ticker from the API | ✅ | `HomeMotion.tsx`, `HeroClimb.tsx`, `GET /api/public/stats` |
+| Jobs: shortlist tray and compare (up to 3), Find your path, Top roles this week, department strips | ✅ | `Shortlist.tsx`, `JobsSections.tsx`, `lib/shortlist.ts` |
+| Shortlist saved on the server for signed-in people | ❌ | Saved per person in this browser instead (D-157): it needs a write endpoint, which this task did not allow |
+| Marquee dividers, flip-book (hiring journey and handbook), footer call to action | ✅ | `FlipBook.tsx`, `data/hiring-journey.json`, `PublicLayout.tsx`, `PoliciesPage.tsx` |
+| Profile hero (completeness ring, chips, career map preview), Today on TalentPath, slot booking card, resume before and after slider | ✅ | `RoleSections.tsx`, `SlotPicker.tsx`, `HiraCopilot.tsx` |
+| Recruiter flip cards and Top candidates stack; HR document paths; manager team presence and heatmap; payslip receipt with HIRA's note; admin health tiles and anomalies | ✅ | `RoleSections.tsx`, `GET /api/attendance/team/days` |
+| Read-only endpoints and filters with policy tests (D-156) | ✅ | `backend/tests/test_ui_part2.py` (10 tests) and the policy matrix: run here on SQLite |
+| New unit tests: shortlist (add, remove, persist, per person, compare limit 3), switcher (auto-advance, pause, keyboard), flip-book fallback, compare slider keys | ✅ | `src/test/uipart2.test.tsx`, 8 tests passed with a stand-in runner |
+| Motion catalogue in docs/DESIGN.md | ✅ | |
+| axe at 320 to 1920 px light and dark, Lighthouse, Playwright screenshots | 🟡 | Checked in a sandbox build with mocked data where possible; the real runs need your machine |
+
 ### Not started (estimates, not begun on purpose)
 
 | Item | Estimate |

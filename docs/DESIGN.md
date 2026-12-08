@@ -1,7 +1,30 @@
-# Design system (Prompt 6: glass over photos)
+# Design system (Prompt 13: midnight teal, pearl glass, neon lime)
 
-TalentPath uses translucent glass panels over real background photos, with short, tasteful motion. It is a
-look only: behaviour, APIs, permissions and data did not change (DECISIONS D-108 to D-112).
+TalentPath uses floating pearl-white frosted glass over real background photos, a climbing hero on the home
+page and short, tasteful motion. It is a look only: behaviour, APIs, permissions, data, emails and AI logic did
+not change (DECISIONS D-108 to D-112, D-151 to D-154). Prompt 13 supersedes every earlier design instruction.
+
+## Brand palette and contrast rules
+
+| Name | Hex | Used for |
+| --- | --- | --- |
+| Deep Midnight Teal | `#0B3048` | headings and text (`ink`, `primary-strong`, `midnight`), dark surfaces, the text on lime |
+| Soft Pearl | `#F2F0E9` | light backgrounds (`canvas`, the page base, the photo scrim) and the tint of the glass |
+| Neon Lime | `#B9F12F` | primary buttons, the active menu bar, progress fills, reached milestones, highlights (`lime`) |
+
+Supporting shades (all in `shared/brand.json`): link teal `primary` `#0E5270`, `ink-soft` `#1F4560`, `muted`
+`#45596A`, `primary-soft` (a lime tint, `#E8F7C4`, with midnight text), and the status colours.
+
+- **Lime is never text on pearl or white.** Lime buttons and chips always carry midnight-teal text (10.2:1).
+  Words are "highlighted" with a lime band behind midnight text (`.lime-mark`), never coloured lime.
+- In dark mode the link colour (`primary`) becomes lime on teal glass (8:1 or more), which is allowed.
+- Thin lime fills (progress bars, the active menu bar) get a faint midnight ring, so they stay visible on
+  white glass; the information is always in text as well.
+- Every text colour keeps 4.5:1 even over a black (light mode) or white (dark mode) photo pixel, measured
+  through the scrim and the glass (numbers below). Busy photos get a soft scrim behind text (the hero has its
+  own, on the text side).
+- The emails, offer letter and payslip PDFs read the same `brand.json` (white text on `primary`), so they
+  follow the palette with no code change.
 
 ## Where the tokens live
 
@@ -23,88 +46,165 @@ Every colour is a CSS variable, so one class works in light mode, dark mode and 
   surface (glass, inputs, buttons, tables, badges, dialogs, menus, `.field`) switches back to the theme.
 - `.on-photo` and every surface also set the text `color` itself, so text without a colour class follows its
   context too. A table placed straight on a photo gets its own strong-glass surface.
-- `white` is the surface colour (white, or deep navy in dark mode); `snow` is always white; `night` is the page
-  base; `indigo` is the second chrome colour. The one bright accent is the brand primary (teal).
-- Palette: deep navy (`ink`, `night`, sidebar) and indigo for chrome, teal primary as the accent, orange
-  `accent` for "needs you", plus success, danger and warning with soft backgrounds. Status badges always
-  carry text, never colour alone.
+- `white` is the surface colour (white, or deep teal in dark mode); `snow` is always white; `night` (`#061824`)
+  dims the page behind dialogs; `midnight`, `pearl` and `lime` never change between modes.
+- Orange `accent` still marks "needs you"; success, danger and warning keep soft backgrounds. Status badges
+  always carry text, never colour alone.
 
 ### Typography and spacing
 
 - Inter (body) and Plus Jakarta Sans (headings), the Google Fonts self-hosted through `@fontsource-variable`
   (no request to Google, the CSP stays `font-src 'self'`).
 - Body 15 px on phones, 16 px from 640 px; headings 20 to 48 px; the 8 px spacing grid of Tailwind.
-- Corners: 18 px for cards and panels (`rounded-xl2`), 12 px for buttons and inputs.
+- Corners: 20 px for cards and panels (`rounded-xl2`), 12 px for buttons and inputs.
 
-## Glass levels (white frosted glass, Prompt 7)
+## Glass levels (pearl-white frosted glass, Prompt 13)
 
 | Level | Class | Light | Dark | Used for |
 | --- | --- | --- | --- | --- |
-| Subtle | `glass-subtle` | white 60 % | navy 50 % | small pills on photos |
-| Standard | `glass` | white 68 % | navy 58 % | cards, KPI tiles, columns |
-| Strong | `glass-strong` (also any `.glass` holding a table or a form, and dialogs) | white 74 % | navy 72 % | forms, tables, dialogs, menus, the tour card, Ask HIRA |
+| Subtle | `glass-subtle` | pearl-white 55 % | teal 50 % | small pills on photos, the hero step list |
+| Standard | `glass` | pearl-white 62 % | teal 60 % | cards, KPI tiles, columns, job cards |
+| Strong | `glass-strong` (also any `.glass` holding a table or a form, and dialogs) | pearl-white 72 % | teal 74 % | forms, tables, dialogs, menus, the tour card, the HIRA chat, Apply with HIRA, the hero search and feature bar |
 | Panel | `glass-panel`, `sidebar` | as standard, 20 px corners | as standard | the floating sidebar and top bar (inset 12 px from the viewport), the public header and footer |
-| Bright | `glass-pill`, `icon-btn`, `field-glass`, `.nav-item[aria-current]` | white 85 % | slate 22 % | secondary buttons, round icon buttons, inputs, the active menu item (with a teal accent bar) |
+| Bright | `glass-pill`, `icon-btn`, `field-glass`, `.nav-item[aria-current]`, `.hira-launcher` | white 85 % | slate 20 % | secondary buttons, round icon buttons, inputs, the active menu item (with a lime accent bar), the round HIRA button |
 
-All levels: `backdrop-filter: blur(20px) saturate(180%)` (14 px on phones), a 1 px white rim at 60 % (slate 22 %
-in dark mode), a large soft shadow and 20 px corners (`rounded-xl2`). Glass inside glass is not blurred again;
-it gets its own tint (`--g-nested`). Primary buttons are solid teal with white text and a soft glow on hover;
-secondary buttons are white glass with a rim.
+Pearl-white is `rgb(251 250 246)`; dark glass is teal `rgb(8 36 53)`. All levels: `backdrop-filter: blur(20px)
+saturate(180%)` (14 px on phones), a 1 px white rim at 60 % (slate 22 % in dark mode), a large soft shadow and
+20 px corners. Glass inside glass is not blurred again; it gets its own tint (`--g-nested`).
 
-**Contrast.** Light mode puts a light scrim over the photo (white 75 %), so text straight on the photo is deep
-navy (`--p-*` tokens), and the page base behind the photo is light (`--page-base`, #E6ECF2). Dark mode keeps a
-navy scrim (66 %) with light text. The values were chosen so every text colour stays at 4.5:1 or more even over
-a black photo pixel (the worst case): on the photo, ink 8.9:1, ink-soft 6.1:1, teal links 4.7:1; on standard
-glass, muted 5.7:1, teal 4.9:1, the orange accent 4.6:1. axe measures glass against the light page base and is
-clean on every page of every role at 390 and 1280 px in both modes (`e2e/allPages.spec.ts`) and on the main
-pages at 320 to 1920 px (`e2e/design.spec.ts`). Prompt 6's 92 to 96 % white (D-114) is superseded: it was
-needed only because the page base behind the glass was dark.
+Buttons: **primary** is lime with midnight text and a soft lime glow on hover (`shadow-glow-lime`);
+**secondary** is white glass with a rim; **icon buttons** are round white glass; the **active sidebar item** is
+a brighter glass pill with a lime bar. The sidebar collapses to icons on desktop and is a glass drawer on phones.
 
-**Ghost buttons** have no surface: straight on a photo they use the photo colours (`.on-photo .btn-ghost`),
-inside glass, dialogs, fields and tables the theme colours.
+**Contrast.** Light mode puts a pearl scrim (74 %) over the photo, so text straight on the photo is midnight
+teal (`--p-*` tokens), and the page base behind the photo is pearl. Dark mode keeps a teal scrim (70 %) with
+light text. Worst case (a black photo pixel in light mode, white in dark mode), measured through scrim and glass:
+on the photo, ink 6.4:1, ink-soft 5.6:1, links 5.2:1, accent 4.6:1; on subtle glass, muted 5.2:1, links 6.1:1,
+accent 4.6:1, success 4.6:1, danger 4.7:1; in dark mode on subtle glass, muted 5.7:1, lime 8.1:1, danger
+4.8:1. axe measures glass against the pearl page base (`e2e/allPages.spec.ts`, `e2e/design.spec.ts`).
 
 ### Fallbacks
 
 - No `backdrop-filter` support: every glass level, panel, pill and field becomes a solid surface (`@supports not (...)`).
 - "Reduce transparency" in Profile, or the OS setting `prefers-reduced-transparency`: the `solid` class on
   `<html>` makes every surface solid, same layout.
-- A missing photo: the gradient of `.backdrop` (navy, indigo, teal) shows instead; a missing HIRA file falls
-  back to `hira.webp`, then to the "HI" initials avatar. Never a broken image.
+- A missing photo: the teal gradient of `.backdrop` shows instead; a missing hero layer falls back to
+  `hero-full.webp`, then to the hero's teal gradient; a missing HIRA file falls back to `hira.webp`, then to
+  the "HI" initials avatar; a missing department photo leaves a teal card. Never a broken image.
 
 ## Animation rules
 
-- framer-motion (pinned exact version) for: page transitions (fade and 8 px slide, the page is not remounted),
-  cards and sections revealed as they enter the viewport (staggered 50 ms), KPI numbers counting up the first
-  time they are seen, charts mounted (so they draw in) the first time they are seen, modals scaling in over a
-  dimmed backdrop, and a short confetti burst when HR completes onboarding.
+- framer-motion (pinned exact version) for: page transitions (fade and 8 px slide, the page is not remounted)
+  at the same moment as the background crossfade, cards and sections revealed as they enter the viewport
+  (staggered 50 ms), KPI numbers counting up the first time they are seen, charts mounted (so they draw in) the
+  first time they are seen, modals scaling in over a dimmed backdrop, the hero climber and its parallax, and a
+  short lime confetti burst when someone becomes an employee (HR's Complete onboarding, the employee's first
+  welcome page).
 - CSS for: hover lift and glow on cards and buttons, button press feedback, skeleton shimmer, toast slide-in,
-  the sidebar sliding when it collapses, and HIRA floating gently in her popup and tour card.
-- Transform and opacity only, 150 to 400 ms (the float and shimmer loop slowly). Nothing large and blurred moves
-  continuously. Space is reserved for content that appears later, so nothing shifts.
-- Reduced motion (Profile toggle or the OS setting, the `still` class on `<html>`): everything renders in its
-  final state at once. Tests run this way; `npm run screenshots` turns motion on.
+  the sidebar sliding when it collapses, the mountain's slow bob, the pulse on reached milestones, the summit
+  sparkle, and HIRA floating gently in her popups.
+- Transform and opacity only, 150 to 400 ms (the climb, the bob, the float and the shimmer are slow loops or
+  one-offs). Nothing large and blurred moves continuously (the clouds are static gradients). Space is reserved
+  for content that appears later, so nothing shifts.
+- Reduced motion (Profile → Reduce motion or the OS setting, the `still` class on `<html>`): everything renders
+  in its final state at once, with simple fades only where a fade is the state change. Tests run this way;
+  `npm run screenshots` turns motion on.
 
-## Background image slots
+## Motion catalogue (UI Part 2)
+
+One standout motion per section. Every row has a still version for "Reduce motion" (Profile or the OS
+setting), works with the keyboard and a screen reader, and moves only `transform` and `opacity` (the
+profile ring and the document ticks draw an SVG stroke, like the charts already did). Nothing moves inside
+a form while someone types. Moving text that runs longer than 5 seconds can be paused (WCAG 2.2.2).
+
+| Section | Where | Motion | With "Reduce motion" |
+| --- | --- | --- | --- |
+| Logo intro | Home, once per browser session (`sessionStorage` `tp-intro-seen`) | Midnight curtain; the logo tile scales in, its path draws, the name slides in, HIRA's lime sparkle pops, the curtain lifts. 2.3 s at most; click or Esc skips; hidden from screen readers; the page loads behind it. `public/brand/logo.svg` or `.png` replaces the drawn tile when present. | Not shown. Unit tests skip it; the screenshot run sets the flag. |
+| Skill chips | Home hero, around the mountain | The featured role's required (tag "Required") and nice-to-have ("Bonus") skills as glass pills with a dashed pointer line; they fly out from the mountain when the role changes and bob (CSS float). Four smaller chips without tags on phones. Decorative (the role card lists the job). | In place, no bob. |
+| Featured role switcher | Home hero, under the mountain | The six newest real jobs (title, company, location, CTC): slides fade and slide sideways every 6 s; dots, previous, next and a pause button. Pauses on hover, focus, a hidden tab or the pause button. Announced politely only after a person moves it (WAI carousel pattern). | No auto-advance; fade swap. |
+| Live ticker | Home, under the hero | `GET /api/public/stats`: open roles, companies hiring, typical (median) days to hire over the last 12 months, new jobs this week, scrolling slowly (32 s loop). Hover or focus pauses it; "Pause moving text" stops it and the marquee dividers. Screen readers get one plain list. | A still row. |
+| Marquee dividers | Home, between sections | "APPLY · ASSESS · INTERVIEW · OFFER · ONBOARD · GROW" in large outlined letters drifting (70 s loop, the second one reversed). Decorative, `aria-hidden`. | Still. |
+| Flip-book | Home ("Your hiring journey", `src/data/hiring-journey.json`, one chapter per step) and the employee handbook (`/hr/policies`, one chapter per page) | A CSS 3D page turn: a leaf with the old page's text rotates around the spine over the new page (0.6 s). Swipe, arrow keys (book focused), previous and next, chapter buttons; "Page N of M" is announced. Every page stays in the DOM, so handbook links (`#section`) open the right page. Loaded lazily on the home page. | A plain paginated reader (also below 360 px). |
+| Shortlist tray | Job cards (+), floating tray bottom left on the jobs pages | + turns into a lime tick; the tray's count badge springs; the panel slides up. Compare puts up to three side by side (CTC, location, work mode, required skills with ✓ for the signed-in person's profile skills, hiring steps, Apply and Apply with HIRA). | Appear without movement. |
+| Find your path | Jobs page | Snap-scrolling category cards with previous and next. Freshers (Intern and Associate levels), Internships (employment type), Remote and Hybrid (work mode), Night shift and Quick joiners (search the job text: there is no shift or notice field). | Instant scroll. |
+| Top roles this week | Jobs page | The six newest roles as a fanned, tilted stack numbered 01 to 06; drag or swipe the top card, arrow buttons, Left and Right keys. Only the top card is interactive (`inert` behind). | No tilt animation; cards swap. |
+| Find your team | Jobs page and home | Tall photo strips (`public/departments/`); the hovered, focused or tapped one widens (framer-motion layout animation, transform based) to show open roles from `/api/public/stats`. Stacked list on phones; teal gradient when a photo is missing. | No widening animation. |
+| Footer call to action | Every public page except sign-in pages | A large glass card, "Your next step starts here", with Explore jobs and Apply with HIRA (opens the jobs page with a hint). Revealed as it scrolls in. | Shown at once. |
+| Profile hero | Profile, every role | Avatar, completeness ring drawing to the real percentage (photo, headline, location, phone, a link, three skills, date of birth; education and resume for candidates and employees), floating skill chips, and the career map preview (candidates: three closest jobs; employees: the next levels). | Ring at its value, chips still. |
+| Today on TalentPath | Candidate dashboard | One card: an open assignment, joining documents to upload, or the best match from the career map. Fades in. | Shown at once. |
+| Interview slot picker | Candidate dashboard, email link page | A booking card: date pills narrow the times (All days by default); each time is a chip around its radio button that turns lime and lifts. The flow is unchanged: choosing a time holds it, "Confirm this time" books it (the button keeps its name; it books rather than requests). | No lift. |
+| Resume before and after | Career job page, resume feedback (only when the coach returns weak bullets) | A slider (range input, 5 % steps with arrows, Home and End) reveals HIRA's rewrites over the original bullets with a transform. Screen readers get both lists. | Same (no animation in it). |
+| Pipeline score flip | Recruiter pipeline board | "Why this score" turns the card over (rotateY 0.5 s) to the reasons and breakdown; "Back to the card" turns it back; focus follows. | The faces swap without turning. |
+| Top candidates | Recruiter's ranked list (page 1) | The five best fit scores in view as a fanned stack; blind codes while blind screening applies. | As above. |
+| Joining documents path | HR pipeline (onboarding tab) and Onboarding | A mini stepped path: approved or excused documents (or done tasks) turn lime and their ticks draw in; submitted ones show a ring. More than ten fall back to a bar. | Ticks drawn. |
+| Team today and heatmap | Manager dashboard, Attendance (managers and HR) | Team cards with a presence dot and a text label (checked in, remote, on leave, day off, not checked in), from `GET /api/attendance/team/days`; the month heatmap's squares scale in column by column when first seen, each with a letter and a hidden label. | Still. |
+| Payslip receipt | Payslip | The receipt drops in and prints line by line (90 ms apart), then HIRA's explanation, worked out from the payslip's own figures (no AI call). | Shown at once. |
+| System health and anomalies | Admin home | Five tiles count up (accounts, emails sent and failed, payroll runs waiting, open payroll flags); anomalies (payroll flags from the review queue, failed and held emails) slide in with a severity word and shape (High ▲, Medium ◆, Low ●). | Numbers at their value, list in place. |
+
+## Background photos per page
 
 Files in `frontend/public/backgrounds/` (landscape, plus a `-mobile` portrait version used on portrait phones
-through a `<picture>` media query, never user-agent sniffing):
+through a `<picture>` media query, never user-agent sniffing). The map is `src/lib/background-routes.json`.
 
 | File | Pages |
 | --- | --- |
-| `bg-home.webp` | career site: home (crossfades slowly to `bg-recruiters` and `bg-onboarding` while scrolling), jobs, job pages, apply, terms, privacy, 404 |
-| `bg-auth.webp` | sign in, register, forgot password, reset password |
-| `bg-dashboard.webp` | every signed-in page except onboarding |
-| `bg-onboarding.webp` | candidate onboarding, the employee welcome page, HR onboarding |
+| `bg-home.webp` | career site: home (below its own hero), job search, job pages, the application form, Apply with HIRA, terms, privacy, the 404 page |
+| `bg-auth.webp` | sign in, register, forgot password, reset password (email verification happens inside Apply with HIRA, on its job page) |
+| `bg-dashboard.webp` | every signed-in dashboard and work page |
+| `bg-onboarding.webp` | candidate onboarding and document upload, the employee welcome page, HR onboarding |
 | `bg-recruiters.webp` | `/for-recruiters` |
 
-`npm run images` writes sized WebP copies (640, 1080, 1600, 2400 px, never wider than the original) to
-`public/backgrounds/generated/` and lists them in `src/generated/images.json`. The page's first photo loads
-eagerly with high priority and is preloaded by `public/boot.js`; the crossfade photos load only once the visitor
-scrolls. In development the console says when a photo is shown larger than its file (upscaled, so blurry).
+**One persistent layer.** `BackgroundProvider` (`src/components/Backdrop.tsx`) lives outside the routed pages, so
+it survives moving between the public site and the signed-in app. Each layout says which photo it wants
+(`useBackground`). When the photo changes, the new one is loaded, then fades in over the old one in 600 ms
+while the page content transitions; the old layer is then dropped. When the photo stays the same nothing
+reloads or flickers.
+
+**Performance.** `npm run images` writes sized WebP copies (640, 1080, 1600, 2400 px, never wider than the
+original) to `public/<folder>/generated/` and lists them in `src/generated/images.json`, for the backgrounds,
+the hero layers, HIRA's poses and the department photos. `public/boot.js` preloads the current page's photo
+before the first paint (and the hero sky on the home page); once a page is idle the photo people usually see
+next is fetched quietly (home and for-recruiters → sign-in, sign-in and onboarding → dashboard; never with
+"Save data"); every other image is lazy. In development the console says when a photo is shown larger than
+its file (upscaled, so blurry).
 
 **Current files:** the landscape photos are 1376 × 768 and the portrait ones 768 × 1376, so the 1600 and 2400 px
 copies are skipped and a 1920 px screen stretches the photo about 1.4×. Wider originals (2400 px or more) would
 remove that; run `npm run images` after replacing them.
+
+## Home hero: "Climb to your career peak"
+
+Files in `frontend/public/hero/`: `hero-sky.webp` (and `hero-sky-mobile.webp` for portrait phones),
+`hero-mountain.webp`, `climber-walk.webp`, `climber-reach.webp`, `climber-summit.webp`, and `hero-full.webp` as
+the single-image fallback. The mountain and climber files were exported on white; `npm run images` cuts the
+white out (including white pockets between the climber's legs) and marks them `alpha: true`. Without those
+copies the hero shows `hero-full.webp`; without that, its teal gradient.
+
+Layers, back to front (`src/components/HeroClimb.tsx`): the sky (full bleed, under the floating header), a soft
+cloud layer (CSS gradients), the floating mountain on the right half (slow 7 s bob), a front cloud over the
+island's base, the eight milestone markers and the climber. Scrolling moves the layers at different speeds
+(transform only). The left side has the headline (with "career peak" on a lime band), the subtitle, **Explore
+jobs** (lime), **See how it works** (glass, to the timeline below) and the job search on a glass card. A glass
+feature bar at the bottom links to the matching, fair screening, HIRA and hire-to-payroll parts of
+`/for-recruiters`.
+
+**Adjusting the milestones.** Open `frontend/src/data/hero-milestones.json`. Each step has `x` and `y` as
+percentages of the mountain image (0,0 is its top-left corner, 100,100 its bottom-right), in the order Register,
+Apply, Assignment, Technical interview, HR round, Offer, Onboarding, Employee. Change a number and save: the
+marker moves and the climber's path follows, because she walks a smooth (Catmull-Rom) curve through the same
+points and then to `summit` beside the flag. `climberWidth` sets her size (percent of the mountain) and
+`durationSeconds` the length of the climb. The labels are HTML (accessible buttons with a glass tooltip on hover,
+focus or tap), never part of an image.
+
+**The climb.** The first time the mountain is on screen, the climber walks from Register to the flag in about 6
+seconds, switching between the walk and reach poses on every stretch (facing the way she goes), lighting each
+marker lime as she passes it, and ends with the summit pose and a small lime sparkle. With reduced motion she
+is already at the summit and every marker is lit.
+
+**Phones (below 768 px):** headline and buttons first, the mountain full width below with the climb, smaller
+numbered markers and a horizontal step list underneath (it scrolls inside itself; nothing overflows at 320 px).
+"How it works" below the hero shows the same eight steps as a glass timeline: horizontal on desktop, vertical on
+phones, revealed one after another as it scrolls into view.
 
 ## HIRA image slots
 
@@ -125,15 +225,17 @@ connected to the image edge; her black outline stops it, so her gloves and eyes 
 | `calendar` | scheduling links |
 | `documents` | candidate onboarding |
 | `handover` | the end of the tour |
-| `avatar` | the Ask HIRA button and chat header, small spots |
+| `avatar` | the round HIRA button, the chat header and her messages (Ask HIRA, Apply with HIRA), small spots |
 
 Typing dots show while she "speaks" (tour, Ask HIRA). The poses are images only (`aria-hidden`); what she says is
-always text.
+always text. Apply with HIRA uses the same glass panel (a full-screen sheet on phones) with a four-phase progress
+bar (resume, details, screening questions, review), the extracted-data checklist, the fit preview card and the
+final review card with the Terms box and a lime Submit.
 
 ## Layout
 
-- One left sidebar for every role, in navy glass, collapsible to icons on desktop (remembered in the browser),
-  a drawer on phones.
+- One left sidebar for every role, a floating pearl glass panel with a lime bar on the current page,
+  collapsible to icons on desktop (remembered in the browser), a glass drawer on phones.
 - A glass top bar: the page title (desktop), "Go to a page" (searches your own menu, no server call), the bell
   (icon only) and the profile menu (Profile, Take the tour again, Log out).
 - Dashboards: glass KPI tiles with count-up numbers, glass chart cards with a table view, tables on strong glass
@@ -149,7 +251,8 @@ always text.
 - `npm run e2e` includes `e2e/design.spec.ts`: every main page of every role at 320, 390, 768, 1280 and 1920 px,
   light and dark: no sideways scroll, one h1, axe clean.
 - `set SCREENSHOTS=1 && npm run screenshots` saves phone and desktop pictures, light and dark, of every role's
-  main pages to `frontend/screenshots/` (git ignores it) for review.
+  main pages, plus the hero at 320, 390, 1280 and 1920 px, the HIRA chat and Apply with HIRA, to
+  `frontend/screenshots/` (git ignores it) for review.
 
 **Reduced motion** (the OS setting or Profile → Reduce motion) turns transitions off entirely, not just shortens
 them, so nobody (and no checker) sees a colour halfway between two states.

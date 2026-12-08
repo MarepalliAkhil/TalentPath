@@ -30,7 +30,7 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
         aria-describedby={`${id}-hint`}
         onClick={() => onChange(!checked)}
         className={`relative mt-1 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
-          checked ? 'border-primary bg-primary' : 'border-ink/20 bg-canvas-deep'
+          checked ? 'border-midnight/40 bg-lime' : 'border-ink/20 bg-canvas-deep'
         }`}
       >
         <span

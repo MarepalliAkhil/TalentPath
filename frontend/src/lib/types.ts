@@ -933,3 +933,15 @@ export interface HrCandidate {
   can_create_offer: boolean;
   can_complete: boolean;
 }
+
+// ---------------------------------------------------------------- UI Part 2 (D-156)
+/** GET /api/public/stats: live counts for the home ticker and the department strips. */
+export interface PublicStats {
+  open_roles: number;
+  companies_hiring: number;
+  new_this_week: number;
+  /** Median days from application to Employee over hires in the last 365 days; null before any hire. */
+  median_days_to_hire: number | null;
+  hires_counted: number;
+  departments: { slug: string; name: string; open_roles: number }[];
+}

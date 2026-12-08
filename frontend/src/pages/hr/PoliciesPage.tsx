@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
+import { FlipBook, type BookPage } from '@/components/FlipBook';
 import { ErrorNote, PageHeader, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -11,15 +12,37 @@ export function PoliciesPage() {
   useDocumentTitle('Policies and holidays');
   const { hash } = useLocation();
   const query = useQuery({ queryKey: ['hr-policies'], queryFn: () => api<Policies>('/hr/policies') });
+  const pages = useMemo<BookPage[]>(
+    () =>
+      chapters(query.data?.handbook ?? []).map(([chapter, sections], i) => ({
+        key: chapter || `handbook-${i}`,
+        kicker: `Chapter ${i + 1}`,
+        heading: chapter || 'Handbook',
+        sections: sections.map((sec) => ({
+          id: sec.slug,
+          title: sec.title,
+          body: sec.body,
+          badge: sec.audience === 'hr' ? 'HR only' : undefined,
+        })),
+      })),
+    [query.data],
+  );
+  // Ask HIRA links to a handbook section (#slug): open the book at the page that holds it.
+  const target = hash.slice(1);
+  const linkedPage = pages.findIndex((p) => p.sections.some((sec) => sec.id === target));
+  const [bookPage, setBookPage] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (linkedPage >= 0) setBookPage(linkedPage);
+  }, [linkedPage]);
 
   useEffect(() => {
     if (!hash || !query.data) return;
-    const target = document.getElementById(hash.slice(1));
-    if (target) {
-      target.scrollIntoView?.({ block: 'start' });
-      target.focus({ preventScroll: true });
+    const el = document.getElementById(target);
+    if (el) {
+      el.scrollIntoView?.({ block: 'start' });
+      el.focus({ preventScroll: true });
     }
-  }, [hash, query.data]);
+  }, [hash, target, query.data, bookPage]);
 
   if (query.isPending) return <PageLoader />;
   if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load the policies.</ErrorNote>;
@@ -98,25 +121,9 @@ export function PoliciesPage() {
         <h2 id="handbook-heading" className="mb-3 font-display text-xl font-semibold text-ink">
           Handbook
         </h2>
-        <div className="space-y-6">
-          {chapters(data.handbook).map(([chapter, sections]) => (
-            <div key={chapter || 'handbook'}>
-              {chapter && <h3 className="mb-2 font-display text-lg font-semibold text-ink">{chapter}</h3>}
-              <div className="space-y-3">
-                {sections.map((s) => (
-                  <article key={s.slug} id={s.slug} tabIndex={-1} className="glass scroll-mt-20 rounded-xl2 p-5">
-                    <h4 className="font-semibold text-ink">
-                      {s.title}
-                      {s.audience === 'hr' && (
-                        <span className="ml-2 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-ink">HR only</span>
-                      )}
-                    </h4>
-                    <p className="mt-1 text-sm leading-relaxed text-ink-soft">{s.body}</p>
-                  </article>
-                ))}
-              </div>
-            </div>
-          ))}
+        <p className="mb-4 text-sm text-ink-soft">One chapter per page. Swipe, use the arrow keys or the chapter buttons.</p>
+        <div className="mx-auto max-w-3xl">
+          <FlipBook label="Employee handbook" pages={pages} page={bookPage} onPageChange={setBookPage} />
         </div>
       </section>
     </>
