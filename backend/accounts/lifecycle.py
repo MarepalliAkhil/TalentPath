@@ -143,8 +143,9 @@ def initial_status(user) -> str:
     return L.APPLIED if user.role == Role.CANDIDATE else L.ACTIVE
 
 
-def backfill() -> int:
-    """Recompute everyone (used after `seed`, which writes stages in bulk). Never touches an exit."""
+def backfill(users=None) -> int:
+    """Recompute everyone, or only `users` (used after `seed`, which writes stages in bulk). Never touches
+    an exit."""
     from hr.models import Employee, OnboardingDocument
 
     changed = 0
@@ -154,7 +155,7 @@ def backfill() -> int:
             "application__candidate_id", flat=True
         )
     )
-    for user in User.objects.exclude(lifecycle_status=L.EXITED):
+    for user in (User.objects.all() if users is None else users).exclude(lifecycle_status=L.EXITED):
         if user.id in employees or user.role != Role.CANDIDATE:
             target = L.ACTIVE
         else:

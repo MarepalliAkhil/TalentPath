@@ -333,7 +333,59 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | Read-only endpoints and filters with policy tests (D-156) | ✅ | `backend/tests/test_ui_part2.py` (10 tests) and the policy matrix: run here on SQLite |
 | New unit tests: shortlist (add, remove, persist, per person, compare limit 3), switcher (auto-advance, pause, keyboard), flip-book fallback, compare slider keys | ✅ | `src/test/uipart2.test.tsx`, 8 tests passed with a stand-in runner |
 | Motion catalogue in docs/DESIGN.md | ✅ | |
+| `frontend/vercel.json` served no app for `/practice`, `/performance` and `/team/...` (pages from Prompts 9 and 11), so a refresh there would 404 on Vercel; the three sections are added | ✅ | `src/test/deploy.test.tsx` |
+| Playwright run (your PC): 96 passed, 4 failed. Fixed: the "Apply with HIRA" link's hidden label did not match its visible words (axe `label-content-name-mismatch`, from Prompt 12); "Today on TalentPath" faded in under Reduce motion, so axe could measure half-transparent text; `e2e/design.spec.ts` now ignores decorative layers clipped by a parent that fits the screen (hero clouds and climber, marquees), while the page-width check stays | 🟡 | Re-run `npx playwright test` to confirm |
 | axe at 320 to 1920 px light and dark, Lighthouse, Playwright screenshots | 🟡 | Checked in a sandbox build with mocked data where possible; the real runs need your machine |
+
+## Demo data for every operation (seed_demo)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Cause found first: dev (`talentpath`) and e2e (`talentpath_e2e`) are separate and e2e cannot reset dev; `migrate` adds no demo data; `first_run_free` never seeds once a real account exists; old `seed --reset` deleted real people's applications to demo jobs; the payroll seed could write your real admin into demo runs | ✅ | `docs/DEMO_GUIDE.md` (first table); reproduced here on Postgres before the fix |
+| `python manage.py seed_demo` (idempotent), `--reset`, `--status` | ✅ | `seeding/management/commands/seed_demo.py`, `seeding/complete.py`, `seeding/demo_status.py` |
+| Reset touches demo rows only; transaction plus before/after fingerprint of every real account and what it owns; real-linked demo jobs and accounts kept | ✅ | `seeding/demo_safety.py`; `tests/test_seed_demo.py` uses `akhimarepalli666@gmail.com` as the real admin and a forced bug to prove the rollback |
+| Data plan met: 5 companies; 1 admin, 2 HR, 3 recruiters, 5 managers, 32 employees, 61 candidates; 25 open + closed, draft and internal jobs; all 11 stages; 129 days of attendance; leave in 4 states; goals and reviews; 3 finalised payroll months, a draft, a run with an open flag; HIRA and assistant history; notifications and outbox | ✅ | `seed_demo --status` on a fresh Postgres database here (all "ok") |
+| Admin dashboard "Demo data" box with Reset (admin only, type RESET, needs DEMO_MODE and a real admin) | ✅ | `components/DemoDataBox.tsx`, `GET/POST /api/admin/demo-data` (D-160), policy matrix entries |
+| Tests | ✅ | Backend: `tests/test_seed_demo.py` (6), `test_policy.py`, `test_demo_mode.py`, `test_seed.py`, `test_companies.py`, `test_lifecycle.py`, `test_first_run_free.py` on Postgres here. Frontend: `src/test/demodata.test.tsx` (3) passed with the real vitest on the device VM |
+| Full backend suite and the Playwright suite after this change | 🟡 | Not run end to end here; please run `pytest` and `npm run e2e` |
+
+## UI Part 3: the TalentPath story, For recruiters redesign, tour endings
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| UI Prompts 1 and 2 built before starting | ✅ | Sections above |
+| 60 s story film: 8 scenes, pan and zoom, cut-out people, HIRA (welcome, documents, celebrate), glass cards, second-person captions, step bar with the hero's milestone names | ✅ | `components/StoryFilm.tsx`, `lib/story.ts` |
+| Player: Play/Pause, Previous, Next, Replay, Skip, clickable steps, keyboard; full-screen modal from the home hero and For recruiters; inline muted autoplay that pauses off screen or in a hidden tab | ✅ | `StoryModal.tsx`, `src/test/uipart3.test.tsx` |
+| Reduce motion slideshow, portrait phone frame with focal points, gradient fallback, 2 scenes preloaded and the rest lazy | ✅ | same |
+| Story pictures sized and cut out (`npm run images` now covers `public/story/`) | ✅ | `scripts/optimise-images.mjs`, `public/story/generated/` (made here with the same algorithm; originals untouched) |
+| For recruiters: sticky glass section menu with scroll-spy, phone "3 of 12" bar, replaceState hash, scroll-snap proximity, one H1 and an H2 per section, alternating rows, 12 sections in the asked order | ✅ | `ForRecruitersPage.tsx`, `RecruiterSections.tsx`, `lib/sectionSpy.ts` |
+| Architecture diagram in code; quality numbers counted from the repository | ✅ | `ArchitectureDiagram`, `virtual:repo-facts` |
+| Product screenshots in `public/for-recruiters/` | 🟡 | The script exists (`npm run shots:recruiters`, needs Docker and the e2e database) but was not run here: the page shows drawn placeholder windows until you run it |
+| Tours: every role ends at For recruiters ("Open it now" / "Finish tour"); new visitor tour ending with "Watch the story" | ✅ | `lib/tours.ts`, `TourGuide.tsx`, `VisitorTour.tsx` |
+| Company-name blocklist test kept and widened (page, meta, story captions, tours) | ✅ | `prompt4`, `week4a` and `uipart3` tests |
+| Unit tests | ✅ | Real vitest on the device VM: uipart3 (8), prompt4 (9), week4a (14), pages (10), uipart2 (8), prompt6 (8), prompt8 (9), prompt1 (6), shell (12), demodata (3) all passed. Not the whole suite |
+| axe | ✅ | Sandbox build with mocked data: /for-recruiters at 320, 390, 1280 and 1920 px, light and dark, the story modal (desktop and phone) and the visitor tour: clean. Fixed on the way: the home marquee's outline words failed contrast at 390 px (stroke now 60 %) |
+| Lighthouse, Playwright suite | ❌ | Not run here: please run `npm run e2e` (week4a's For recruiters test now checks the phone bar on the mobile project) |
+
+### Story with complete scenes, image audit, navbar strip (front end only)
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Story player uses the eight complete scene pictures only | ✅ | No person or HIRA layer. Card spot, caption side, phone crop and pan per scene in `lib/story.ts`; missing picture gives a teal gradient with the coded card |
+| WebP sizes regenerated | ✅ | 640, 1080 and 1344 px per scene (the originals are 1344 px). `npm run images` now sizes only `scene-N-*` |
+| Image audit | ✅ | Table in docs/DESIGN.md. Fixed: the phone hero sky (was stretched 2.9 x), the story `sizes`, alt text on scenes. Not fixable without bigger files: backgrounds and hero sky at 1920 px (1.4 x), story pictures on large or phone screens |
+| Floating navbar strip | ✅ | `.nav-veil`, public layout and app shell, light and dark |
+| Tests | ✅ | `uipart3` (13 tests, 5 new); screenshots spec has the story scenes on desktop and phone. Playwright, Lighthouse and the full suite not run here |
+
+### Try-it demo buttons and About me
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Cause of "Your role is not allowed" on Try as | ✅ | `auth.demo_login` allowed only anonymous visitors; anyone signed in was refused (D-161) |
+| Demo sign-in for visitors and signed-in people | ✅ | Signs out first, six demo accounts only, `DEMO_LOGIN_ENABLED`, 30/hour per IP, audited, tour offered again |
+| Missing demo accounts | ✅ | Friendly "being set up" note on the buttons; admin Demo data box says "Run seed_demo" |
+| About me from `shared/about-me.json` | ✅ | Profile card (photo slot with initials), rows, skills, projects, certifications, "What I'm looking for" |
+| Tests | ✅ | Backend `test_demo_login.py` (19), `test_demo_mode`, `test_policy`, `test_auth`, `test_seed_demo` passed on PostgreSQL; full Vitest suite 246 passed; axe clean on /for-recruiters at 390, 1280, 1920 px light and dark. Not run: full pytest, Playwright, Lighthouse |
 
 ### Not started (estimates, not begun on purpose)
 

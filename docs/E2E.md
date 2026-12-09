@@ -16,7 +16,8 @@ data and your development database is never reset.
 
 1. `backend\e2e_database.py` drops and re-creates the e2e database (empty). It refuses any database whose name
    does not end in `_e2e`, so it cannot touch `talentpath`.
-2. `python manage.py migrate` and `python manage.py seed --reset` against it.
+2. `python manage.py migrate` and `python manage.py seed --reset` against it. (Your development database is
+   filled separately with `python manage.py seed_demo`; see `docs/DEMO_GUIDE.md`.)
 3. Starts `python manage.py runserver 127.0.0.1:8001 --noreload` with `DATABASE_URL` set to the e2e database
    (real environment variables win over `backend\.env`, so the rest of `.env` still applies: keys, DEMO_MODE).
    Login, HIRA and contact throttles are raised for the suite. The server stops when the suite ends.

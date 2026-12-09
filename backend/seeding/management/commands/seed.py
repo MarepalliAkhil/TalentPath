@@ -16,9 +16,8 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import Profile, Role, User
@@ -31,13 +30,11 @@ from applications.services import (
     apply_to_job,
 )
 from core.brand import get_brand
-from files.models import StoredFile
 from files.storage import read_file
 from hira.knowledge import ENTRIES
 from hira.models import KnowledgeEntry
 from jobs.models import Job, JobStatus
 from jobs.services import unique_job_slug
-from notifications.models import EmailOutbox, Notification
 from org.models import Department, JobLevel, Location, Skill
 from org.taxonomy_data import SKILLS, skill_slug
 from seeding import demo_data as D
@@ -92,7 +89,9 @@ class Command(BaseCommand):
             self.seed_all(options)
         finally:
             lifecycle.resume(suspended)
-        lifecycle.backfill()
+        from seeding.demo_safety import demo_users
+
+        lifecycle.backfill(users=demo_users())  # demo accounts only: a seed never changes a real account
         from ai.retrieval import reindex
         from hr import handbook
 
@@ -159,21 +158,20 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ reset
     def reset(self):
-        """Remove only demo data: *.example users, their jobs and related records."""
-        demo_users = User.objects.filter(email__endswith=".example")
-        demo_jobs = Job.objects.filter(created_by__in=demo_users)
-        hiring.reset_hiring(demo_users, demo_jobs)
-        Application.objects.filter(Q(job__in=demo_jobs) | Q(candidate__in=demo_users)).delete()
-        demo_jobs.delete()
-        StoredFile.objects.filter(owner__in=demo_users).delete()
-        Notification.objects.filter(user__in=demo_users).delete()
-        EmailOutbox.objects.filter(to_email__endswith=".example").delete()
-        demo_users.delete()
-        # Payroll runs of people without a manager outlive their (demo) lines: drop the empty ones.
-        from payroll.models import PayrollRun
+        """Remove only demo data (seeding/demo_safety.py): real accounts and their data are never touched."""
+        from seeding.demo_safety import DemoResetRefused, safe_reset
 
-        PayrollRun.objects.filter(manager__isnull=True, lines__isnull=True).delete()
-        self.stdout.write("Demo data removed.")
+        try:
+            result = safe_reset()
+        except DemoResetRefused as exc:
+            raise CommandError(str(exc)) from exc
+        kept = ""
+        if result["kept_users"] or result["kept_jobs"]:
+            kept = (
+                f" Kept {result['kept_jobs']} demo job(s) and {result['kept_users']} demo account(s) "
+                "that real records point at."
+            )
+        self.stdout.write(f"Demo data removed ({result['demo_users_removed']} demo accounts).{kept}")
 
     # -------------------------------------------------------------------- org
     def seed_org(self):

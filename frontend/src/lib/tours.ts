@@ -7,6 +7,8 @@ export interface TourStep {
   text: string;
   /** Where to find it when the target is not on screen (phones: inside the menu). */
   where?: string;
+  /** UI Part 3: a button on the card besides Next/Finish ("Open it now", "Watch the story"). */
+  action?: 'open-recruiters' | 'watch-story';
 }
 
 const nav = (path: string) => `nav:${path}`;
@@ -28,7 +30,15 @@ const ASK: TourStep = {
   text: 'Ask me in plain words, Hinglish is fine. I answer from your own data and never make things up.',
 };
 
-export const TOURS: Record<string, TourStep[]> = {
+/** UI Part 3: every tour ends by pointing at For recruiters (how it is built, with the evidence). */
+export const FOR_RECRUITERS_STEP: TourStep = {
+  target: 'for-recruiters',
+  title: 'For recruiters',
+  text: 'How this project is built, the story film, the quality evidence and its honest limits, on one public page.',
+  action: 'open-recruiters',
+};
+
+const ROLE_TOURS: Record<string, TourStep[]> = {
   candidate: [
     {
       target: nav('/candidate'),
@@ -197,8 +207,31 @@ export const TOURS: Record<string, TourStep[]> = {
   ],
 };
 
+export const TOURS: Record<string, TourStep[]> = Object.fromEntries(
+  Object.entries(ROLE_TOURS).map(([role, steps]) => [role, [...steps, FOR_RECRUITERS_STEP]]),
+);
+
 export function tourFor(role: string): TourStep[] {
   return TOURS[role] ?? [];
 }
+
+/** UI Part 3: the visitor tour of the career site (no account), started from the home page. */
+export const VISITOR_TOUR: TourStep[] = [
+  {
+    target: 'site-jobs',
+    title: 'Jobs',
+    text: 'Search open roles by skill, place or work mode. Every job lists its skills and how hiring works.',
+  },
+  { target: 'home-search', title: 'Search', text: 'Type a skill or a title, or pick a department.' },
+  { target: 'ask-hira', title: 'Ask me', text: 'I answer questions about jobs and how hiring works here, in plain words.' },
+  { ...FOR_RECRUITERS_STEP, target: 'site-for-recruiters' },
+  {
+    target: 'watch-story',
+    title: 'Watch the story',
+    text: 'One candidate’s path from the first search to the first payslip, in 60 seconds. No sound.',
+    action: 'watch-story',
+  },
+];
+export const VISITOR_TOUR_EVENT = 'tp-visitor-tour:start';
 
 export const TOUR_START_EVENT = 'hira-tour:start';

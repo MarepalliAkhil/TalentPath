@@ -44,12 +44,16 @@ const demoOn = {
 // A blocklist of real hiring and HR product companies: none may appear on the page or in its meta tags.
 const REAL_COMPANIES = ['Phenom', 'TurboHire', 'Darwinbox', 'Keka', 'Workday', 'Naukri', 'LinkedIn Talent', 'Greenhouse', 'Lever'];
 const SECTIONS = [
-  'About the project',
-  'How it works for each role',
-  'About HIRA',
-  'Try it',
-  'How it is built',
+  'Overview',
+  'The journey',
+  'HIRA for every role',
+  'Hiring features',
+  'HR, onboarding and payroll',
+  'Architecture',
+  'Quality evidence',
+  'Security and privacy',
   'Honest limits',
+  'Try it',
   'About me',
   'Contact',
 ];
@@ -78,8 +82,9 @@ describe('For recruiters page (Prompt 4, A)', () => {
     ).toEqual(SECTIONS);
     expect(within(menu).getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '#contact');
     expect(screen.getByRole('link', { name: brand.author.email })).toHaveAttribute('href', `mailto:${brand.author.email}`);
-    expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', brand.author.github);
-    expect(screen.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', brand.author.linkedin);
+    const hrefs = (name: RegExp) => screen.getAllByRole('link', { name }).map((a) => a.getAttribute('href'));
+    expect(hrefs(/GitHub/)).toContain(brand.author.github);
+    expect(hrefs(/LinkedIn/)).toContain(brand.author.linkedin);
     expect(screen.getByRole('list', { name: 'The flow, step by step' }).children.length).toBeGreaterThanOrEqual(10);
     expect((await screen.findAllByRole('button', { name: /Try as/i })).length).toBeGreaterThan(0);
     expect(await axeViolations()).toEqual([]);
@@ -138,10 +143,11 @@ describe('For recruiters page (Prompt 4, A)', () => {
 
 // ---------------------------------------------------------------- B. the tour
 describe('HIRA tour guide (Prompt 4, B)', () => {
-  it('has one tour per role with 5 to 8 steps', () => {
+  it('has one tour per role with 5 to 9 steps, ending at For recruiters (UI Part 3)', () => {
     for (const role of ['candidate', 'recruiter', 'manager', 'employee', 'hr', 'admin']) {
       expect(TOURS[role].length, role).toBeGreaterThanOrEqual(5);
-      expect(TOURS[role].length, role).toBeLessThanOrEqual(8);
+      expect(TOURS[role].length, role).toBeLessThanOrEqual(9);
+      expect(TOURS[role].at(-1)?.title, role).toBe('For recruiters');
     }
   });
 

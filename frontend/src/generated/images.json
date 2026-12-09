@@ -862,5 +862,183 @@
         1600
       ]
     }
+  },
+  "story": {
+    "scene-1-discover": {
+      "src": "/story/scene-1-discover.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-1-discover-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-1-discover-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-1-discover-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-2-apply": {
+      "src": "/story/scene-2-apply.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-2-apply-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-2-apply-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-2-apply-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-3-assignment": {
+      "src": "/story/scene-3-assignment.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-3-assignment-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-3-assignment-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-3-assignment-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-4-interview": {
+      "src": "/story/scene-4-interview.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-4-interview-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-4-interview-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-4-interview-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-5-offer": {
+      "src": "/story/scene-5-offer.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-5-offer-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-5-offer-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-5-offer-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-6-onboarding": {
+      "src": "/story/scene-6-onboarding.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-6-onboarding-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-6-onboarding-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-6-onboarding-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-7-first-day": {
+      "src": "/story/scene-7-first-day.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-7-first-day-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-7-first-day-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-7-first-day-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    },
+    "scene-8-peak": {
+      "src": "/story/scene-8-peak.webp",
+      "width": 1344,
+      "height": 756,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/story/generated/scene-8-peak-640.webp"
+        },
+        {
+          "w": 1080,
+          "src": "/story/generated/scene-8-peak-1080.webp"
+        },
+        {
+          "w": 1344,
+          "src": "/story/generated/scene-8-peak-1344.webp"
+        }
+      ],
+      "skipped": [
+        1600
+      ]
+    }
   }
 }

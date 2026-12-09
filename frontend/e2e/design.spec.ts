@@ -22,7 +22,18 @@ async function check(page: Page, path: string, width: number, scheme: 'light' | 
       // Elements inside a scrolling region (wide tables, chips) may be wider: that region scrolls, not the page.
       if (el.closest('[role="region"], .overflow-x-auto, .overflow-auto, [data-scroll]')) continue;
       const r = el.getBoundingClientRect();
-      if (r.width && r.right > limit + 1) out.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 120));
+      if (!r.width || r.right <= limit + 1) continue;
+      // UI Part 2: decorative layers cut off by a parent that hides overflow and itself fits the screen (the
+      // hero's clouds and climber, the scrolling marquees) are not visible past the edge. The scrollWidth
+      // check above still fails if anything really widens the page.
+      let clipped = false;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (/(hidden|clip)/.test(getComputedStyle(a).overflowX) && a.getBoundingClientRect().right <= limit + 1) {
+          clipped = true;
+          break;
+        }
+      }
+      if (!clipped) out.push(`${el.tagName.toLowerCase()}.${el.className}`.slice(0, 120));
     }
     return { overflow: document.documentElement.scrollWidth - limit, out: out.slice(0, 5) };
   });

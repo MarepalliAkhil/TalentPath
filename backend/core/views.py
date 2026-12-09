@@ -126,3 +126,54 @@ class AuditListView(PolicyAPIView):
             }
 
         return paginate(self, request, qs, row)
+
+
+class DemoDataView(PolicyAPIView):
+    """Demo data prompt: the admin dashboard's Demo data box.
+
+    GET: what demo data exists per area (read-only counts) and whether a reset can be started.
+    POST {"confirm": "RESET"}: rebuild the demo data in the background (`seed_demo --reset`). Only demo
+    rows change; a reset that would touch a real account is rolled back. Needs DEMO_MODE, and a real
+    admin: the shared demo admin cannot reset the data for every other visitor.
+    """
+
+    policy_actions = {"GET": "admin.demo_status", "POST": "admin.demo_reset"}
+
+    def _blocked(self, request) -> str:
+        from .demo import demo_mode, is_demo_email
+
+        if not demo_mode():
+            return "Demo mode is off (DEMO_MODE in backend/.env), so the demo data cannot be reset here."
+        if is_demo_email(request.user.email):
+            return "The shared demo admin cannot reset the demo data. Sign in with your own admin account."
+        return ""
+
+    def get(self, request):
+        from seeding.demo_status import demo_status
+
+        from .demo import demo_mode, last_reset
+
+        blocked = self._blocked(request)
+        return Response(
+            {
+                **demo_status(),
+                "demo_mode": demo_mode(),
+                "can_reset": not blocked,
+                "blocked_reason": blocked,
+                "reset": last_reset(),
+            }
+        )
+
+    def post(self, request):
+        from .audit import audit
+        from .demo import start_demo_reset_in_background
+
+        blocked = self._blocked(request)
+        if blocked:
+            return Response({"detail": blocked}, status=409)  # allowed by policy, refused by state
+        if str(request.data.get("confirm") or "") != "RESET":
+            return Response({"confirm": ["Type RESET to confirm."]}, status=400)
+        state = start_demo_reset_in_background()
+        if state == "started":
+            audit(request, "demo.reset_requested")
+        return Response({"state": state}, status=202 if state == "started" else 200)

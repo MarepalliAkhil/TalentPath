@@ -298,9 +298,9 @@ def seed_scorecard_times(now) -> int:
     from interviews.models import Scorecard
 
     fixed = 0
-    for card in Scorecard.objects.filter(submitted_at__gte=now - timedelta(minutes=30)).select_related(
-        "interview", "interviewer"
-    ):
+    for card in Scorecard.objects.filter(
+        submitted_at__gte=now - timedelta(minutes=30), interviewer__email__endswith=".example"
+    ).select_related("interview", "interviewer"):
         ends = card.interview.ends_at
         if ends is None or ends >= now:
             continue

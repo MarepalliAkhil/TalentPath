@@ -59,6 +59,7 @@ export function FlipBook({
   page: controlled,
   onPageChange,
   headingLevel = 'h3',
+  onReady,
 }: {
   label: string;
   pages: BookPage[];
@@ -66,6 +67,8 @@ export function FlipBook({
   page?: number;
   onPageChange?: (page: number) => void;
   headingLevel?: 'h3' | 'h4';
+  /** Called once the book is on the page (it is loaded lazily; links to a section focus it then). */
+  onReady?: () => void;
 }) {
   const still = useStill();
   const roomy = useMediaQuery('(min-width: 360px)');
@@ -81,6 +84,9 @@ export function FlipBook({
     if (controlled !== undefined && controlled !== page) setPage(Math.max(0, Math.min(total - 1, controlled)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlled]);
+
+  const ready = useRef(onReady);
+  useEffect(() => ready.current?.(), []);
 
   const go = (to: number) => {
     if (to < 0 || to >= total || to === page) return;

@@ -94,20 +94,33 @@ test('the For recruiters page is public, accessible and can start the demo', asy
   const text = `${await page.locator('body').innerText()} ${await page.locator('head').innerHTML()}`;
   for (const name of ['Phenom', 'TurboHire', 'Darwinbox', 'Keka', 'Workday', 'Naukri']) expect(text).not.toContain(name);
   const sections = [
-    'About the project',
-    'How it works for each role',
-    'About HIRA',
-    'Try it',
-    'How it is built',
+    'Overview',
+    'The journey',
+    'HIRA for every role',
+    'Hiring features',
+    'HR, onboarding and payroll',
+    'Architecture',
+    'Quality evidence',
+    'Security and privacy',
     'Honest limits',
+    'Try it',
     'About me',
     'Contact',
   ];
   for (const name of sections) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
-  const menu = page.getByRole('navigation', { name: 'On this page' });
-  expect(await menu.getByRole('link').allInnerTexts()).toEqual(sections);
-  await menu.getByRole('link', { name: 'Contact' }).click();
-  await expect(menu.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'location');
+  // UI Part 3: a sticky left menu on wide screens, a "3 of 12" bar with Previous and Next on phones.
+  if ((page.viewportSize()?.width ?? 1280) >= 1024) {
+    const menu = page.getByRole('navigation', { name: 'On this page' });
+    expect(await menu.getByRole('link').allInnerTexts()).toEqual(sections);
+    await menu.getByRole('link', { name: 'Contact' }).click();
+    await expect(menu.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'location');
+  } else {
+    const bar = page.getByTestId('section-bar');
+    await expect(bar).toContainText(`1 of ${sections.length}`);
+    await bar.getByRole('button', { name: 'Next section' }).click();
+    await expect(bar).toContainText(`2 of ${sections.length}`);
+    await page.getByRole('heading', { level: 2, name: 'Contact' }).scrollIntoViewIfNeeded();
+  }
   await expect(page.getByRole('form', { name: 'Contact form' })).toBeVisible();
   await expectAccessible(page);
   const config = (await (await page.request.get('/api/demo/config')).json()) as { demo_mode: boolean };

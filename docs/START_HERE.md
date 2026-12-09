@@ -35,9 +35,11 @@ pip install -r requirements-dev.txt
 python ..\scripts\generate_env.py
 python manage.py makemigrations --check --dry-run
 python manage.py migrate
-python manage.py seed
+python manage.py seed_demo
 python manage.py runserver
 ```
+
+- `seed_demo` fills the development database (`talentpath`) with complete, fictional demo data for every screen. It is safe to run again, never touches a real account (your own admin included) and `seed_demo --status` shows what is there. See `docs/DEMO_GUIDE.md`. (`python manage.py seed` still works; `seed_demo` runs it and fills the last gaps.)
 
 - `generate_env.py` creates `backend\.env` with fresh random keys. It never overwrites an existing `.env`. The file is ignored by git.
 - `makemigrations --check` should print `No changes detected`. The migrations were written by hand (see DECISIONS.md, D-14). If it reports changes, run `python manage.py makemigrations` once and commit the result.
@@ -169,7 +171,7 @@ Run `python manage.py seed --reset` first.
 2. **Employee applies internally.** Sign in as `employee@demo.example` → **Internal jobs**. Each job shows your match. Read the rule ("Your reporting manager is told only if your application reaches the Interview stage"), choose **Apply** → **Send application**. It goes through the same pipeline and blind screening. On **Career map**, **Your next role** shows higher levels in your department and the skills between you and them.
 3. **The manager hears at Interview, not before.** As the job's recruiter (open the job's board as `hr@demo.example`), move the internal application to Screening, then Interview: only now does the employee's manager get a notification. HR can change the stage on **HR settings → Work policy** (Interview or Offer).
 4. **HR analytics.** Sign in as `hr@demo.example` → **Analytics**. **Hiring**: time to hire, time in stage, funnel, sources, offers, interviewer load, HIRA automation and score versus outcome (labelled synthetic). **People**: leave utilisation, absenteeism and late trends, onboarding and mobility. Each section has a one-line summary, **Chart / Table** and a **CSV** download; try the date and department filters. Recruiters and hiring managers see only their own jobs; employees do not see Analytics.
-5. **For recruiters and demo mode.** Open `http://localhost:5173/for-recruiters` (also linked in the career site header and footer). With `DEMO_MODE=true` in `backend/.env`, this page (and only this page) shows **Try as Candidate / Recruiter / Manager / Employee / HR / Admin**. Choose **Try as HR**: you are signed in straight away. Since Prompt 1 there is no demo banner and the login page has no demo buttons. Demo accounts cannot change their password, invite staff or move applications in bulk.
+5. **For recruiters and demo mode.** Open `http://localhost:5173/for-recruiters` (also linked in the career site header and footer). With `DEMO_MODE=true` in `backend/.env`, this page (and only this page) shows **Try as Candidate / Recruiter / Manager / Employee / HR / Admin**. Choose **Try as HR**: you are signed in straight away, even if you were signed in as someone else (you are signed out first). The buttons need `DEMO_LOGIN_ENABLED=true` too (it follows `DEMO_MODE` when not set) and the demo accounts from `python manage.py seed_demo`. Since Prompt 1 there is no demo banner and the login page has no demo buttons. Demo accounts cannot change their password, invite staff or move applications in bulk.
 
 Metric definitions: `docs/ANALYTICS.md`.
 

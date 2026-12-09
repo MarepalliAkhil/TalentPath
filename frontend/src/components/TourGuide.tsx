@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { api } from '@/lib/api';
 import { assistant } from '@/lib/brand';
@@ -35,6 +36,7 @@ function automatedWithoutOptIn(): boolean {
 export function TourGuide() {
   const { user } = useAuth();
   const client = useQueryClient();
+  const navigate = useNavigate();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const state = useQuery({
     queryKey: ['tour'],
@@ -181,15 +183,27 @@ export function TourGuide() {
           <Button variant="ghost" className="min-h-10 px-3" onClick={() => finish('skip')}>
             Skip tour
           </Button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             {step && (
               <Button variant="secondary" className="min-h-10 px-3" onClick={() => setIndex(index - 1)} disabled={index === 0}>
                 Back
               </Button>
             )}
+            {step?.action === 'open-recruiters' && (
+              <Button
+                variant="secondary"
+                className="min-h-10 px-3"
+                onClick={() => {
+                  finish('complete');
+                  navigate('/for-recruiters');
+                }}
+              >
+                Open it now
+              </Button>
+            )}
             {step ? (
               <Button className="min-h-10 px-3" onClick={() => (last ? finish('complete') : setIndex(index + 1))}>
-                {last ? 'Finish' : 'Next'}
+                {last ? 'Finish tour' : 'Next'}
               </Button>
             ) : (
               <Button className="min-h-10 px-3" onClick={() => setIndex(0)}>

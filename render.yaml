@@ -20,6 +20,9 @@ services:
         value: "false"
       - key: DEMO_MODE
         value: "true"
+      # One-click "Try as" sign-in to the seeded demo accounts on /for-recruiters (needs DEMO_MODE).
+      - key: DEMO_LOGIN_ENABLED
+        value: "true"
       # Behind Vercel's rewrite and Render's proxy: the client IP is the second address from the right.
       - key: NUM_PROXIES
         value: "2"

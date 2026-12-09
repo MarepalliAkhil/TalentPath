@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { api } from '@/lib/api';
-import { SOURCE_LABEL, type DemoConfig, type PathStep, type ProfileResume } from '@/lib/growth';
+import { ApiError, api } from '@/lib/api';
+import { SOURCE_LABEL, demoLoginOn, type DemoConfig, type PathStep, type ProfileResume } from '@/lib/growth';
 import type { User } from '@/lib/types';
 import { errorText } from '@/lib/pipeline';
 import { Button, ErrorNote, SuccessNote } from './ui';
@@ -17,7 +17,11 @@ export function useDemoConfig() {
   });
 }
 
-/** "Try as …" buttons: sign in to a seeded demo account. Shown only when demo mode is on. */
+/**
+ * "Try as …" buttons (D-161): sign in to a seeded demo account, from anywhere. Someone already signed in is
+ * signed out first (the server revokes their session), their cached data is dropped, and they land on the
+ * demo role's dashboard, where HIRA's first-login tour is offered. Hidden when one-click demo sign-in is off.
+ */
 export function DemoButtons({ heading = 'Try it as' }: { heading?: string }) {
   const config = useDemoConfig();
   const client = useQueryClient();
@@ -25,23 +29,36 @@ export function DemoButtons({ heading = 'Try it as' }: { heading?: string }) {
   const signIn = useMutation({
     mutationFn: (role: string) => api<{ user: User }>('/auth/demo-login', { method: 'POST', body: { role } }),
     onSuccess: ({ user }) => {
+      // Drop everything cached for the previous person, then show the demo account.
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' && query.queryKey[0] !== 'demo-config' });
       client.setQueryData(['me'], user);
       navigate(user.dashboard, { replace: true });
     },
   });
-  if (!config.data?.demo_mode) return null;
+  if (!demoLoginOn(config.data)) return null;
+  const accounts = config.data!.accounts;
+  const notReady = accounts.some((a) => a.ready === false);
+  const missing = signIn.error instanceof ApiError && signIn.error.status === 409;
   return (
     <div role="group" aria-label="Try the demo" className="flex flex-col gap-2">
       <p className="text-sm font-semibold text-ink">{heading}</p>
       <div className="flex flex-wrap gap-2">
-        {config.data.accounts.map((a) => (
+        {accounts.map((a) => (
           <Button key={a.role} variant="secondary" onClick={() => signIn.mutate(a.role)} disabled={signIn.isPending}>
             Try as {a.role === 'hr' ? 'HR' : a.label.toLowerCase()}
           </Button>
         ))}
       </div>
-      <p className="text-xs text-muted">Signs you in to a seeded account with fictional data.</p>
-      {signIn.isError && <ErrorNote>{errorText(signIn.error)}</ErrorNote>}
+      <p className="text-xs text-muted">
+        Signs you in to a seeded account with fictional data. If you are signed in, you are signed out first.
+      </p>
+      {(notReady || missing) && (
+        <p role="status" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning">
+          The demo accounts are being set up on this server, so this sign-in is not ready yet. Please try again a little later, or browse
+          the career site meanwhile.
+        </p>
+      )}
+      {signIn.isError && !missing && <ErrorNote>{errorText(signIn.error)}</ErrorNote>}
     </div>
   );
 }

@@ -224,6 +224,7 @@ export function AppShell() {
         </div>
       )}
       <div className={isDesktop ? (slim ? 'pl-[5.25rem]' : 'pl-[17.5rem]') : ''}>
+        <div className="nav-veil" aria-hidden="true" data-testid="nav-veil" />
         <header className="glass-panel sticky top-3 z-20 mx-3 mt-3 flex items-center gap-2 px-3 py-2 sm:px-4 lg:mr-3">
           {!isDesktop && (
             <>

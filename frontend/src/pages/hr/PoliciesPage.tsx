@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { FlipBook, type BookPage } from '@/components/FlipBook';
+import type { BookPage } from '@/components/FlipBook';
+
+// Loaded on demand (the home page loads it the same way), so it is one small chunk, not part of the main bundle.
+const FlipBook = lazy(() => import('@/components/FlipBook').then((m) => ({ default: m.FlipBook })));
 import { ErrorNote, PageHeader, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -31,6 +34,7 @@ export function PoliciesPage() {
   const target = hash.slice(1);
   const linkedPage = pages.findIndex((p) => p.sections.some((sec) => sec.id === target));
   const [bookPage, setBookPage] = useState<number | undefined>(undefined);
+  const [bookReady, setBookReady] = useState(false);
   useEffect(() => {
     if (linkedPage >= 0) setBookPage(linkedPage);
   }, [linkedPage]);
@@ -42,7 +46,7 @@ export function PoliciesPage() {
       el.scrollIntoView?.({ block: 'start' });
       el.focus({ preventScroll: true });
     }
-  }, [hash, target, query.data, bookPage]);
+  }, [hash, target, query.data, bookPage, bookReady]);
 
   if (query.isPending) return <PageLoader />;
   if (query.isError) return <ErrorNote onRetry={() => void query.refetch()}>We could not load the policies.</ErrorNote>;
@@ -123,7 +127,15 @@ export function PoliciesPage() {
         </h2>
         <p className="mb-4 text-sm text-ink-soft">One chapter per page. Swipe, use the arrow keys or the chapter buttons.</p>
         <div className="mx-auto max-w-3xl">
-          <FlipBook label="Employee handbook" pages={pages} page={bookPage} onPageChange={setBookPage} />
+          <Suspense fallback={<div className="book-page skeleton min-h-[16rem]" aria-hidden="true" />}>
+            <FlipBook
+              label="Employee handbook"
+              pages={pages}
+              page={bookPage}
+              onPageChange={setBookPage}
+              onReady={() => setBookReady(true)}
+            />
+          </Suspense>
         </div>
       </section>
     </>

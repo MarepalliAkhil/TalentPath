@@ -10,6 +10,9 @@
  *   three climber poses (exported on white) get a transparent background the same way as HIRA, at 256 to
  *   1024 px, and are marked `alpha: true` (without them the hero falls back to hero-full.webp).
  * - Department photos (public/departments/): 640, 1080 and 1600 px wide.
+ * - Story film (public/story/): the eight complete scenes (scene-N-name.webp, 16:9, the character and HIRA are
+ *   already in the picture) at 640, 1080 and 1600 px wide, never above the original (1344 px today). Other files
+ *   in that folder (the old person-* cut-outs, climber-walk) are left alone and no longer sized.
  * - Writes public/<folder>/generated/<name>-<width>.webp and src/generated/images.json, which the app
  *   reads to build srcset lists. Originals are never changed or deleted.
  *
@@ -26,6 +29,7 @@ const HIRA_SIZES = [64, 128, 256, 512];
 const CUTOUT_SIZES = [256, 512, 768, 1024];
 const DEPARTMENT_WIDTHS = [640, 1080, 1600];
 const HERO_CUTOUTS = new Set(['hero-mountain', 'climber-walk', 'climber-reach', 'climber-summit']);
+const STORY_SCENE = /^scene-\d+-.+\.webp$/;
 const QUALITY = 78;
 
 /**
@@ -121,14 +125,14 @@ async function cutout(file, holes = false) {
  * `square`: every file is a square with a white background to cut out (HIRA). `cutouts`: only these
  * names are (the hero), with `cutoutWidths`; the rest of the folder is sized like a photo.
  */
-async function sized(folder, widths, square, { cutouts = null, cutoutWidths = widths } = {}) {
+async function sized(folder, widths, square, { cutouts = null, cutoutWidths = widths, only = null } = {}) {
   const dir = join(root, 'public', folder);
   if (!existsSync(dir)) return {};
   const out = join(dir, 'generated');
   mkdirSync(out, { recursive: true });
   const result = {};
   const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.webp'))
+    .filter((f) => f.endsWith('.webp') && (!only || only.test(f)))
     .sort();
   for (const file of files) {
     const name = basename(file, '.webp');
@@ -167,6 +171,7 @@ async function main() {
     hira: await sized('hira', HIRA_SIZES, true),
     hero: await sized('hero', BACKGROUND_WIDTHS, false, { cutouts: HERO_CUTOUTS, cutoutWidths: CUTOUT_SIZES }),
     departments: await sized('departments', DEPARTMENT_WIDTHS, false),
+    story: await sized('story', DEPARTMENT_WIDTHS, false, { only: STORY_SCENE }),
   };
   mkdirSync(join(root, 'src', 'generated'), { recursive: true });
   writeFileSync(join(root, 'src', 'generated', 'images.json'), `${JSON.stringify(manifest, null, 2)}\n`);

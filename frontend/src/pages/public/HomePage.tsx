@@ -9,6 +9,8 @@ import { usePublicStats } from '@/lib/jobsData';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/motion';
 import { buttonClass, Button, ErrorNote } from '@/components/ui';
+import { STORY_SECONDS, openStory } from '@/lib/story';
+import { VISITOR_TOUR_EVENT } from '@/lib/tours';
 import { api } from '@/lib/api';
 import { assistant, brand } from '@/lib/brand';
 import type { IconName } from '@/lib/nav';
@@ -41,7 +43,7 @@ const FEATURES: { label: string; text: string; icon: IconName; to: string }[] = 
   { label: 'Explainable matching', text: 'Every score comes with its reasons.', icon: 'chart', to: '/for-recruiters#matching' },
   { label: 'Fair screening', text: 'Blind review, no photo or surname.', icon: 'scale', to: '/for-recruiters#fair-screening' },
   { label: `${assistant.name} assistant`, text: 'Guides every role, people decide.', icon: 'sparkle', to: '/for-recruiters#hira' },
-  { label: 'Hire to payroll', text: 'One flow to the first payslip.', icon: 'layers', to: '/for-recruiters#about' },
+  { label: 'Hire to payroll', text: 'One flow to the first payslip.', icon: 'layers', to: '/for-recruiters#overview' },
 ];
 
 function FeatureBar() {
@@ -97,7 +99,7 @@ export function HomePage() {
         search={
           <>
             {/* The job search sits on a glass card. */}
-        <div className="glass-strong max-w-xl rounded-xl2 p-3 sm:p-4">
+        <div className="glass-strong max-w-xl rounded-xl2 p-3 sm:p-4" data-tour="home-search">
           <form role="search" onSubmit={onSearch} className="flex flex-col gap-2 sm:flex-row">
             <label htmlFor="home-search" className="sr-only">
               Search jobs by title or keyword
@@ -148,7 +150,20 @@ export function HomePage() {
           <a href="#how-it-works" className={buttonClass('secondary', 'min-h-12 px-5 text-base')}>
             See how it works
           </a>
+          {/* UI Part 3: the 60 second story film (full screen) and HIRA's visitor tour. */}
+          <button type="button" data-tour="watch-story" onClick={openStory} className={buttonClass('secondary', 'min-h-12 px-4 text-base')}>
+            <Icon name="play" className="h-4 w-4" /> Watch the story ({STORY_SECONDS} s)
+          </button>
         </div>
+        <p className="mt-3 text-sm">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(VISITOR_TOUR_EVENT))}
+            className="font-semibold text-primary-strong underline"
+          >
+            Take a quick tour with {assistant.name}
+          </button>
+        </p>
       </HeroClimb>
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-12 sm:px-6">

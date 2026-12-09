@@ -21,14 +21,23 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.audit import audit
 from core.auth import clear_auth_cookies, set_auth_cookies
-from core.demo import check_demo_upload, demo_account_for, demo_config, demo_mode, deny_demo, is_demo_email
+from core.demo import (
+    DEMO_ROLES,
+    check_demo_upload,
+    demo_account_for,
+    demo_config,
+    demo_login_enabled,
+    demo_mode,
+    deny_demo,
+    is_demo_email,
+)
 from core.utils import paginate
 from core.views import PolicyAPIView
 from files.storage import read_file, save_file
 from hr import worktime
 
 from . import people, tokens
-from .models import Profile, Role, TokenPurpose, User
+from .models import Profile, Role, TokenPurpose, TourState, User
 from .serializers import (
     LoginSerializer,
     NotificationPrefsSerializer,
@@ -64,6 +73,19 @@ def _signed_in_response(user: User, status_code: int) -> Response:
     response = Response({"user": user_dict(user)}, status=status_code)
     set_auth_cookies(response, refresh)
     return response
+
+
+def _end_refresh_token(request) -> None:
+    """Revoke the refresh token in the request's cookie (sign-out), if there is one."""
+    raw = request.COOKIES.get(settings.REFRESH_COOKIE)
+    if not raw:
+        return
+    try:
+        token = RefreshToken(raw)
+        worktime.end_session(token)
+        token.blacklist()
+    except TokenError:
+        pass
 
 
 class CsrfView(PolicyAPIView):
@@ -162,14 +184,7 @@ class LogoutView(PolicyAPIView):
     policy_action = "auth.logout"
 
     def post(self, request):
-        raw = request.COOKIES.get(settings.REFRESH_COOKIE)
-        if raw:
-            try:
-                token = RefreshToken(raw)
-                worktime.end_session(token)
-                token.blacklist()
-            except TokenError:
-                pass
+        _end_refresh_token(request)
         if request.user.is_authenticated:
             audit(request, "auth.logout")
         response = Response(status=status.HTTP_204_NO_CONTENT)
@@ -490,18 +505,57 @@ class DemoConfigView(PolicyAPIView):
         return Response(demo_config())
 
 
+class DemoLoginThrottle(ScopedRateThrottle):
+    """Per visitor IP, signed in or not: switching accounts must not reset the count."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
 class DemoLoginView(PolicyAPIView):
-    """Sign in to a seeded demo account by role. Only works when DEMO_MODE is on."""
+    """One-click sign-in to a seeded demo account by role (D-161).
+
+    - Only when DEMO_LOGIN_ENABLED (and DEMO_MODE) is on; otherwise 404 and the buttons are hidden.
+    - Anyone may use it, signed in or not: a signed-in person is signed out cleanly first (their refresh
+      token is revoked and the sign-out audited), then signed in to the demo account.
+    - Only the six fixed demo addresses (`core.demo.DEMO_ACCOUNTS`) can be reached; the request never
+      names an email, so a real account can never be signed in to this way.
+    - Rate limited per IP (`THROTTLE_DEMO_LOGIN`, 30 an hour) and audited (`auth.demo_login`).
+    - HIRA's first-login tour is offered again, as on a first login.
+    """
 
     policy_action = "auth.demo_login"
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
+    throttle_classes = [DemoLoginThrottle]
+    throttle_scope = "demo_login"
 
     def post(self, request):
-        if not demo_mode():
-            return Response({"detail": "Demo sign-in is switched off."}, status=status.HTTP_404_NOT_FOUND)
-        user = demo_account_for(str(request.data.get("role") or ""))
+        if not demo_login_enabled():
+            return Response(
+                {"detail": "One-click demo sign-in is switched off."}, status=status.HTTP_404_NOT_FOUND
+            )
+        role = str(request.data.get("role") or "")
+        if role not in DEMO_ROLES:
+            return Response({"role": "Choose one of the demo roles."}, status=status.HTTP_400_BAD_REQUEST)
+        user = demo_account_for(role)
         if user is None:
-            return Response({"role": "Choose one of the demo roles (run the seed first)."}, status=400)
-        audit(request, "auth.demo_login", actor=user, target=user, role=user.role)
+            return Response(
+                {
+                    "detail": "The demo accounts are not set up on this server yet. Please try again later.",
+                    "code": "demo_accounts_missing",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        previous = request.user if request.user.is_authenticated else None
+        if previous is not None:
+            _end_refresh_token(request)
+            audit(request, "auth.logout", actor=previous, reason="demo_switch", to_role=user.role)
+        TourState.objects.filter(user=user, role=user.role).delete()  # offer HIRA's tour as on a first login
+        audit(
+            request,
+            "auth.demo_login",
+            actor=user,
+            target=user,
+            role=user.role,
+            switched_from=previous.role if previous is not None else "",
+        )
         return _signed_in_response(user, status.HTTP_200_OK)

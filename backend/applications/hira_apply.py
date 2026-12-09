@@ -19,6 +19,7 @@ submits, and resume or answer text is data, never instructions.
 """
 
 import json
+import logging
 import re
 import time
 from datetime import date, timedelta
@@ -31,6 +32,8 @@ from core.audit import audit
 
 from . import schema
 from .models import ApplicationDraft, ApplyChat
+
+logger = logging.getLogger(__name__)
 
 MAX_TURNS = 400
 MAX_TEXT = 1000
@@ -1114,8 +1117,10 @@ def view(chat: ApplyChat, user, job, *, new: list | None = None, full: bool = Fa
     asking = fields.get(state.get("asking") or "")
     proposed = state.get("proposed")
     career = _profile_resume(user)
-    done = [f for f in job_fields(job) if f["kind"] != "resume" and _done(f, state, data, user)]
     total = [f for f in job_fields(job) if f["kind"] != "resume" and _applicable(f, data, user)]
+    # Only fields that apply count as done (a locked date of birth or a field that no longer applies
+    # after a change used to push the count past the total, e.g. "26/24").
+    done = [f for f in total if _done(f, state, data, user)]
     from ai import control
 
     out = {
@@ -1563,6 +1568,21 @@ def _back_one(user, job, state, data, fields, lang, transcript, new):
         _advance(user, job, state, data, lang, transcript, new)
 
 
+def _readable_error(job, detail, path: str = "") -> str:
+    """The first message in a (possibly nested) DRF error, prefixed with the field's label."""
+    if isinstance(detail, dict):
+        for key, value in detail.items():
+            return _readable_error(job, value, f"{path}.{key}" if path else str(key))
+        return "Please check your answers."
+    if isinstance(detail, (list, tuple)):
+        return _readable_error(job, detail[0], path) if detail else "Please check your answers."
+    field = _by_key(job).get(path)
+    label = field["label"] if field else ""
+    if not label and path.startswith("answers."):
+        label = "Screening question"
+    return f"{label}: {detail}" if label else str(detail)
+
+
 def submit(chat: ApplyChat, request, job, *, info_true: bool, accept_terms: bool) -> dict:
     """The candidate pressed Submit on the review card (a separate endpoint the model cannot reach). The
     draft goes through the form's own validation and the form's own submission service."""
@@ -1581,16 +1601,25 @@ def submit(chat: ApplyChat, request, job, *, info_true: bool, accept_terms: bool
         raise serializers.ValidationError({"resume": ["Attach your resume first."]})
     data["use_profile_resume"] = True
     data["declarations"] = {"info_true": bool(info_true), "accept_terms": bool(accept_terms)}
-    application = submit_application(
-        request, job=job, raw_form=json.dumps(data, default=str), source="hira_chat"
-    )
+    try:
+        application = submit_application(
+            request, job=job, raw_form=json.dumps(data, default=str), source="hira_chat"
+        )
+    except serializers.ValidationError as exc:
+        # The form's errors are nested ({"education": {"graduation_year": [...]}}); say which answer is
+        # wrong in words the review card shows, instead of a generic "Something went wrong".
+        raise serializers.ValidationError({"detail": [_readable_error(job, exc.detail)]}) from exc
     lang = state.get("lang", "en")
     new: list = []
-    similar = [
-        j
-        for j in closest_jobs(user, limit=6)["jobs"]
-        if j["slug"] != job.slug and j["audience"] != "internal"
-    ]
+    try:
+        similar = [
+            j
+            for j in closest_jobs(user, limit=6)["jobs"]
+            if j["slug"] != job.slug and j["audience"] != "internal"
+        ]
+    except Exception:  # noqa: BLE001 - suggestions are a courtesy; the application is already in
+        logger.exception("apply_chat: similar jobs failed after submit")
+        similar = []
     from .models import Application
 
     applied = set(Application.objects.filter(candidate=user).values_list("job__slug", flat=True))

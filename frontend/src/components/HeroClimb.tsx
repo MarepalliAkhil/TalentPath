@@ -281,7 +281,7 @@ export function HeroClimb({
   return (
     <section aria-labelledby="hero-heading" className="hero relative isolate -mt-[5.25rem] overflow-hidden pb-6 pt-[6.5rem] md:pb-8">
       <div aria-hidden="true" className="hero-sky absolute inset-0 -z-10">
-        <motion.div className="absolute inset-[-6%_0_-10%_0]" style={{ y: skyY }}>
+        <motion.div className="hero-sky-photo absolute inset-[-6%_0_-10%_0]" style={{ y: skyY }}>
           {layered ? (
             <Layer name="hero-sky" portrait="hero-sky-mobile" className="h-full w-full object-cover" sizes="100vw" eager />
           ) : (

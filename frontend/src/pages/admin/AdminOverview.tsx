@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { ErrorNote, PageHeader, PageLoader, StatTile, buttonClass } from '@/components/ui';
 import { CountUp } from '@/components/motion';
 import { AnomalyList } from '@/components/RoleSections';
+import { DemoDataBox } from '@/components/DemoDataBox';
 import { anomaliesFrom } from '@/lib/roleData';
 import type { PayrollRun } from '@/lib/payroll';
 import { api } from '@/lib/api';
@@ -88,6 +89,7 @@ export function AdminOverview() {
             </h2>
             <AnomalyList items={anomaliesFrom(flags, s.emails_by_status)} />
           </section>
+          <DemoDataBox />
           <section aria-labelledby="accounts-heading">
             <h2 id="accounts-heading" className="font-display text-xl font-semibold text-ink">
               Active accounts

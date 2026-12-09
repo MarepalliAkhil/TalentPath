@@ -152,6 +152,8 @@ ENDPOINTS = [
     E("insights.mine", "get", "/api/me/workload"),
     E("admin.reports", "get", "/api/admin/reports"),
     E("admin.reports", "post", "/api/admin/reports"),
+    E("admin.demo_status", "get", "/api/admin/demo-data"),
+    E("admin.demo_reset", "post", "/api/admin/demo-data"),
     E("payroll.corrections", "post", "/api/payroll/corrections/{pcorr}/decide"),
     E("payroll.payslips", "get", "/api/payroll/payslips"),
     E("payroll.payslip", "get", "/api/payroll/payslips/{pline}"),
@@ -600,7 +602,7 @@ def test_unknown_action_is_denied():
         ("internal.apply", {"employee"}),
         ("internal.jobs", {"employee"}),
         ("career.map", {"candidate", "employee"}),
-        ("auth.demo_login", {"anonymous"}),
+        ("auth.demo_login", {"anonymous", "candidate", "recruiter", "manager", "employee", "hr", "admin"}),
         ("offers.accept", {"candidate", "employee"}),
         ("leave.adjust", {"hr"}),
         ("hr.config", {"hr"}),
@@ -612,6 +614,8 @@ def test_unknown_action_is_denied():
         ("performance.calibrate", {"hr"}),
         ("performance.cycles", {"hr"}),
         ("admin.reports", {"admin"}),
+        ("admin.demo_status", {"admin"}),
+        ("admin.demo_reset", {"admin"}),
         ("hr.tickets_manage", {"hr"}),
         *[
             (action, {"recruiter", "manager", "employee", "hr"})

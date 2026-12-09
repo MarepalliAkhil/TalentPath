@@ -51,7 +51,7 @@ def test_demo_mode_is_off_by_default():
 @off
 def test_config_and_login_when_off(demo_users):
     data = APIClient().get("/api/demo/config").data
-    assert data == {"demo_mode": False, "accounts": [], "upload_limit_bytes": None}
+    assert data == {"demo_mode": False, "demo_login": False, "accounts": [], "upload_limit_bytes": None}
     assert APIClient().post("/api/auth/demo-login", {"role": "candidate"}, format="json").status_code == 404
 
 

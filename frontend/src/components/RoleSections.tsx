@@ -188,6 +188,7 @@ export function ProfileHero({ p, role, photoVersion = 0 }: { p: ProfileData; rol
 /** "Today on TalentPath": the one most useful next step (an open assignment, joining documents) or the
  * job the person is closest to on their career map. */
 export function TodayCard({ apps }: { apps: CandidateApplication[] }) {
+  const still = useStill();
   const map = useQuery({ queryKey: ['career-map'], queryFn: () => api<{ jobs: MapJob[] }>('/career/map'), retry: false });
   const task = apps.find((a) => a.assignment && ['open', 'in_progress'].includes(a.assignment.state) && a.assignment.link);
   const docs = apps.find((a) => a.onboarding);
@@ -222,7 +223,8 @@ export function TodayCard({ apps }: { apps: CandidateApplication[] }) {
   return (
     <motion.section
       aria-labelledby="today-heading"
-      initial={{ opacity: 0, y: 10 }}
+      // With "Reduce motion" it is simply there (a fade would also leave text half-transparent for a moment).
+      initial={still ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
       className="relative mb-6 overflow-hidden rounded-xl2 bg-midnight p-5 text-[#F2F0E9] shadow-lift sm:p-6"

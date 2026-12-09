@@ -146,7 +146,7 @@ def test_seed_week3b_people_leave_attendance_and_hire_demo():
     from offers.models import Offer, OfferStatus
 
     call_command("seed")
-    assert Employee.objects.count() == 30
+    assert Employee.objects.count() == 31  # 30 + the second HR person (demo data prompt)
     assert Employee.objects.filter(manager__isnull=False).count() >= 25
     assert Employee.objects.filter(buddy__isnull=False).exists()
     statuses = Counter(LeaveRequest.objects.values_list("status", flat=True))
@@ -254,7 +254,7 @@ def test_seed_prompt3_login_times_pay_and_payroll():
     statuses = set(PayrollRun.objects.values_list("status", flat=True))
     assert statuses == {"draft", "finalised"}
     mine = PayrollLine.objects.filter(employee__user__email="employee@demo.example", run__status="finalised")
-    assert mine.count() == 2 and all(line.data["net"] > 0 for line in mine)
+    assert mine.count() == 3 and all(line.data["net"] > 0 for line in mine)  # three finalised months
     assert PayrollCorrection.objects.filter(status="pending").count() == 1
     assert any(line.adjustment_paise for line in PayrollLine.objects.all())
     before = (LoginSession.objects.count(), PayProfile.objects.count(), PayrollRun.objects.count())

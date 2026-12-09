@@ -51,6 +51,7 @@ ORG = {
     "hm_gtm": ("Sales", "Hyderabad", "Head of Sales & Marketing", None, 1900),
     "hm_people": ("People & HR", "Hyderabad", "Head of People", None, 2100),
     "hr": ("People & HR", "Hyderabad", "HR Manager", "hm_people", 1500),
+    "hr2": ("People & HR", "Bengaluru", "HR Business Partner", "hm_people", 1100),
     "recruiter": ("People & HR", "Hyderabad", "Senior Recruiter", "hr", 1100),
     "recruiter2": ("People & HR", "Bengaluru", "Recruiter", "hr", 700),
     "recruiter3": ("People & HR", "Hyderabad", "Recruiter", "hr", 420),

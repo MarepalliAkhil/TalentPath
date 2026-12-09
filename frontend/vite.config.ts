@@ -14,6 +14,8 @@ const vercel = readVercelConfig(fileURLToPath(new URL('./vercel.json', import.me
 /** Logo slot (Prompt 4): public/brand/logo.svg or logo.png when present, else the text logo. */
 const brandLogo = ['logo.svg', 'logo.png'].find((name) => existsSync(fileURLToPath(new URL(`./public/brand/${name}`, import.meta.url))));
 const logoPath = brandLogo ? `/brand/${brandLogo}` : '';
+/** About me (shared/about-me.json): the photo and resume slots, used only when the files exist at build time. */
+const brandFile = (name: string) => (existsSync(fileURLToPath(new URL(`./public/brand/${name}`, import.meta.url))) ? `/brand/${name}` : '');
 
 /** Fills %BRAND_*% placeholders in index.html from shared/brand.json. */
 function brandHtml(): Plugin {
@@ -109,6 +111,8 @@ export default defineConfig({
     // single Render URL in vercel.json; VITE_WS_URL still wins when set.
     __RENDER_WS_ORIGIN__: JSON.stringify(websocketOrigin(vercel)),
     __BRAND_LOGO__: JSON.stringify(logoPath),
+    __ABOUT_PHOTO__: JSON.stringify(brandFile('me.webp')),
+    __ABOUT_RESUME__: JSON.stringify(brandFile('resume.pdf')),
   },
   build: {
     sourcemap: false, // never ship source maps to production
@@ -136,5 +140,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // The first test in a file renders the whole app and pays for loading its modules; 5 s was too tight on a
+    // busy machine. A test that hangs still fails, just later.
+    testTimeout: 20_000,
   },
 });

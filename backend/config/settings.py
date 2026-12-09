@@ -151,6 +151,9 @@ else:
     CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", SITE_URL)
     WS_ALLOWED_ORIGINS = env_list("WS_ALLOWED_ORIGINS", SITE_URL)
 DEMO_MODE = env_bool("DEMO_MODE", False)
+# One-click "Try as" sign-in to the six seeded demo accounts (For recruiters). It also needs DEMO_MODE,
+# because the demo restrictions (no password change, no invites, no bulk deletes) only apply in demo mode.
+DEMO_LOGIN_ENABLED = env_bool("DEMO_LOGIN_ENABLED", DEMO_MODE)
 
 SHARED_DIR = Path(env("SHARED_DIR") or (BASE_DIR.parent / "shared"))
 POLICY_PATH = SHARED_DIR / "policy.json"
@@ -271,6 +274,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "login": env("THROTTLE_LOGIN", "10/min"),
+        "demo_login": env("THROTTLE_DEMO_LOGIN") or "30/hour",  # one-click demo sign-in, per IP
         "register": env("THROTTLE_REGISTER", "10/hour"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", "5/hour"),
         "password_reset_check": env("THROTTLE_PASSWORD_RESET_CHECK", "60/hour"),

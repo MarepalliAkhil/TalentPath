@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// Whole-app renders load many modules on first use; on a busy or slow machine "find…" queries need more than
+// the default 1 s (the run that timed out took 114 s instead of the usual 38 s).
+configure({ asyncUtilTimeout: 5000 });
 
 // matchMedia that honours "(min-width: Npx)" against window.innerWidth. The test browser also
 // "prefers reduced motion", so the glass UI (Prompt 6) renders every animated element in its final state.

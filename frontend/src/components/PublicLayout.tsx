@@ -8,6 +8,8 @@ import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
 import { Reveal } from './motion';
 import { ShortlistTray } from './Shortlist';
+import { StoryModal } from './StoryModal';
+import { VisitorTour } from './VisitorTour';
 import { PageTransition } from './motion';
 import { buttonClass } from './ui';
 
@@ -17,12 +19,15 @@ export function PublicLayout() {
   useBackground(backgroundFor(pathname, 'bg-home'));
   const home = pathname === '/';
   const auth = /^\/(login|register|forgot-password|reset-password)/.test(pathname);
+  // The call to action is for job seekers; /for-recruiters ends with its own Contact section.
+  const cta = !auth && !pathname.startsWith('/for-recruiters');
   const visitorOrCandidate = !user || user.role === 'candidate';
   return (
     <div className="aurora flex min-h-dvh flex-col">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
+      <div className="nav-veil" aria-hidden="true" data-testid="nav-veil" />
       <header className="glass-panel sticky top-3 z-20 mx-3 mt-3">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
           <Link to="/" className="rounded-lg" aria-label={`${brand.name} home`}>
@@ -31,6 +36,7 @@ export function PublicLayout() {
           <nav aria-label="Site" className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
             <NavLink
               to="/jobs"
+              data-tour="site-jobs"
               className={({ isActive }) =>
                 `rounded-xl px-3 py-2 text-sm font-semibold ${isActive ? 'text-primary-strong' : 'text-ink-soft hover:text-ink'}`
               }
@@ -39,6 +45,7 @@ export function PublicLayout() {
             </NavLink>
             <NavLink
               to="/for-recruiters"
+              data-tour="site-for-recruiters"
               className={({ isActive }) =>
                 `whitespace-nowrap rounded-xl px-2 py-2 text-sm font-semibold sm:px-3 ${isActive ? 'text-primary-strong' : 'text-ink-soft hover:text-ink'}`
               }
@@ -72,7 +79,7 @@ export function PublicLayout() {
           <Outlet />
         </PageTransition>
       </main>
-      {!auth && (
+      {cta && (
         <Reveal as="section" className="mx-auto mb-6 mt-4 w-full max-w-6xl px-4 sm:px-6">
           <div
             aria-labelledby="footer-cta-heading"
@@ -122,6 +129,8 @@ export function PublicLayout() {
       </footer>
       {visitorOrCandidate && !auth && <ShortlistTray always={pathname.startsWith('/jobs')} />}
       {visitorOrCandidate && <AskHira />}
+      <StoryModal />
+      {!user && <VisitorTour />}
     </div>
   );
 }

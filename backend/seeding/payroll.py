@@ -164,7 +164,7 @@ def seed_sessions(employees, start: date, end: date) -> int:
 def seed_pay(employees, today: date) -> dict:
     """Monthly pay for everyone who joined more than 30 days ago; newer joiners wait for their manager."""
     rng = random.Random("pay-prompt3")
-    admin = User.objects.filter(role=Role.ADMIN).first()
+    admin = User.objects.filter(role=Role.ADMIN, email__endswith=D.DEMO_DOMAIN).first()
     made = waiting = 0
     for emp in employees:
         if (today - emp.joined_on).days < 30:
@@ -182,12 +182,14 @@ def seed_pay(employees, today: date) -> dict:
 
 
 def seed_runs(today: date) -> dict:
-    """Two months finalised by each manager (admin for people without a manager), last month a draft
-    with one adjustment, and one correction waiting for admin."""
-    admin = User.objects.filter(role=Role.ADMIN).first()
+    """Three months finalised by each manager (admin for people without a manager), last month a draft
+    with one adjustment, and one correction waiting for admin. Only demo accounts prepare, approve and
+    finalise (a real admin or HR person is never written into demo payroll)."""
+    admin = User.objects.filter(role=Role.ADMIN, email__endswith=D.DEMO_DOMAIN).first()
     last = payroll.parse_month(None, today)
     older = [(last - timedelta(days=1)).replace(day=1)]
-    older.insert(0, (older[0] - timedelta(days=1)).replace(day=1))
+    for _ in range(2):
+        older.insert(0, (older[0] - timedelta(days=1)).replace(day=1))
     finalised = 0
     for month in older:
         for run in payroll.runs_for(admin, month, today):
@@ -201,7 +203,7 @@ def seed_runs(today: date) -> dict:
                     line, run.manager.user, adjustment="2500", reason="On-call allowance for the release week"
                 )
             hr = (
-                User.objects.filter(role=Role.HR, is_active=True)
+                User.objects.filter(role=Role.HR, is_active=True, email__endswith=D.DEMO_DOMAIN)
                 .exclude(employee__payroll_lines__run=run)
                 .first()
             )
@@ -231,10 +233,11 @@ def seed_runs(today: date) -> dict:
     ).first()
     if run is not None and not run.lines.filter(corrections__isnull=False).exists():
         line = run.lines.select_related("employee").order_by("-employee__code").first()
-        payroll.request_correction(
-            line, run.manager.user, amount="1500", reason="Travel reimbursement missed in this month"
-        )
-        correction = 1
+        if line is not None:  # a run kept by a reset can have lost its demo lines
+            payroll.request_correction(
+                line, run.manager.user, amount="1500", reason="Travel reimbursement missed in this month"
+            )
+            correction = 1
     drafts = len(payroll.runs_for(admin, last, today))
     return {
         "finalised_runs": finalised,
@@ -247,11 +250,18 @@ def seed_runs(today: date) -> dict:
 def seed_prompt3(now=None) -> dict:
     now = now or timezone.now()
     today = today_ist(now)
-    employees = _demo_employees()
-    if PayProfile.objects.filter(employee__in=employees).exists():
+    # Only demo employees without pay yet: after a reset that kept a demo manager (a real employee
+    # reports to them), the rebuilt team still gets attendance, pay and payroll.
+    # (New joiners wait for their manager to set pay, so "seeded" means pay or login history exists.)
+    with_pay = set(PayProfile.objects.values_list("employee_id", flat=True))
+    signed_in = set(LoginSession.objects.values_list("user_id", flat=True))
+    employees = [e for e in _demo_employees() if e.id not in with_pay and e.user_id not in signed_in]
+    if not employees:
         return {"skipped": True}
     last = payroll.parse_month(None, today)
-    start = (((last - timedelta(days=1)).replace(day=1)) - timedelta(days=1)).replace(day=1)
+    start = last
+    for _ in range(3):  # attendance for the three finalised months before last month
+        start = (start - timedelta(days=1)).replace(day=1)
     backfilled = backfill_attendance(employees, start, today - timedelta(days=31))
     today_rows = seed_today(employees, now)
     sessions = seed_sessions(employees, start, today - timedelta(days=1))

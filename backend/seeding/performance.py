@@ -1,4 +1,4 @@
-"""Demo goals and reviews (Prompt 11). Fictional; runs once (skipped when a cycle exists).
+"""Demo goals and reviews (Prompt 11). Fictional; runs once (skipped when the demo team has goals).
 
 The last finished quarter: goals for every direct report of manager@demo.example; one review approved by
 HR in the month before last month (so last month's draft payroll shows a performance bonus), one waiting
@@ -9,7 +9,7 @@ from datetime import datetime, time, timedelta
 
 from django.utils import timezone
 
-from accounts.models import Role, User
+from accounts.models import User
 from hr.models import Employee
 from interviews.timeutil import IST, today_ist
 from performance import services
@@ -27,18 +27,25 @@ GOALS = [
 def seed_prompt4(now=None) -> dict:
     now = now or timezone.now()
     today = today_ist(now)
-    if ReviewCycle.objects.exists():
-        return {"skipped": True}
-    hr = User.objects.filter(role=Role.HR, is_active=True).order_by("created_at").first()
+    hr = User.objects.filter(email=f"hr@{D.DEMO_DOMAIN}", is_active=True).first()
     manager = User.objects.filter(email=f"manager@{D.DEMO_DOMAIN}").first()
     if hr is None or manager is None:
+        return {"skipped": True}
+    team = list(Employee.objects.filter(manager__user=manager, user__is_active=True).order_by("code"))
+    # Skip only when the demo team already has goals: after `seed --reset` the cycles survive (they are
+    # shared) but the demo employees and their goals are new, so they are seeded again.
+    if not team or Goal.objects.filter(employee__in=team).exists():
         return {"skipped": True}
     q_start, _ = services.quarter_of(today)
     prev_end = q_start - timedelta(days=1)
     prev_start, _ = services.quarter_of(prev_end)
-    last = services.create_cycle(hr, {"starts_on": prev_start.isoformat()})
-    current = services.create_cycle(hr, {"starts_on": q_start.isoformat()})
-    team = list(Employee.objects.filter(manager__user=manager, user__is_active=True).order_by("code"))
+
+    def cycle_for(start):
+        existing = ReviewCycle.objects.filter(starts_on=start).order_by("created_at").first()
+        return existing or services.create_cycle(hr, {"starts_on": start.isoformat()})
+
+    last = cycle_for(prev_start)
+    current = cycle_for(q_start)
     goals = 0
     for cycle, progress in ((last, (100, 80, 50)), (current, (30, 10, 0))):
         for emp in team:
@@ -78,5 +85,5 @@ def seed_prompt4(now=None) -> dict:
                 review.approved_by, review.approved_at = hr, approved_at
         review.save()
         states[review.status] = states.get(review.status, 0) + 1
-    Review.objects.filter(cycle=current).update(status=ReviewStatus.NOT_STARTED)
+    Review.objects.filter(cycle=current, employee__in=team).update(status=ReviewStatus.NOT_STARTED)
     return {"cycles": 2, "goals": goals, "reviews": states}

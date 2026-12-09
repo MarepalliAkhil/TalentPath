@@ -36,6 +36,14 @@ def demo_mode() -> bool:
     return bool(getattr(settings, "DEMO_MODE", False))
 
 
+def demo_login_enabled() -> bool:
+    """One-click demo sign-in: DEMO_LOGIN_ENABLED, only in demo mode (where the demo restrictions apply)."""
+    return demo_mode() and bool(getattr(settings, "DEMO_LOGIN_ENABLED", False))
+
+
+DEMO_ROLES = tuple(r for r, _, _ in DEMO_ACCOUNTS)
+
+
 def is_demo_email(email: str) -> bool:
     return (email or "").lower().endswith(DEMO_DOMAINS)
 
@@ -66,23 +74,47 @@ def check_demo_upload(user, size: int, field: str = "resume") -> None:
         )
 
 
+def missing_demo_roles() -> list[str]:
+    """Demo roles whose seeded account does not exist or is inactive (run seed_demo)."""
+    from accounts.models import User
+
+    present = set(
+        User.objects.filter(email__in=[e for _, _, e in DEMO_ACCOUNTS], is_active=True).values_list(
+            "email", flat=True
+        )
+    )
+    return [r for r, _, e in DEMO_ACCOUNTS if e not in present]
+
+
 def demo_config() -> dict:
     on = demo_mode()
+    login = demo_login_enabled()
     # Prompt 1 (D-87): no banner anywhere; the "Try as" buttons live only on For recruiters.
+    # D-161: the buttons show only when DEMO_LOGIN_ENABLED is on; `ready` is false until seed_demo has run.
+    missing = set(missing_demo_roles()) if login else set()
     return {
         "demo_mode": on,
-        "accounts": [{"role": r, "label": label} for r, label, _ in DEMO_ACCOUNTS] if on else [],
+        "demo_login": login,
+        "accounts": [{"role": r, "label": label, "ready": r not in missing} for r, label, _ in DEMO_ACCOUNTS]
+        if login
+        else [],
         "upload_limit_bytes": DEMO_UPLOAD_MAX_BYTES if on else None,
     }
 
 
 def demo_account_for(role: str):
+    """The seeded account for a demo role, or None. Only the six fixed demo addresses can ever come back:
+    the role picks from DEMO_ACCOUNTS, nothing the caller sends is used as an email, and the address must be
+    on a demo domain."""
     from accounts.models import User
 
     email = next((e for r, _, e in DEMO_ACCOUNTS if r == role), None)
-    if email is None:
+    if email is None or not is_demo_email(email):
         return None
-    return User.objects.filter(email=email, is_active=True).first()
+    user = User.objects.filter(email=email, is_active=True).first()
+    if user is None or not is_demo_email(user.email) or user.role != role:
+        return None
+    return user
 
 
 def reset_demo_data(now=None) -> dict:
@@ -92,7 +124,9 @@ def reset_demo_data(now=None) -> dict:
 
     if not demo_mode():
         return {"skipped": True}
-    call_command("seed", reset=True, stdout=StringIO())
+    # seed_demo: the same `seed --reset`, plus the last gaps (demo data prompt), all in one transaction
+    # that is rolled back if a real account or anything it owns would change (seeding/demo_safety.py).
+    call_command("seed_demo", reset=True, stdout=StringIO())
     from accounts.models import User
 
     demo_users = User.objects.filter(email__endswith=DEMO_SUFFIX).count()
@@ -102,6 +136,12 @@ def reset_demo_data(now=None) -> dict:
 
 # ---------------------------------------------------------------- background reset (week 4B)
 _reset_lock = __import__("threading").Lock()
+# The latest background reset in this server process, for the admin's Demo data box.
+_last_reset: dict = {"state": "idle", "started_at": None, "finished_at": None, "message": ""}
+
+
+def last_reset() -> dict:
+    return dict(_last_reset, state="running" if _reset_lock.locked() else _last_reset["state"])
 
 
 def start_demo_reset_in_background() -> str:
@@ -121,9 +161,17 @@ def start_demo_reset_in_background() -> str:
         return "running"
 
     def work():
+        from django.utils import timezone
+
+        started = timezone.now().isoformat()
+        _last_reset.update(state="running", started_at=started, finished_at=None, message="")
         try:
             reset_demo_data()
+            _last_reset.update(state="done", message="Demo data rebuilt.")
+        except Exception as exc:  # reported in the admin's Demo data box; the transaction was rolled back
+            _last_reset.update(state="failed", message=str(exc)[:500] or exc.__class__.__name__)
         finally:
+            _last_reset["finished_at"] = timezone.now().isoformat()
             connection.close()
             _reset_lock.release()
 

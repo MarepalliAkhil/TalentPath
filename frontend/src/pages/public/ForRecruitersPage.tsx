@@ -1,13 +1,19 @@
 import facts from 'virtual:repo-facts';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DemoButtons, useDemoConfig } from '@/components/growth';
+import { demoLoginOn } from '@/lib/growth';
 import { HiraAvatar, type HiraPose } from '@/components/HiraAvatar';
+import { Icon } from '@/components/Icon';
+import { AboutMe } from '@/components/AboutMe';
+import { ArchitectureDiagram, Section, SectionBar, SectionMenu, Shot } from '@/components/RecruiterSections';
+import { useActiveSection, useScrollToHash, useSnapSections } from '@/lib/sectionSpy';
 import { Button, ErrorNote, SuccessNote, TextAreaField, TextField, buttonClass } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { assistant, brand } from '@/lib/brand';
 import { useSeo } from '@/lib/hooks';
+import { STORY_SECONDS, openStory } from '@/lib/story';
 import type { Score } from '../../../build/repoFacts';
 
 const SEO = {
@@ -15,14 +21,18 @@ const SEO = {
   description: `${brand.name}: a portfolio hiring-to-payroll platform with explainable screening, interviews scheduled by ${assistant.name}, onboarding and payroll, on synthetic data.`,
 };
 
-/** The sections, in order; the menu and the scroll highlight follow this list. */
+/** The sections, in order; the menu, the phone bar and the scroll highlight follow this list. */
 const SECTIONS = [
-  { id: 'about', label: 'About the project' },
-  { id: 'roles', label: 'How it works for each role' },
-  { id: 'hira', label: `About ${assistant.name}` },
-  { id: 'try', label: 'Try it' },
-  { id: 'built', label: 'How it is built' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'journey', label: 'The journey' },
+  { id: 'hira', label: `${assistant.name} for every role` },
+  { id: 'hiring', label: 'Hiring features' },
+  { id: 'people', label: 'HR, onboarding and payroll' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'quality', label: 'Quality evidence' },
+  { id: 'security', label: 'Security and privacy' },
   { id: 'limits', label: 'Honest limits' },
+  { id: 'try', label: 'Try it' },
   { id: 'me', label: 'About me' },
   { id: 'contact', label: 'Contact' },
 ] as const;
@@ -99,43 +109,6 @@ function num(n: number | null): string {
   return n === null ? 'see the repository' : String(n);
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 border-t border-ink/10 pt-8 first:border-t-0 first:pt-0">
-      <h2 id={`${id}-heading`} className="font-display text-2xl font-semibold text-ink">
-        {title}
-      </h2>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-/** Highlights the section in view (IntersectionObserver when the browser has it). */
-function useActiveSection(): [string, (id: string) => void] {
-  const [active, setActive] = useState<string>(SECTIONS[0].id);
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        // At the very bottom the last sections can never reach the band: the last one is active.
-        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
-          setActive(SECTIONS[SECTIONS.length - 1].id);
-          return;
-        }
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: '-20% 0px -65% 0px' },
-    );
-    SECTIONS.forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, []);
-  return [active, setActive];
-}
-
 function ContactForm() {
   const started = useRef(Date.now());
   const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
@@ -173,231 +146,324 @@ function ContactForm() {
   );
 }
 
+
+// The muted inline film loads after the page's text.
+const StoryFilm = lazy(() => import('@/components/StoryFilm').then((m) => ({ default: m.StoryFilm })));
+
+const HIRING = [
+  ['Explainable fit score', 'A deterministic score from skills and evidence in the resume, with the reasons and what would raise it.'],
+  ['Blind screening', 'Name, photo and other identity details stay hidden until the stage the job sets; the reveal is audited.'],
+  ['Pipeline board', 'Drag a card or use Move to; every move asks “Are you sure?” and the server checks the order.'],
+  ['Timed assignments', 'Single-use links, rule-based scoring and an analysis per question for the recruiter.'],
+  [`Interviews booked by ${assistant.name}`, 'Slots from the panel’s working hours, calendar invites, reschedules and scorecard reminders.'],
+  ['Offers with approvals', 'Drafted by HR, approved by the department manager and HR, accepted online with an acknowledgement.'],
+] as const;
+
+const PEOPLE = [
+  ['Onboarding', 'Joining documents encrypted and reviewed by HR, then one confirmed action creates the employee.'],
+  ['First week', 'Employee ID, buddy, checklist and first-week sessions on day one.'],
+  ['Attendance and leave', 'Check-in without location, sign-in times, leave rules per location with clash warnings.'],
+  ['Payroll', 'Calculated by fixed rules: the manager prepares, HR checks every flag, admin finalises and locks.'],
+  ['Performance', 'Goals, self reviews and manager reviews; an approved rating can feed a bonus.'],
+  ['Analytics', 'Hiring and people charts, each with a table and a CSV download.'],
+] as const;
+
+const SECURITY = [
+  'Deny by default: every endpoint names an action in one permission file, with an allowed and a denied test each.',
+  'Personal data, documents and pay encrypted at rest (AES-GCM); blind indexes for lookups.',
+  'HttpOnly cookie sessions with CSRF, rate limits on sign-in, assistant and contact.',
+  'Admins manage accounts but cannot open candidates’ documents, resumes or offers.',
+  'An audit log of every sensitive action, without personal data in it.',
+  `${assistant.name} only sees what the person asking may see; identity documents and resume text never go to an AI provider.`,
+];
+
+function FeatureList({ items }: { items: readonly (readonly [string, string])[] }) {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {items.map(([title, text]) => (
+        <li key={title} className="glass rounded-xl2 p-4">
+          <h3 className="font-semibold text-ink">{title}</h3>
+          <p className="mt-1 text-sm text-ink-soft">{text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ForRecruitersPage() {
   useSeo(SEO);
+  useSnapSections();
+  useScrollToHash();
   const config = useDemoConfig();
   const author = brand.author;
   const e = facts.evaluations;
-  const [active, setActive] = useActiveSection();
+  const [active, setActive] = useActiveSection(SECTIONS);
   return (
-    <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[13rem_1fr] lg:gap-10">
-      <nav aria-label="On this page" className="mb-6 lg:mb-0">
-        <ul className="flex gap-2 overflow-x-auto pb-2 lg:sticky lg:top-24 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-          {SECTIONS.map((s) => (
-            <li key={s.id} className="shrink-0">
-              <a
-                href={`#${s.id}`}
-                onClick={() => setActive(s.id)}
-                aria-current={active === s.id ? 'location' : undefined}
-                className={`block rounded-lg px-3 py-2 text-sm font-medium ${
-                  active === s.id ? 'bg-primary-soft text-primary-strong' : 'text-ink-soft hover:bg-ink/5 hover:text-ink'
-                }`}
-              >
-                {s.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="min-w-0 space-y-10">
-        <header>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">For recruiters</h1>
-          <p className="mt-2 max-w-2xl text-ink-soft">
-            {brand.name} is an independent portfolio project by {author.name}. It follows one person from a job search to their first
-            payslip. All people, companies and data are synthetic.
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-10">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">For recruiters</h1>
+        <p className="mt-3 max-w-2xl text-lg text-ink-soft">
+          {brand.name} is an independent portfolio project by {author.name}. It follows one person from a job search to their first
+          payslip. All people, companies and data are synthetic.
+        </p>
+        <div className="mt-6">
+          <Suspense fallback={<div className="story-panel aspect-[4/5] rounded-xl2 sm:aspect-video" aria-hidden="true" />}>
+            <StoryFilm mode="inline" />
+          </Suspense>
+          <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+            <button type="button" onClick={openStory} className={buttonClass('primary', 'min-h-11')}>
+              <Icon name="play" className="h-4 w-4" /> Watch full screen ({STORY_SECONDS} s)
+            </button>
+            It plays without sound while it is on screen, and pauses when you scroll away.
           </p>
-        </header>
+        </div>
+      </header>
 
-        <Section id="about" title="About the project">
-          <p className="max-w-2xl text-ink-soft">
-            One connected hiring-to-payroll flow, with every step enforced on the server, explained to the people it affects and recorded
-            in an audit log.
-          </p>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="The flow, step by step">
-            {FLOW.map(([title, text], i) => (
-              // "Shortlist" is where the home page's "Explainable matching" link lands.
-              <li key={title} id={title === 'Shortlist' ? 'matching' : undefined} className="glass flex scroll-mt-24 gap-3 rounded-xl2 p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-semibold text-midnight" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <span>
-                  <span className="block font-semibold text-ink">
-                    <span className="sr-only">Step {i + 1}: </span>
-                    {title}
-                  </span>
-                  <span className="text-sm text-ink-soft">{text}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        <Section id="roles" title="How it works for each role">
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {ROLES.map(([role, text]) => (
-              <li key={role} className="glass rounded-xl2 p-4">
-                <h3 className="font-semibold text-ink">{role}</h3>
-                <p className="mt-1 text-sm text-ink-soft">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id="hira" title={`About ${assistant.name}`}>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <HiraAvatar pose="welcome" size={88} />
+      <SectionBar sections={SECTIONS} active={active} onPick={setActive} />
+      <div className="lg:grid lg:grid-cols-[14rem_1fr] lg:gap-10">
+        <SectionMenu sections={SECTIONS} active={active} onPick={setActive} />
+        <div className="min-w-0 space-y-14">
+          <Section
+            id="overview"
+            title="Overview"
+            media={<Shot name="home" alt="The career site home page with the climbing hero" caption="The career site: search, the climb and the latest roles." />}
+          >
             <p className="max-w-2xl text-ink-soft">
-              {assistant.display}. Each role gets its own assistant over the same rules engines. With the optional AI layer switched on
-              (off by default), a language model words her answers; the facts, numbers and decisions still come from the rules and from
-              people, and she only sees what the person asking may see.
+              One connected hiring-to-payroll flow, with every step enforced on the server, explained to the people it affects and
+              recorded in an audit log. Six roles share it:
             </p>
-          </div>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {HIRA_DOES.map((item) => (
-              <li key={item.title} className="glass flex gap-3 rounded-xl2 p-4">
-                <HiraAvatar pose={item.pose} size={44} />
-                <span>
-                  <span className="block font-semibold text-ink">{item.title}</span>
-                  <span className="text-sm text-ink-soft">{item.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <h3 id="fair-screening" className="mt-6 scroll-mt-24 font-semibold text-ink">
-            Where people decide
-          </h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
-            {HUMAN_STEPS.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ul>
-        </Section>
+            <ul className="mt-4 grid gap-2">
+              {ROLES.map(([role, text]) => (
+                <li key={role} className="glass rounded-xl2 p-3">
+                  <h3 className="font-semibold text-ink">{role}</h3>
+                  <p className="text-sm text-ink-soft">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </Section>
 
-        <Section id="try" title="Try it">
-          {config.data?.demo_mode ? (
-            <DemoButtons heading="Pick a role and you are signed in with demo data:" />
-          ) : (
-            <p className="text-ink-soft">
-              One-click demo sign-in is switched off on this server.{' '}
-              <Link to="/login" className="font-semibold text-primary-strong underline">
-                Sign in
-              </Link>{' '}
-              with a demo account from the project’s START_HERE guide, or{' '}
-              <Link to="/jobs" className="font-semibold text-primary-strong underline">
-                browse the career site
-              </Link>
-              .
-            </p>
-          )}
-        </Section>
+          <Section id="journey" title="The journey">
+            <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="The flow, step by step">
+              {FLOW.map(([title, text], i) => (
+                // "Shortlist" is where the home page's "Explainable matching" link lands.
+                <li key={title} id={title === 'Shortlist' ? 'matching' : undefined} className="glass flex scroll-mt-28 gap-3 rounded-xl2 p-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-semibold text-midnight" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span>
+                    <span className="block font-semibold text-ink">
+                      <span className="sr-only">Step {i + 1}: </span>
+                      {title}
+                    </span>
+                    <span className="text-sm text-ink-soft">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Section>
 
-        <Section id="built" title="How it is built">
-          <ul className="list-disc space-y-1 pl-5 text-ink-soft">
-            <li>React 18, Vite, TypeScript, Tailwind and TanStack Query on the front; Django 5.2 and Django REST framework on the back; PostgreSQL.</li>
-            <li>
-              One permission file, deny by default: {num(facts.policy.actions)} actions across {facts.policy.roles.length} roles (
-              {facts.policy.roles.join(', ')}), with allowed and denied tests for every endpoint.
-            </li>
-            <li>Personal data and pay encrypted at rest (AES-GCM), HttpOnly cookie sessions with CSRF, rate limits and an audit log.</li>
-            <li>Every stage change is one button and an “Are you sure?”; the API refuses it without that confirmation.</li>
-          </ul>
-          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Numbers from the repository">
-            {[
-              ['Backend test functions', num(facts.tests.backend)],
-              ['Frontend unit tests', num(facts.tests.frontendUnit)],
-              ['End-to-end tests', num(facts.tests.endToEnd)],
-              ['API routes', num(facts.apiRoutes)],
-              ['Permission actions', num(facts.policy.actions)],
-              ['Roles', String(facts.policy.roles.length)],
-            ].map(([label, value]) => (
-              <div key={label} className="glass rounded-xl2 p-4">
-                <dt className="text-sm text-muted">{label}</dt>
-                <dd className="mt-1 font-display text-2xl font-semibold text-ink" data-testid={`fact-${label}`}>
-                  {value}
-                </dd>
+          <Section
+            id="hira"
+            title={`${assistant.name} for every role`}
+            flip
+            media={
+              <div className="glass flex flex-col items-center gap-3 rounded-xl2 p-6 text-center">
+                <HiraAvatar pose="welcome" size={160} />
+                <p className="text-sm text-ink-soft">{assistant.display}</p>
               </div>
-            ))}
-          </dl>
-          <div className="mt-4 overflow-x-auto" role="region" aria-label="Measured evaluation results" tabIndex={0}>
-            <table className="w-full text-left text-sm">
-              <caption className="mb-1 text-left text-sm font-semibold text-ink">Measured evaluation results (from the project docs)</caption>
-              <thead>
-                <tr className="border-b border-ink/10 text-muted">
-                  <th scope="col" className="py-2 pr-3">
-                    Evaluation
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Tuning set
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Held-out set
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ['Matching (fit band)', e.matching],
-                  ['Ask HIRA for candidates (intent)', e.askHira],
-                  ['HR assistant for employees (intent)', e.hrAssistant],
-                ].map(([label, s]) => {
-                  const pair = s as { tune: Score | null; holdout: Score | null };
-                  return (
-                    <tr key={label as string} className="border-b border-ink/5">
-                      <th scope="row" className="py-1.5 pr-3 font-medium text-ink">
-                        {label as string}
-                      </th>
-                      <td className="py-1.5 pr-3 tabular-nums">{score(pair.tune)}</td>
-                      <td className="py-1.5 pr-3 tabular-nums">{score(pair.holdout)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="mt-1 text-xs text-muted">
-              Counted from the repository when this page was built ({facts.generatedAt}). Held-out questions were never used for tuning.
+            }
+          >
+            <p className="max-w-2xl text-ink-soft">
+              Each role gets its own assistant over the same rules engines. With the optional AI layer switched on (off by default), a
+              language model words her answers; the facts, numbers and decisions still come from the rules and from people, and she only
+              sees what the person asking may see.
             </p>
-          </div>
-        </Section>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {HIRA_DOES.map((item) => (
+                <li key={item.title} className="glass flex gap-3 rounded-xl2 p-3">
+                  <HiraAvatar pose={item.pose} size={40} />
+                  <span>
+                    <span className="block font-semibold text-ink">{item.title}</span>
+                    <span className="text-sm text-ink-soft">{item.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <h3 id="fair-screening" className="mt-6 scroll-mt-28 font-semibold text-ink">
+              Where people decide
+            </h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
+              {HUMAN_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+          </Section>
 
-        <Section id="limits" title="Honest limits">
-          <ul className="list-disc space-y-1 pl-5 text-ink-soft">
-            <li>All data is synthetic: no real candidates, employees or companies.</li>
-            <li>Emails are simulated unless an email provider is configured; meeting links are placeholders until a real one is pasted.</li>
-            <li>Payroll is a calculation only: nothing is paid, and there is no tax, provident fund or statutory deduction.</li>
-            <li>No real calendar integration: interviewer free time comes from hours set in the app.</li>
-            <li>It runs on free hosting, so the first request after a quiet spell can take a while to wake up.</li>
-            <li>The assistant is rule based: answers are predictable but narrower than a chatbot’s.</li>
-          </ul>
-        </Section>
+          <Section
+            id="hiring"
+            title="Hiring features"
+            media={
+              <Shot
+                name="recruiter-board"
+                alt="A recruiter's pipeline board with candidate cards in each stage"
+                caption="The pipeline board: blind cards, Move to, and an “Are you sure?” on every move."
+              />
+            }
+          >
+            <FeatureList items={HIRING} />
+          </Section>
 
-        <Section id="me" title="About me">
-          <p className="text-ink-soft">
-            {author.name}, {author.education}.
-          </p>
-          <ul className="mt-3 flex flex-wrap gap-3">
-            <li>
-              <a href={author.github} className={buttonClass('secondary')} rel="noopener noreferrer" target="_blank">
-                GitHub<span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </li>
-            <li>
-              <a href={author.linkedin} className={buttonClass('secondary')} rel="noopener noreferrer" target="_blank">
-                LinkedIn<span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </li>
-          </ul>
-        </Section>
+          <Section
+            id="people"
+            title="HR, onboarding and payroll"
+            flip
+            media={
+              <Shot
+                name="payroll"
+                alt="A month of payroll with each person's paid days and net pay"
+                caption="Payroll: the days behind every amount, flags to check, then finalise."
+              />
+            }
+          >
+            <FeatureList items={PEOPLE} />
+          </Section>
 
-        <Section id="contact" title="Contact">
-          <p className="mb-4 text-ink-soft">
-            Write to{' '}
-            <a href={`mailto:${author.email}`} className="font-semibold text-primary-strong underline">
-              {author.email}
-            </a>{' '}
-            or use the form; it goes to the same inbox.
-          </p>
-          <ContactForm />
-        </Section>
+          <Section id="architecture" title="Architecture" media={<ArchitectureDiagram />}>
+            <ul className="list-disc space-y-1 pl-5 text-ink-soft">
+              <li>React 18, Vite, TypeScript, Tailwind and TanStack Query on the front; Django 5.2 and Django REST framework on the back; PostgreSQL.</li>
+              <li>
+                One permission file, deny by default: {num(facts.policy.actions)} actions across {facts.policy.roles.length} roles (
+                {facts.policy.roles.join(', ')}).
+              </li>
+              <li>Live board and notification updates over WebSockets; scheduled work through two cron hooks.</li>
+              <li>Every stage change is one button and an “Are you sure?”; the API refuses it without that confirmation.</li>
+            </ul>
+          </Section>
+
+          <Section id="quality" title="Quality evidence">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Numbers from the repository">
+              {[
+                ['Backend test functions', num(facts.tests.backend)],
+                ['Frontend unit tests', num(facts.tests.frontendUnit)],
+                ['End-to-end tests', num(facts.tests.endToEnd)],
+                ['API routes', num(facts.apiRoutes)],
+                ['Permission actions', num(facts.policy.actions)],
+                ['Roles', String(facts.policy.roles.length)],
+              ].map(([label, value]) => (
+                <div key={label} className="glass rounded-xl2 p-4">
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="mt-1 font-display text-2xl font-semibold text-ink" data-testid={`fact-${label}`}>
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 overflow-x-auto" role="region" aria-label="Measured evaluation results" tabIndex={0}>
+              <table className="w-full text-left text-sm">
+                <caption className="mb-1 text-left text-sm font-semibold text-ink">Measured evaluation results (from the project docs)</caption>
+                <thead>
+                  <tr className="border-b border-ink/10 text-muted">
+                    <th scope="col" className="py-2 pr-3">
+                      Evaluation
+                    </th>
+                    <th scope="col" className="py-2 pr-3">
+                      Tuning set
+                    </th>
+                    <th scope="col" className="py-2 pr-3">
+                      Held-out set
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['Matching (fit band)', e.matching],
+                    ['Ask HIRA for candidates (intent)', e.askHira],
+                    ['HR assistant for employees (intent)', e.hrAssistant],
+                  ].map(([label, s]) => {
+                    const pair = s as { tune: Score | null; holdout: Score | null };
+                    return (
+                      <tr key={label as string} className="border-b border-ink/5">
+                        <th scope="row" className="py-1.5 pr-3 font-medium text-ink">
+                          {label as string}
+                        </th>
+                        <td className="py-1.5 pr-3 tabular-nums">{score(pair.tune)}</td>
+                        <td className="py-1.5 pr-3 tabular-nums">{score(pair.holdout)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="mt-1 text-xs text-muted">
+                Counted from the repository when this page was built ({facts.generatedAt}). Held-out questions were never used for tuning.
+                Accessibility is checked with axe in unit and end-to-end tests, light and dark, from 320 px wide.
+              </p>
+            </div>
+          </Section>
+
+          <Section
+            id="security"
+            title="Security and privacy"
+            flip
+            media={
+              <Shot
+                name="audit-log"
+                alt="The admin audit log listing sensitive actions with who and when"
+                caption="The audit log: who did what and when, without personal data."
+              />
+            }
+          >
+            <ul className="list-disc space-y-1 pl-5 text-ink-soft">
+              {SECURITY.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section id="limits" title="Honest limits">
+            <ul className="list-disc space-y-1 pl-5 text-ink-soft">
+              <li>All data is synthetic: no real candidates, employees or companies.</li>
+              <li>Emails are simulated unless an email provider is configured; meeting links are placeholders until a real one is pasted.</li>
+              <li>Payroll is a calculation only: nothing is paid, and there is no tax, provident fund or statutory deduction.</li>
+              <li>No real calendar integration: interviewer free time comes from hours set in the app.</li>
+              <li>It runs on free hosting, so the first request after a quiet spell can take a while to wake up.</li>
+              <li>The assistant is rule based: answers are predictable but narrower than a chatbot’s.</li>
+              <li>The story film is made from still pictures in code; it is an illustration, not a recording of real use.</li>
+            </ul>
+          </Section>
+
+          <Section id="try" title="Try it">
+            {demoLoginOn(config.data) ? (
+              <DemoButtons heading="Pick a role and you are signed in with demo data:" />
+            ) : (
+              <p className="text-ink-soft">
+                One-click demo sign-in is switched off on this server.{' '}
+                <Link to="/login" className="font-semibold text-primary-strong underline">
+                  Sign in
+                </Link>{' '}
+                with a demo account from the project’s START_HERE guide, or{' '}
+                <Link to="/jobs" className="font-semibold text-primary-strong underline">
+                  browse the career site
+                </Link>
+                .
+              </p>
+            )}
+          </Section>
+
+          <Section id="me" title="About me">
+            <AboutMe />
+          </Section>
+
+          <Section id="contact" title="Contact">
+            <p className="mb-4 text-ink-soft">
+              Write to{' '}
+              <a href={`mailto:${author.email}`} className="font-semibold text-primary-strong underline">
+                {author.email}
+              </a>{' '}
+              or use the form; it goes to the same inbox.
+            </p>
+            <ContactForm />
+          </Section>
+        </div>
       </div>
     </div>
   );

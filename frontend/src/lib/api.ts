@@ -15,7 +15,12 @@ export class ApiError extends Error {
     let message = 'Something went wrong. Please try again.';
     if (data && typeof data === 'object') {
       for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-        const text = Array.isArray(value) ? String(value[0]) : typeof value === 'string' ? value : '';
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          // Nested serializer errors ({"education": {"graduation_year": ["..."]}}) become "education.graduation_year".
+          for (const [sub, text] of Object.entries(nested(value, key))) fieldErrors[sub] = text;
+          continue;
+        }
+        const text = Array.isArray(value) ? first(value) : typeof value === 'string' ? value : '';
         if (!text) continue;
         if (key === 'detail' || key === 'non_field_errors') message = text;
         else fieldErrors[key] = text;
@@ -30,6 +35,30 @@ export class ApiError extends Error {
     this.data = data;
     this.fieldErrors = fieldErrors;
   }
+}
+
+function first(list: unknown[]): string {
+  const item = list[0];
+  return typeof item === 'string'
+    ? item
+    : item == null
+      ? ''
+      : typeof item === 'object'
+        ? (Object.values(nested(item, '0'))[0] ?? '')
+        : String(item);
+}
+
+function nested(value: object, prefix: string): FieldErrors {
+  const out: FieldErrors = {};
+  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+    const path = `${prefix}.${key}`;
+    if (typeof inner === 'string') out[path] = inner;
+    else if (Array.isArray(inner)) {
+      const text = first(inner);
+      if (text) out[path] = text;
+    } else if (inner && typeof inner === 'object') Object.assign(out, nested(inner, path));
+  }
+  return out;
 }
 
 export function getCookie(name: string): string | null {

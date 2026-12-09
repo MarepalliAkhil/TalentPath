@@ -206,6 +206,85 @@ numbered markers and a horizontal step list underneath (it scrolls inside itself
 "How it works" below the hero shows the same eight steps as a glass timeline: horizontal on desktop, vertical on
 phones, revealed one after another as it scrolls into view.
 
+## The story film (UI Part 3, complete scenes)
+
+A 60 second film made in code from eight complete still pictures: `components/StoryFilm.tsx`, scene data in `lib/story.ts`.
+Each picture (`public/story/scene-N-name.webp`, 16:9, 1344 x 756) already holds the character, and HIRA where the scene needs
+her (scenes 2 and 6). The player stacks nothing on top of a picture: no person layer, no HIRA layer.
+
+| | |
+| --- | --- |
+| Scenes | 8, 7.5 s each: `scene-1-discover`, `scene-2-apply`, `scene-3-assignment`, `scene-4-interview`, `scene-5-offer`, `scene-6-onboarding`, `scene-7-first-day`, `scene-8-peak`. The step bar uses the hero's milestone names (Register, Apply, Assignment, Technical interview, Offer, Onboarding, Employee) and ends at Career peak. |
+| One data file | `lib/story.ts` holds, per scene: `image`, `alt`, `caption`, `card`, `cardAt` (card spot for wide screens and for phones), `captionAt`, `focus` (picture anchor for wide screens and for phones) and `pan`. Nothing about a picture lives in the component. |
+| Card spot | `cardAt.desktop` / `cardAt.mobile` = side + `top` (or `bottom`, above the caption) in percent. Wide screens: the upper right, where every scene is empty (a window or a wall), except scenes 4 and 5 (upper left; the screen and the manager are at the right) and scene 8 (upper left; the climber is at the upper right). Phones: the upper right for scenes 4, 5, 7 and 8 (upper left), and low over the desk for scenes 1, 2, 3 and 6, where the face fills the upper half. The card never covers a face. |
+| Caption | Second person, one sentence, on a dark blurred band (always white on dark, both themes). On wide screens `captionAt: 'right'` moves it to the right half in scenes 1 to 4, 6 and 7 so it stays off the seated or walking character. Announced politely only while paused. |
+| Phone crop | The frame is tall, so only about 40 % of the 16:9 picture shows. `focus.mobile` (object-position) keeps the character in that slice; `focus.desktop` is the zoom origin. Both reach CSS as variables (`--focus-d`, `--focus-m`, `--d-top`, `--m-bottom` ...) and `index.css` picks the set with a media query, so there is no layout shift. |
+| Motion | A slow linear pan and zoom per scene (`pan.from` to `pan.to`, never below 1.04 so no edge shows), the glass card rises 1.1 s in, scenes cross-fade. Transform and opacity only. |
+| Controls | Play/Pause, Previous, Next, Replay, Skip, the clickable step bar; keyboard Space or K, the arrow keys and Home. |
+| Full screen | `StoryModal` (opened by `openStory()`): "Watch the story (60 s)" in the home hero, "Watch full screen" on For recruiters, the visitor tour's last step. A modal dialog: focus to Close, Tab kept inside, Escape closes, focus returns. Loaded only when opened. |
+| Inline | The top of `/for-recruiters`: muted (there is no sound), plays while at least half of it is on screen and the tab is visible, pauses otherwise, loops. Once the person presses Pause it never resumes by itself. |
+| Reduce motion | A static slideshow: no pan, zoom, slide-ins or crossfade, and it never starts by itself; Play or the arrows move on. |
+| Loading | The current and next scenes are preloaded; the rest load when they come up. `sizes` knows a phone shows a 3 x wide slice, so phones fetch the 1344 px copy. A missing picture shows a teal gradient with the coded card and caption, never a broken image. |
+| Old files | `public/story/person-*.webp` and `climber-walk.webp` are no longer used or sized (`npm run images` only sizes `scene-N-*`). They are still in the folder (the project never deletes your files): delete them yourself if you do not need them. |
+
+## For recruiters layout (UI Part 3)
+
+The left-menu layout of the author's earlier Alankar recruiter page, in TalentPath's palette (`pages/public/ForRecruitersPage.tsx`,
+`components/RecruiterSections.tsx`, `lib/sectionSpy.ts`):
+
+- One H1, then the inline film, then twelve sections, each with one H2: Overview, The journey, HIRA for every role, Hiring
+  features, HR onboarding and payroll, Architecture, Quality evidence, Security and privacy, Honest limits, Try it, About me,
+  Contact.
+- Wide screens: a sticky glass menu on the left with a lime marker on the section in view (scroll-spy with
+  IntersectionObserver). Phones and tablets: a sticky bar under the header with "3 of 12", the section name, Previous and Next.
+- The address bar's `#hash` follows the section with `history.replaceState` (never filling Back), only after the person
+  scrolls or picks a section, so a link to `#security` is not rewritten before it lands.
+- Scroll snapping `y proximity` while the page is open (off with Reduce motion).
+- Sections alternate text and picture sides on wide screens. Pictures are product screenshots from
+  `public/for-recruiters/*.jpg` (`npm run shots:recruiters`, desktop light, 1280 x 800, e2e demo data); until they exist a
+  drawn window with the description stands in. The architecture diagram is HTML (layers as nested lists), not a picture.
+- No real company is named anywhere: the blocklist test covers the page, its meta tags, the film's captions and the tours.
+
+## Tours end at For recruiters (UI Part 3)
+
+Every role's tour ends with a "For recruiters" step ("Open it now" or "Finish tour"). Visitors get a short tour from "Take a
+quick tour with HIRA" on the home page (nothing stored on the server): Jobs, Search, Ask me, For recruiters, then "Watch the
+story", which opens the film.
+
+## Image audit (story, hero, pages, HIRA, departments)
+
+Measured in a real browser (Chromium, light theme, `npm run build` output) at 390 px (device pixel ratio 2), 1280 px and
+1920 px (ratio 1). "Scale" is how much the file is enlarged on screen: the covered or contained size in device pixels divided
+by the file's real pixels. Above about 1.25 a picture starts to look soft; below 1 the file is larger than needed (fine, only
+bytes). Alt text: every picture that carries meaning has it; pictures that only decorate have `alt=""` (and the hero and
+HIRA layers `aria-hidden`).
+
+| Where | File (real size) | Shown at 390 / 1280 / 1920 | Scale 390 / 1280 / 1920 | Finding and fix |
+| --- | --- | --- | --- | --- |
+| Page backgrounds (`Backdrop`) | `bg-*-1376.webp` (1376 x 768), `bg-*-mobile-768.webp` (768 x 1376) | 390x844 / 1280x860 / 1920x1080, cover, centre | 1.23 / 1.12 / 1.41 | Soft at 1920: the files are only 1376 px wide, so nothing larger can be made. Under the 74 % pearl scrim it stays acceptable. To fix it, replace the originals with 2400 px wide pictures and run `npm run images`. Crop: centre, fine (pictures have no single subject). |
+| Home hero sky, wide (`HeroClimb`) | `hero-sky-1376.webp` (1376 x 768) | 1280x1090 / 1920x1090, cover | n/a / 1.42 / 1.42 | The sky is drawn 16 % taller than the hero for the parallax, so it is enlarged 1.4 x. Same remedy as the backgrounds (a 2400 px sky). Soft sky only, no detail to lose. |
+| Home hero sky, phone | `hero-sky-mobile-768.webp` (768 x 1376) | was 390x1969, now 390x698 | was 2.86, now 1.02 | **Fixed.** The hero is about four screens tall on a phone, and the sky was stretched over all of it (2.9 x, blurry and cropped to a 35 % slice). It now keeps its own proportions (`.hero-sky-photo`, `height: 179vw`) and fades into the sky gradient. |
+| Hero mountain | `hero-mountain-768/1024.webp` (cut-out) | 358 / 544 / 544 px square, contain | 0.93 / 0.71 / 0.53 | Sharp. |
+| Hero climber | `climber-*-256.webp` (cut-out) | 54 / 82 / 82 px | 0.42 / 0.32 / 0.32 | Sharp (a larger file is fetched than needed; harmless). |
+| HIRA avatar and poses | `hira-*-64/128/256/512.webp` | 40 to 160 px, `object-contain` or round | 0.6 to 0.9 | Sharp; sized by `sizes={size}px`. No stretching (width and height are set). `alt=""` with `aria-hidden` (decorative; the name is in the text beside it). |
+| Department photos (home and Jobs) | `dept-*-640/832.webp` (832 x 1248 portrait) | 356x110 / 129 to 390 x 350 | 0.86 / 0.36 to 0.61 / 0.28 to 0.47 | Sharp (a tall photo is shown in a wide or narrow slot, so only a slice is visible). Crop `object-[50%_62%]` keeps the people (checked on the four photos visible in the review screenshots). The collapsed columns download the 640 px copy; harmless. `alt=""` (the department name is the link text). |
+| Story scenes (modal) | `scene-N-*-1344.webp` (1344 x 756) | 429x704 (phone) / 1232x678 / 1232x920 | 1.86 / 0.92 / 1.22 (about 1.35 with the 1.1 zoom) | Soft on large and high-density screens. The pictures are 1344 px wide; a 2688 px version would be sharp at every size. Phone crop: `focus.mobile` per scene (checked on all eight). `alt` describes each scene. |
+| Story scenes (For recruiters, inline) | same | 353x441 (phone) / 1107x623 | 1.45 / 0.87 / 0.58 | As above; `sizes` fixed so a phone no longer picks the 1080 px copy. |
+| For recruiters product screenshots | `for-recruiters/*.jpg` (made by `npm run shots:recruiters`, 1280 x 800) | up to 560 x 350 | 0.4 to 0.5 once made | Not made yet in this review (needs Docker). Until then a drawn window with the description shows, so there is no broken image. `alt` set; `width` and `height` set (no layout shift). |
+| Profile photo | `/api/profile/photo` (upload) | 96 px round, `object-cover` | n/a | Square crop of the upload. `alt=""` in the hero (the name is beside it), "Your profile photo" in the upload card. |
+| Brand logo and favicon | `brand/logo.*`, `favicon.svg` | 28 px high | vector or small | Fine. |
+
+Wrong overlaps: none left. The floating HIRA button sits over the lower right corner of whatever is under it, by design. The story's card and caption no longer cover a face (see above), and the
+glass strip below stops page text showing above the navbar.
+
+## Floating navbar strip
+
+`.nav-veil` (`index.css`, rendered by `PublicLayout` and `AppShell`): a full-width, decorative, `pointer-events: none` strip,
+2 rem high, fixed to the top. It is pearl glass (`--g-bg`, so it turns dark in dark mode) at 94 % at the very top, fading out
+with a gradient, a mask and a 12 px blur. The navbar (`z-20`) and the sidebar (`z-30`) sit above it, the page content below
+it, so text that scrolls up fades out under the 12 px gap above the navbar instead of showing in it. The navbar itself still
+floats and is unchanged. Checked at 390, 1280 and 1920 px, light and dark; axe finds nothing.
+
 ## HIRA image slots
 
 HIRA is a retro cartoon diamond mascot, female ("she" everywhere). Files in `frontend/public/hira/`, all

@@ -335,7 +335,9 @@ describe('for recruiters', () => {
     expect(screen.getByRole('rowheader', { name: 'Matching (fit band)' }).parentElement).toHaveTextContent(
       `${matching!.correct} / ${matching!.total}`,
     );
-    expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/MarepalliAkhil');
+    expect(screen.getAllByRole('link', { name: /GitHub/ }).map((a) => a.getAttribute('href'))).toContain(
+      'https://github.com/MarepalliAkhil',
+    );
     expect(document.body.textContent).not.toMatch(/\+91|phone/i);
     expect(await axeViolations()).toEqual([]);
   });

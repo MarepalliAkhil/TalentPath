@@ -132,10 +132,11 @@ export function JobDetailPage() {
       <Link
         to={`/jobs/${j.slug}/apply-chat`}
         className={buttonClass('secondary', 'w-full flex-col !gap-0 py-1.5 leading-tight sm:w-auto')}
-        aria-label="Apply with HIRA (chat, about 3 minutes)"
       >
+        {/* No aria-label: the visible words are the name, "Apply with HIRA (chat, about 3 minutes)" (axe:
+            label-content-name-mismatch). The leading space keeps the two lines apart in that name. */}
         <span>Apply with HIRA</span>
-        <span className="text-xs font-normal text-muted">chat, about 3 minutes</span>
+        <span className="text-xs font-normal text-muted">{' '}(chat, about 3 minutes)</span>
       </Link>
     </div>
   );

@@ -9,11 +9,11 @@
     },
     { "source": "/", "destination": "/index.html" },
     {
-      "source": "/:section(admin|analytics|assignment|attendance|candidate|career|demo-inbox|employee|for-recruiters|forgot-password|hira|hr|internal-jobs|interviews|jobs|leave|login|manager|notifications|offers|onboarding|payroll|privacy|profile|recruiter|register|reset-password|schedule|team-calendar|terms|welcome|worktime)",
+      "source": "/:section(admin|analytics|assignment|attendance|candidate|career|demo-inbox|employee|for-recruiters|forgot-password|hira|hr|internal-jobs|interviews|jobs|leave|login|manager|notifications|offers|onboarding|payroll|performance|practice|privacy|profile|recruiter|register|reset-password|schedule|team|team-calendar|terms|welcome|worktime)",
       "destination": "/index.html"
     },
     {
-      "source": "/:section(admin|analytics|assignment|attendance|candidate|career|demo-inbox|employee|for-recruiters|forgot-password|hira|hr|internal-jobs|interviews|jobs|leave|login|manager|notifications|offers|onboarding|payroll|privacy|profile|recruiter|register|reset-password|schedule|team-calendar|terms|welcome|worktime)/:rest*",
+      "source": "/:section(admin|analytics|assignment|attendance|candidate|career|demo-inbox|employee|for-recruiters|forgot-password|hira|hr|internal-jobs|interviews|jobs|leave|login|manager|notifications|offers|onboarding|payroll|performance|practice|privacy|profile|recruiter|register|reset-password|schedule|team|team-calendar|terms|welcome|worktime)/:rest*",
       "destination": "/index.html"
     }
   ],

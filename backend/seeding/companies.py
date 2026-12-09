@@ -356,7 +356,8 @@ def enrich_jobs(companies: dict) -> int:
 
     lumina = companies["lumina-works"]
     changed = 0
-    for job in Job.objects.select_related("department", "location", "level", "company").prefetch_related(
+    demo_jobs = Job.objects.filter(created_by__email__endswith=".example")  # never a real job
+    for job in demo_jobs.select_related("department", "location", "level", "company").prefetch_related(
         "required_skills", "nice_to_have_skills"
     ):
         slug = "lumina-works" if job.audience == "internal" else JOB_COMPANY.get(job.title, "lumina-works")
@@ -412,7 +413,9 @@ def enrich_jobs(companies: dict) -> int:
 def attach_employees(companies: dict) -> int:
     from hr.models import Employee
 
-    return Employee.objects.filter(company__isnull=True).update(company=companies["lumina-works"])
+    return Employee.objects.filter(company__isnull=True, user__email__endswith=".example").update(
+        company=companies["lumina-works"]
+    )
 
 
 def _form_for(application, rng: random.Random) -> dict:

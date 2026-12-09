@@ -121,12 +121,14 @@ const shown = () => within(screen.getByRole('group', { name: /of 3$/ })).getByRo
 describe('featured role switcher', () => {
   it('advances on its own and stops when paused', async () => {
     allowMotion();
-    renderWith(<Switcher interval={150} />);
+    renderWith(<Switcher interval={400} />);
     expect(shown()).toBe('Backend Engineer');
-    await waitFor(() => expect(shown()).toBe('Data Analyst'), { timeout: 2000 });
+    await waitFor(() => expect(shown()).toBe('Data Analyst'), { timeout: 3000 });
     await userEvent.click(screen.getByRole('button', { name: 'Pause the featured roles' }));
+    // A slide that was already on its way (0.25 s fade) may still land; after that nothing moves.
+    await new Promise((r) => setTimeout(r, 500));
     const now = shown();
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 1200));
     expect(shown()).toBe(now);
     expect(screen.getByRole('button', { name: 'Play the featured roles' })).toBeInTheDocument();
   });

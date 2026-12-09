@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "images": "node scripts/optimise-images.mjs",
     "screenshots": "playwright test e2e/screenshots.spec.ts --project=desktop",
+    "shots:recruiters": "node scripts/recruiter-shots.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

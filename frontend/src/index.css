@@ -264,6 +264,22 @@
     -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
     backdrop-filter: blur(var(--g-blur)) saturate(180%);
   }
+  /*
+   * The strip behind a floating top bar: pearl glass over the 12 px gap above the bar, fading out below it, so
+   * page text that scrolls up never shows in that gap. It is full width and sits under the bar and the sidebar.
+   */
+  .nav-veil {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 19;
+    height: 2rem;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(var(--g-bg) / 0.94) 0%, rgb(var(--g-bg) / 0.8) 50%, rgb(var(--g-bg) / 0) 100%);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  }
   /* Sidebar items: a brighter glass pill with an accent bar for the current page. */
   .nav-item {
     @apply relative flex min-h-11 items-center gap-3 whitespace-nowrap rounded-xl px-3 text-sm font-medium text-ink-soft transition-colors;
@@ -408,6 +424,18 @@
 /* ---------------------------------------------------------------- home hero (Prompt 13) */
 @layer components {
   /* The sky's own fallback colour (missing files): a teal gradient, never a broken image. */
+  /*
+   * Phones: the hero is about four screens tall, and stretching the 768 x 1376 portrait sky over it would
+   * upscale it almost three times. It keeps its own proportions instead and fades into the sky gradient below.
+   */
+  @media (max-width: 639px) and (orientation: portrait) {
+    .hero-sky-photo {
+      bottom: auto;
+      height: 179vw;
+      -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    }
+  }
   .hero-sky {
     background: linear-gradient(180deg, #0b3048 0%, #1c4a5e 45%, #e9e3d6 100%);
   }
@@ -529,8 +557,11 @@
   }
   /* Large outlined words between home sections (decorative). */
   .outline-text {
-    color: transparent;
-    -webkit-text-stroke: 1.5px rgb(var(--c-ink) / 0.32);
+    /* !important: the on-photo text colours must not fill these decorative (aria-hidden) words. */
+    color: transparent !important;
+    text-shadow: none !important;
+    /* 0.6: axe measures the stroke; at 48 px it needs 3:1 against the page, light and dark. */
+    -webkit-text-stroke: 1.5px rgb(var(--c-ink) / 0.6);
   }
   /* Skill chips around the mountain and on the profile card: glass pills that bob gently. */
   .skill-chip {
@@ -723,5 +754,84 @@
   .marquee-track,
   .heat-cell {
     animation: none !important;
+  }
+}
+
+/* UI Part 3: the story film (StoryFilm.tsx). Literal colours: the film is always dark, in both themes. */
+@layer components {
+  .story-panel {
+    background: #061824;
+    color: #ffffff;
+  }
+  .story-caption {
+    background: rgb(6 24 36 / 0.72);
+    color: #ffffff;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  .story-shade {
+    background: linear-gradient(180deg, rgb(6 24 36 / 0.1) 0%, rgb(6 24 36 / 0) 45%, rgb(6 24 36 / 0.55) 100%);
+  }
+  /* The picture's crop and the card's spot come from src/lib/story.ts (one set for phones, one for wide screens). */
+  .story-img {
+    object-position: var(--focus-m);
+    transform-origin: var(--focus-d);
+  }
+  .story-card {
+    top: var(--m-top);
+    bottom: var(--m-bottom);
+    left: var(--m-left);
+    right: var(--m-right);
+  }
+  @media (min-width: 640px) {
+    .story-img {
+      object-position: var(--focus-d);
+    }
+    .story-card {
+      top: var(--d-top);
+      bottom: var(--d-bottom);
+      left: var(--d-left);
+      right: var(--d-right);
+    }
+  }
+  .story-ctl {
+    background: rgb(255 255 255 / 0.1);
+    border: 1px solid rgb(255 255 255 / 0.28);
+    color: #ffffff;
+  }
+  .story-ctl:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .story-ctl:focus-visible,
+  .story-step:focus-visible {
+    outline: 3px solid #b9f12f;
+    outline-offset: 2px;
+  }
+  .story-step {
+    color: #e6eef2;
+    border: 1px solid rgb(255 255 255 / 0.22);
+  }
+  .story-step.is-on {
+    background: #b9f12f;
+    border-color: #b9f12f;
+    color: #061824;
+  }
+  .story-muted {
+    color: #c9d6de;
+  }
+}
+
+/* For recruiters (UI Part 3): sections snap gently while this page is open. */
+html.snap-sections {
+  scroll-snap-type: y proximity;
+}
+html.snap-sections .snap-section {
+  scroll-snap-align: start;
+  scroll-margin-top: 6rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.snap-sections {
+    scroll-snap-type: none;
   }
 }

@@ -97,8 +97,16 @@ export interface AnalyticsReport {
 
 export interface DemoConfig {
   demo_mode: boolean;
-  accounts: { role: string; label: string }[];
+  /** One-click demo sign-in (DEMO_LOGIN_ENABLED, D-161). Older servers leave it out: then demo_mode decides. */
+  demo_login?: boolean;
+  /** `ready: false` until seed_demo has created that account. */
+  accounts: { role: string; label: string; ready?: boolean }[];
   upload_limit_bytes: number | null;
+}
+
+/** Whether the "Try as" buttons should show. */
+export function demoLoginOn(config: DemoConfig | undefined): boolean {
+  return Boolean(config && (config.demo_login ?? config.demo_mode) && config.accounts.length);
 }
 
 export const SOURCE_LABEL: Record<ProfileResume['source'], string> = {

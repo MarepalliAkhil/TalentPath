@@ -239,7 +239,7 @@
     "demo.inbox": {"roles": ["any"], "description": "Demo inbox for *.example addresses, only when DEMO_MODE is on"},
     "demo.config": {"roles": ["any"], "description": "Whether demo mode is on, the banner and the Try-as buttons"},
 
-    "auth.demo_login": {"roles": ["anonymous"], "description": "Sign in to a seeded demo account by role (only when DEMO_MODE is on)"},
+    "auth.demo_login": {"roles": ["any"], "description": "One-click sign-in to a seeded demo account by role (only when DEMO_MODE and DEMO_LOGIN_ENABLED are on). Signed-in people are signed out first; only the six demo addresses can be reached"},
 
     "career.profile": {"roles": ["candidate", "employee"], "description": "My resume for the career map: read, upload or replace, delete"},
     "career.map": {"roles": ["candidate", "employee"], "description": "Jobs I'm closest to and the skill-gap map for one job (same scorer as recruiters)"},
@@ -293,6 +293,8 @@
     "insights.team": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: approved reports, workload signals and pending approvals for my own direct reports only"},
     "insights.mine": {"roles": ["recruiter", "manager", "employee", "hr"], "description": "Prompt 11: my own workload signals"},
     "admin.reports": {"roles": ["admin"], "description": "Prompt 11: approved audit report templates, the access review and payroll monitoring"},
+    "admin.demo_status": {"roles": ["admin"], "description": "Demo data prompt: the admin dashboard's Demo data box (read-only counts of demo data per area)"},
+    "admin.demo_reset": {"roles": ["admin"], "description": "Demo data prompt: rebuild the demo data (demo rows only; needs DEMO_MODE and a real, non-demo admin)"},
     "people.exit": {"roles": ["hr"], "description": "Record an employee's exit with a date and reason (audited)"},
     "people.hiring_record": {"roles": ["authenticated"], "description": "A person's hiring record: themself, their manager or HR; the recruiter-only part for HR and grantees"},
     "people.hiring_record_grant": {"roles": ["hr"], "description": "Grant, list or revoke access to the recruiter-only part of a hiring record (audited)"}

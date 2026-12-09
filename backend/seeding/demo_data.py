@@ -46,6 +46,8 @@ STAFF = [
     ("employee2", "suresh.babu", "Suresh Babu", "employee"),
     ("employee3", "lakshmi.varma", "Lakshmi Varma", "employee"),
     ("hr", "hr", "Anita Fernandes", "hr"),
+    # Demo data prompt: a second HR person, so HR approves payroll runs that hold the first one's pay.
+    ("hr2", "rohini.shetty", "Rohini Shetty", "hr"),
     # The admin manages accounts and the organisation; no hiring or HR work (D-80).
     ("admin", "admin", "Kavya Rao", "admin"),
     # Week 3A: more interviewers (employees tagged with skills).
