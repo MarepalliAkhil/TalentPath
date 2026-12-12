@@ -1,0 +1,123 @@
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 27%]
+...Traceback (most recent call last):
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\config\__init__.py", line 262, in _main
+    ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+    raise exception
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\main.py", line 380, in pytest_cmdline_main
+    return wrap_session(config, _main)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\main.py", line 368, in wrap_session
+    config.hook.pytest_sessionfinish(
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+    raise exception
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+    teardown.throw(exception)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\logging.py", line 901, in pytest_sessionfinish
+    return (yield)
+            ^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+    teardown.throw(exception)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\terminal.py", line 992, in pytest_sessionfinish
+    result = yield
+             ^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+    teardown.throw(exception)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\warnings.py", line 104, in pytest_sessionfinish
+    return (yield)
+            ^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\runner.py", line 112, in pytest_sessionfinish
+    session._setupstate.teardown_exact(None)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\runner.py", line 568, in teardown_exact
+    fin()
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\fixtures.py", line 1235, in finish
+    raise exceptions[0]
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\fixtures.py", line 1225, in finish
+    fin()
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\fixtures.py", line 1083, in _teardown_yield_fixture
+    next(it)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pytest_django\fixtures.py", line 199, in django_db_setup
+    teardown_databases(db_cfg, verbosity=request.config.option.verbose)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\test\utils.py", line 379, in teardown_databases
+    connection.creation.destroy_test_db(old_name, verbosity, keepdb)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\base\creation.py", line 311, in destroy_test_db
+    self._destroy_test_db(test_database_name, verbosity)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\postgresql\creation.py", line 91, in _destroy_test_db
+    return super()._destroy_test_db(test_database_name, verbosity)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\base\creation.py", line 327, in _destroy_test_db
+    cursor.execute(
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\django\db\backends\utils.py", line 103, in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\psycopg\cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+KeyboardInterrupt
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pytest\__main__.py", line 9, in <module>
+    raise SystemExit(_console_main())
+                     ^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\config\__init__.py", line 286, in _console_main
+    code = _main(prog=_get_prog_name(sys.argv))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\config\__init__.py", line 268, in _main
+    config._ensure_unconfigure()
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\config\__init__.py", line 1377, in _ensure_unconfigure
+    self.hook.pytest_unconfigure(config=self)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+    raise exception
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\unraisableexception.py", line 168, in pytest_unconfigure
+    gc_collect_harder(gc_collect_iterations)
+  File "C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\_pytest\unraisableexception.py", line 29, in gc_collect_harder
+    gc.collect()
+KeyboardInterrupt
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+C:\Users\akhim\Downloads\talentpath\backend\.venv\Lib\site-packages\psycopg\cursor.py:117: KeyboardInterrupt
+(to show a full traceback on KeyboardInterrupt use --full-trace)
+^C
