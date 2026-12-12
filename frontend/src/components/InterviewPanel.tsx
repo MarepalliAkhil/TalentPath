@@ -13,6 +13,7 @@ import { draftBody, draftFrom, type OfferDraft } from '@/lib/offers';
 import { SummaryView } from './scorecards';
 import { Button, ErrorNote, SelectField, SuccessNote, TextField } from './ui';
 
+const ROLE_WORD: Record<string, string> = { hr: 'HR', manager: 'Manager', employee: 'Employee', recruiter: 'Recruiter' };
 const OUTCOME: Record<string, string> = { passed: 'Passed', not_passed: 'Not recommended' };
 
 function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; appId: string; onClose: () => void }) {
@@ -36,9 +37,13 @@ function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; a
       onClose();
     },
   });
-  const pool = data.rounds.find((r) => r.round.id === round)?.round.pool ?? [];
+  const current = data.rounds.find((r) => r.round.id === round)?.round;
+  const pool = current?.pool ?? [];
   const poolIds = new Set(pool.map((p) => p.id));
-  const options = [...(people.data?.results ?? [])].sort((a, b) => Number(poolIds.has(b.id)) - Number(poolIds.has(a.id)));
+  // HR round: HR people first; technical rounds: managers first. Then pool members, then by name.
+  const lead = current?.stage === 'hr' ? 'hr' : 'manager';
+  const rank = (p: Interviewer) => ((p.role ?? '') === lead ? 0 : 2) - (poolIds.has(p.id) ? 1 : 0);
+  const options = [...(people.data?.results ?? [])].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   return (
     <Dialog title="Schedule by hand" description="Same clash checks as HIRA: nobody can be double booked." onClose={onClose}>
       <form
@@ -64,7 +69,9 @@ function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; a
           hint="Paste a Google Meet, Teams or Zoom link. Without one, the email carries a clearly marked placeholder."
         />
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-ink">Interviewers (pool members first)</legend>
+          <legend className="mb-1 text-sm font-medium text-ink">
+            Interviewers ({lead === 'hr' ? 'HR people' : 'managers'} first, then pool members)
+          </legend>
           <div className="grid max-h-48 gap-1 overflow-y-auto rounded-xl bg-canvas p-2" role="group" aria-label="Interviewers" tabIndex={0}>
             {options.map((p) => (
               <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-canvas">
@@ -75,7 +82,8 @@ function ManualDialog({ data, appId, onClose }: { data: ApplicationInterviews; a
                   onChange={(e) => setChosen(e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id))}
                 />
                 {p.name}
-                {poolIds.has(p.id) && <span className="text-xs text-muted">in pool</span>}
+                <span className="text-xs text-muted">{ROLE_WORD[p.role ?? ''] ?? p.role}</span>
+                {poolIds.has(p.id) && <span className="text-xs text-muted">· in pool</span>}
                 <span className="ml-auto text-xs text-muted">{p.interviews_this_week} this week</span>
               </label>
             ))}

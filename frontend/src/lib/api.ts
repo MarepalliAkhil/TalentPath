@@ -96,6 +96,19 @@ export function refreshSession(): Promise<boolean> {
 const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
 /*
+ * A 401 that a refresh cannot fix means the session has ended on the server: for example the person's
+ * role changed (Complete onboarding makes a candidate an employee and signs them out everywhere), an
+ * admin deactivated them, or the refresh token expired. The auth provider listens and signs the UI out.
+ */
+type ExpiredListener = () => void;
+const expiredListeners = new Set<ExpiredListener>();
+
+export function onSessionExpired(listener: ExpiredListener): () => void {
+  expiredListeners.add(listener);
+  return () => expiredListeners.delete(listener);
+}
+
+/*
  * Free hosting sleeps after a quiet spell. While it wakes, the proxy answers 502, 503 or 504
  * (or the connection fails). Those requests are retried for about a minute and a
  * "Waking up the server" notice is shown. Writes are retried only on 502/503 and network
@@ -180,6 +193,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const res = await fetchWithWake(`/api${path}`, { method, headers, body, credentials: 'same-origin' });
   if (res.status === 401 && options.retry !== false && !NO_REFRESH.includes(path)) {
     if (await refreshSession()) return api<T>(path, { ...options, retry: false });
+    if (path !== '/auth/me') expiredListeners.forEach((listener) => listener());
   }
   if (res.status === 204) return undefined as T;
   const type = res.headers.get('content-type') ?? '';

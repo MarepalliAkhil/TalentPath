@@ -81,6 +81,14 @@ class Job(models.Model):
         on_delete=models.SET_NULL,
         related_name="jobs_managed",
     )
+    # D-165: the HR person for this job (Complete onboarding and HR questions); optional.
+    hr_contact = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="jobs_hr_contact",
+    )
     # Prompt 1 (D-84, D-85): the hiring company and the long job page. None of these fields
     # reach the fit scorer; it still reads only the description and the skills.
     company = models.ForeignKey(

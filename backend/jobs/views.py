@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 
+from accounts.models import Role, User
 from core.audit import audit
 from core.demo import deny_demo
 from core.utils import paginate
@@ -95,11 +96,14 @@ class StaffJobListView(PolicyAPIView):
         serializer = JobWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         v = serializer.validated_data
+        panel = v.pop("interview_panel", None)
         job = serializer.save(
-            created_by=request.user,
+            created_by=_recruiter_for(request.user, v.get("created_by")),
             status=JobStatus.DRAFT,
             slug=unique_job_slug(v["title"], v["location"].name),
         )
+        if panel is not None:
+            set_interview_panel(job, panel)
         audit(request, "jobs.create", target=job)
         return Response(staff_job_dict(visible_jobs(request.user).get(pk=job.pk)), status=201)
 
@@ -116,8 +120,19 @@ class StaffJobDetailView(PolicyAPIView):
             return Response({"detail": "Reopen the job before editing it."}, status=400)
         serializer = JobWriteSerializer(job, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        panel = serializer.validated_data.pop("interview_panel", None)
+        if "created_by" in serializer.validated_data:
+            serializer.validated_data["created_by"] = _recruiter_for(
+                request.user, serializer.validated_data["created_by"], current=job.created_by
+            )
+        old_manager = job.hiring_manager
         serializer.save()
         changed = set(serializer.validated_data)
+        if panel is not None:
+            set_interview_panel(job, panel)
+            changed.add("interview_panel")
+        elif "hiring_manager" in changed and job.hiring_manager_id != getattr(old_manager, "pk", None):
+            swap_hiring_manager(job, old_manager, job.hiring_manager)
         if changed & SCORING_FIELDS:
             from matching.services import rescore_job
 
@@ -147,3 +162,59 @@ class StaffJobStatusView(PolicyAPIView):
         change_status(job, str(request.data.get("status", "")))
         audit(request, "jobs.status", target=job, old=old, new=job.status)
         return Response(staff_job_dict(visible_jobs(request.user).get(pk=job.pk)))
+
+
+def _recruiter_for(user, chosen, current=None):
+    """D-165: the job's recruiter (its owner). Recruiters keep their own jobs; only HR may hand a job to
+    another recruiter. Not chosen: the creator (or, on an edit, whoever has it now)."""
+    from rest_framework.exceptions import ValidationError
+
+    if chosen is None:
+        return current or user
+    if user.role != Role.HR and chosen.pk != (current or user).pk:
+        raise ValidationError({"recruiter": "Only HR can hand a job to another recruiter."})
+    return chosen
+
+
+def swap_hiring_manager(job, old, new) -> None:
+    """D-167: a job handed to another hiring manager hands them its technical interviews too: the new
+    manager joins every technical round's pool and the previous manager leaves it (unless they are a
+    tagged interviewer). Plans not built yet pick up the new manager when they are built."""
+    from interviews.models import InterviewPlan
+
+    plan = InterviewPlan.objects.filter(job=job).first()
+    if plan is None:
+        return
+    keep_old = old is not None and hasattr(old, "interviewer_profile") and old.interviewer_profile.active
+    for round_ in plan.rounds.filter(stage="technical"):
+        if old is not None and not keep_old:
+            round_.pool.remove(old)
+        if new is not None:
+            round_.pool.add(new)
+
+
+def set_interview_panel(job, user_ids) -> None:
+    """D-165: the job form's interview panel sets the pool of every technical round. Only active managers
+    and tagged interviewers who accepted their invite can be chosen."""
+    from rest_framework.exceptions import ValidationError
+
+    from hr.people import accepted
+    from interviews.coordinator import get_plan
+
+    wanted = {str(u) for u in user_ids}
+    people = list(
+        accepted(User.objects.filter(Q(role=Role.MANAGER) | Q(interviewer_profile__active=True)))
+        .exclude(role__in=[Role.CANDIDATE, Role.ADMIN])
+        .filter(pk__in=wanted)
+        .distinct()
+    )
+    if len(people) != len(wanted):
+        raise ValidationError(
+            {"interview_panel": "Choose active managers or tagged interviewers who accepted their invite."}
+        )
+    plan = get_plan(job)
+    for round_ in plan.rounds.filter(stage="technical"):
+        round_.pool.set(people)
+        if people and round_.interviewers_needed > len(people):
+            round_.interviewers_needed = len(people)
+            round_.save(update_fields=["interviewers_needed"])

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { PeoplePicker } from '@/components/PeoplePicker';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { InterviewPanel } from '@/components/InterviewPanel';
 import { OfferBadge } from '@/components/OfferBadge';
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui';
 import { HiraAvatar } from '@/components/HiraAvatar';
 import { Confetti } from '@/components/motion';
+import { useDemoConfig } from '@/components/growth';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -259,15 +261,29 @@ function Outcome({ appId }: { appId: string }) {
 
 type Employee = { id: string; code: string; name: string };
 
-function Complete({ data, appId, onDone }: { data: HrCandidate; appId: string; onDone: (employee: Employee) => void }) {
+function Complete({
+  data,
+  appId,
+  onDone,
+  fastTrack = false,
+}: {
+  data: HrCandidate;
+  appId: string;
+  onDone: (employee: Employee) => void;
+  fastTrack?: boolean;
+}) {
   const client = useQueryClient();
-  const [manager, setManager] = useState(data.default_manager?.id ?? '');
+  // Demo fast track: documents still open are due after joining, then the same Complete onboarding.
+  const quick = fastTrack && !data.can_complete;
+  const suggested = data.default_manager ?? null;
+  const [manager, setManager] = useState(suggested?.id ?? '');
   const [sure, setSure] = useState(false);
   const complete = useMutation({
     mutationFn: () =>
-      api<{ employee: Employee }>(`/applications/${appId}/onboarding/complete`, {
+      api<{ employee: Employee }>(`/applications/${appId}/${quick ? 'fast-track/complete' : 'onboarding/complete'}`, {
         method: 'POST',
-        body: { manager_id: manager || undefined, confirm: true },
+        // D-165: always explicit. Empty means "no reporting manager": the joiner goes to their HR contact (you).
+        body: { manager_id: manager || null, confirm: true },
       }),
     onSuccess: (result) => {
       setSure(false);
@@ -281,19 +297,33 @@ function Complete({ data, appId, onDone }: { data: HrCandidate; appId: string; o
   });
   return (
     <div className="flex flex-col gap-3">
-      <SelectField label="Reporting manager" value={manager} onChange={(e) => setManager(e.target.value)}>
-        {data.managers.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-            {m.id === data.default_manager?.id ? ' (from the offer)' : ''}
-          </option>
-        ))}
-      </SelectField>
+      {suggested && manager !== suggested.id && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+          Suggested: <strong className="text-ink">{suggested.name}</strong> (from the offer or the job)
+          <Button variant="secondary" className="min-h-9 px-3" onClick={() => setManager(suggested.id)}>
+            Use<span className="sr-only"> {suggested.name} as the reporting manager</span>
+          </Button>
+        </p>
+      )}
+      <PeoplePicker
+        label="Reporting manager (optional)"
+        kind="manager"
+        value={manager}
+        onChange={setManager}
+        current={suggested}
+        noneLabel="No reporting manager: reports to HR (you)"
+        hint="You can skip this. An admin can assign or change the reporting manager later on the People page."
+      />
       {complete.isError && <ErrorNote>{errorText(complete.error)}</ErrorNote>}
-      <Button className="self-start" disabled={!data.can_complete} onClick={() => setSure(true)}>
-        Complete onboarding
+      <Button className="self-start" disabled={!data.can_complete && !quick} onClick={() => setSure(true)}>
+        {quick ? 'Complete onboarding now (demo)' : 'Complete onboarding'}
       </Button>
-      {!data.can_complete && <p className="text-sm text-muted">Approve or excuse every document first.</p>}
+      {!data.can_complete &&
+        (quick ? (
+          <p className="text-sm text-muted">Demo fast track: documents not yet approved become “due after joining” on the checklist.</p>
+        ) : (
+          <p className="text-sm text-muted">Approve or excuse every document first.</p>
+        ))}
       {sure && (
         <ConfirmDialog
           title="Complete onboarding?"
@@ -302,8 +332,51 @@ function Complete({ data, appId, onDone }: { data: HrCandidate; appId: string; o
           onCancel={() => setSure(false)}
           onConfirm={() => complete.mutate()}
         >
-          In one step: the employee record and ID, the employee login, the reporting manager, leave balances, the joining checklist
+          In one step: the employee record and ID, the employee login,{' '}
+          {manager ? 'the reporting manager' : 'no reporting manager (you are their HR contact)'}, leave balances, the joining checklist
           (including any document due after joining), a buddy and the first week, and the welcome email.
+          {quick && ' Demo fast track: documents not approved yet are due after joining (two weeks).'}
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+/** Demo fast track (D-168): Selected, HR round or Offer → Onboarding in one button. */
+function FastTrackToOnboarding({ appId, name, onDone }: { appId: string; name: string; onDone: (text: string) => void }) {
+  const client = useQueryClient();
+  const [sure, setSure] = useState(false);
+  const go = useMutation({
+    mutationFn: () => api(`/applications/${appId}/fast-track/onboarding`, { method: 'POST', body: { confirm: true } }),
+    onSuccess: () => {
+      setSure(false);
+      onDone(`${name} is at Onboarding. Their offer letter is in their account; Complete onboarding is below.`);
+      void client.invalidateQueries({ queryKey: ['hr-candidate', appId] });
+      void client.invalidateQueries({ queryKey: ['hr-pipeline'] });
+      void client.invalidateQueries({ queryKey: ['application-interviews', appId] });
+    },
+    onError: () => setSure(false),
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-ink-soft">
+        Demo only: skip the HR round and the offer steps. The HR round is recorded as passed, an offer with the job’s terms is created,
+        approved, sent and accepted, and the joining documents are listed. Every skipped step is in the audit log.
+      </p>
+      {go.isError && <ErrorNote>{errorText(go.error)}</ErrorNote>}
+      <Button className="self-start" onClick={() => setSure(true)}>
+        Move to Onboarding (demo)
+      </Button>
+      {sure && (
+        <ConfirmDialog
+          title={`Move ${name} to Onboarding?`}
+          okLabel="OK, move"
+          busy={go.isPending}
+          onCancel={() => setSure(false)}
+          onConfirm={() => go.mutate()}
+        >
+          Demo fast track: the HR round, the offer approvals and the candidate’s acceptance are skipped. The candidate gets the offer letter
+          and the onboarding email.
         </ConfirmDialog>
       )}
     </div>
@@ -314,6 +387,7 @@ function Complete({ data, appId, onDone }: { data: HrCandidate; appId: string; o
 export function HrCandidatePage() {
   const { id = '' } = useParams();
   const data = useQuery({ queryKey: ['hr-candidate', id], queryFn: () => api<HrCandidate>(`/hr/pipeline/${id}`) });
+  const demo = useDemoConfig();
   const [done, setDone] = useState('');
   const [employee, setEmployee] = useState<Employee | null>(null);
   useDocumentTitle('Candidate · HR');
@@ -321,6 +395,7 @@ export function HrCandidatePage() {
   if (data.isError || !data.data) return <ErrorNote>{data.error ? errorText(data.error) : 'We could not load this candidate.'}</ErrorNote>;
   const d = data.data;
   const app = d.application;
+  const fastTrack = Boolean(demo.data?.fast_track);
   const name = app.blind || !app.candidate.full_name ? app.candidate.code : app.candidate.full_name;
   return (
     <>
@@ -357,6 +432,11 @@ export function HrCandidatePage() {
       <div className="mb-6">
         <StageActions app={app} hideVia onDone={setDone} />
       </div>
+      {fastTrack && ['selected', 'hr_round', 'offer'].includes(app.status) && (
+        <Section title="Demo fast track">
+          <FastTrackToOnboarding appId={app.id} name={app.candidate.full_name || app.candidate.code} onDone={setDone} />
+        </Section>
+      )}
       {['selected', 'hr_round', 'offer', 'onboarding', 'hired'].includes(app.status) && (
         <Section title="Interviews">
           <InterviewPanel appId={app.id} jobTitle={app.job.title} canOffer={d.can_create_offer} />
@@ -396,7 +476,7 @@ export function HrCandidatePage() {
       )}
       {app.status === 'onboarding' && (
         <Section title="Complete onboarding">
-          <Complete data={d} appId={app.id} onDone={setEmployee} />
+          <Complete data={d} appId={app.id} onDone={setEmployee} fastTrack={fastTrack} />
         </Section>
       )}
     </>

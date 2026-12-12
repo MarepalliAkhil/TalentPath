@@ -226,6 +226,19 @@ describe('corporate design (Prompt 4, C)', () => {
     }
   });
 
+  it('the logo opens the TalentPath home page from every role portal', async () => {
+    setViewport(1280);
+    for (const role of ['candidate', 'recruiter', 'manager', 'employee', 'hr', 'admin'] as const) {
+      mockRoutes({ ...signedInApi });
+      const view = renderApp(`/${role}`, role);
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      const logo = nav.closest('aside')!.querySelector('a[title="TalentPath home page"]');
+      expect(logo, role).not.toBeNull();
+      expect(logo).toHaveAttribute('href', '/');
+      view.unmount();
+    }
+  });
+
   it('loading shows a skeleton with a spoken label, not a spinner', async () => {
     mockRoutes({ ...signedInApi, '/api/payroll': () => new Promise(() => undefined) });
     renderApp('/payroll', 'employee');

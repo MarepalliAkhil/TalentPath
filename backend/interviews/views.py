@@ -208,14 +208,40 @@ class InterviewerListView(PolicyAPIView):
         profiles = (
             InterviewerProfile.objects.select_related("user")
             .filter(user__is_active=True)
+            .exclude(user__password="")
+            .exclude(user__password__startswith="!")  # invites not accepted yet cannot interview
             .order_by("user__full_name")
         )
         skill = request.query_params.get("skill")
         if skill:
             profiles = profiles.filter(skills__slug=skill)
+        profiles = list(profiles.prefetch_related("skills"))
+        # HR and managers who accepted their invite can be booked by hand without an interviewer profile.
+        from hr.people import accepted
+
+        extra = (
+            []
+            if skill
+            else list(
+                accepted(User.objects.filter(role__in=[Role.HR, Role.MANAGER]))
+                .exclude(id__in=[p.user_id for p in profiles])
+                .order_by("full_name")
+            )
+        )
         start, end = week_bounds(timezone.now())
-        load = interview_counts([p.user_id for p in profiles], start, end)
-        return Response({"results": [profile_dict(p, load) for p in profiles.prefetch_related("skills")]})
+        load = interview_counts([p.user_id for p in profiles] + [u.id for u in extra], start, end)
+        rows = [profile_dict(p, load) for p in profiles] + [
+            {
+                **person(u),
+                "skills": [],
+                "working_hours": None,
+                "active": True,
+                "interviews_this_week": load.get(str(u.id), 0),
+            }
+            for u in extra
+        ]
+        rows.sort(key=lambda r: r["name"].lower())
+        return Response({"results": rows})
 
 
 class InterviewerUpdateView(PolicyAPIView):

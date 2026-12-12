@@ -35,7 +35,7 @@ const JOURNEY_PAGES: BookPage[] = journey.chapters.map((c, i) => ({
 
 const SEO = {
   title: `${brand.name} · ${brand.tagline}`,
-  description: `Find open roles at ${brand.employerName}, apply in minutes with your resume and follow every step from application to your first day.`,
+  description: `Find open roles on ${brand.name}, apply in minutes with your resume and follow every step from application to your first day.`,
 };
 
 /** The glass feature bar at the bottom of the hero; each links to its part of /for-recruiters. */
@@ -135,7 +135,7 @@ export function HomePage() {
       >
         <p className="glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold text-ink">
           <span className="h-2 w-2 rounded-full bg-lime ring-2 ring-midnight/30" aria-hidden="true" />
-          Careers at {brand.employerName}
+          {brand.name} careers
         </p>
         <h1 id="hero-heading" className="mt-4 font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-6xl">
           Climb to your <span className="lime-mark">career peak</span>.

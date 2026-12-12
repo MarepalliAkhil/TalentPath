@@ -45,8 +45,12 @@ export function useMoveMutation(jobId: string) {
   const client = useQueryClient();
   return useMutation({
     // Every move is one button and an "Are you sure?" first; the API needs the same explicit yes.
-    mutationFn: ({ id, status, reason, note }: { id: string; status: string; reason?: string; note?: string }) =>
-      api<StaffApplication>(`/applications/${id}/status`, { method: 'POST', body: { status, reason, note, confirm: true } }),
+    mutationFn: ({ id, status, reason, note, fast }: { id: string; status: string; reason?: string; note?: string; fast?: boolean }) =>
+      api<StaffApplication>(`/applications/${id}/status`, {
+        method: 'POST',
+        // fast_track: the demo fast track skips the assignment and interview feedback (audited on the server).
+        body: { status, reason, note, ...(fast ? { fast_track: true } : {}), confirm: true },
+      }),
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: ['board', jobId] });
       void client.invalidateQueries({ queryKey: ['job-applications', jobId] });

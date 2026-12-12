@@ -77,3 +77,15 @@ def _safe(value):
     if isinstance(value, str) and text[:1] in ("=", "+", "-", "@"):
         return "'" + text
     return text
+
+
+class DashboardHomeView(PolicyAPIView):
+    """GET /api/dashboard/home (D-164): the signed-in person's role dashboard. Read only and scoped
+    exactly like the full pages (analytics/dashboards.py)."""
+
+    policy_action = "dashboard.home"
+
+    def get(self, request):
+        from . import dashboards
+
+        return Response(dashboards.home(request.user))

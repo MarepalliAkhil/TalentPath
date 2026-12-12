@@ -75,9 +75,9 @@ Supersedes D-97's and D-99's "the manager finalises".
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| Prepare | The manager (admin for people without a manager) | The draft follows attendance and leave; adjustments need a reason |
+| Prepare | The manager; HR for people without a manager (D-165; never their own pay) | The draft follows attendance and leave; adjustments need a reason |
 | Submit | The manager, with OK | After the month has ended and with every pay entered. The figures freeze and the anomaly checks run |
-| Approve or return | HR, with OK | Every open anomaly flag must be resolved or acknowledged (with a note) first. Returning needs a reason and sends the run back to draft. HR cannot approve a run that holds their own pay |
+| Approve or return | HR, with OK | Every open anomaly flag must be resolved or acknowledged (with a note) first. Returning needs a reason and sends the run back to draft. HR cannot approve a run that holds their own pay or that they prepared themselves (another HR person approves it) |
 | Finalise and lock | Admin, with OK | Payslips appear and employees are told |
 | Correct | The manager asks, admin approves | Added to the payslip as its own entry; the locked line never changes |
 

@@ -18,8 +18,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 # The seed creates staff at demo.example and synthetic candidates at candidates.example.
 DEMO_DOMAINS = ("@demo.example", "@candidates.example")
 DEMO_SUFFIX = ".example"  # what seed --reset removes (see seeding)
-DEMO_UPLOAD_MAX_BYTES = 1024 * 1024
-DEMO_UPLOADS_PER_USER = 10
+DEMO_UPLOAD_MAX_BYTES = 1024 * 1024  # the shared demo accounts only (D-169)
 
 # (role, button label, email) — the six seeded logins.
 DEMO_ACCOUNTS = [
@@ -61,17 +60,13 @@ def deny_demo(user, what: str) -> None:
 
 
 def check_demo_upload(user, size: int, field: str = "resume") -> None:
-    """In demo mode every upload is limited to 1 MB and 10 files per person."""
-    if not demo_mode():
+    """D-169: no limit on how many files anyone uploads. In demo mode the shared demo accounts (which public
+    visitors use and which reset nightly) keep a 1 MB size cap; every other account has the normal limits
+    of each upload (5 MB for documents)."""
+    if not demo_mode() or user is None or not is_demo_email(getattr(user, "email", "")):
         return
     if size > DEMO_UPLOAD_MAX_BYTES:
-        raise ValidationError({field: "In the demo, files must be 1 MB or smaller."})
-    from files.models import StoredFile
-
-    if user is not None and StoredFile.objects.filter(owner=user).count() >= DEMO_UPLOADS_PER_USER:
-        raise ValidationError(
-            {field: f"In the demo, each person can upload up to {DEMO_UPLOADS_PER_USER} files."}
-        )
+        raise ValidationError({field: "In the shared demo accounts, files must be 1 MB or smaller."})
 
 
 def missing_demo_roles() -> list[str]:
@@ -84,6 +79,11 @@ def missing_demo_roles() -> list[str]:
         )
     )
     return [r for r, _, e in DEMO_ACCOUNTS if e not in present]
+
+
+def fast_track() -> bool:
+    """Demo fast track (DEMO_FAST_TRACK, needs DEMO_MODE): skip the assignment and interview formalities."""
+    return demo_mode() and bool(getattr(settings, "DEMO_FAST_TRACK", False))
 
 
 def demo_config() -> dict:
@@ -99,6 +99,7 @@ def demo_config() -> dict:
         if login
         else [],
         "upload_limit_bytes": DEMO_UPLOAD_MAX_BYTES if on else None,
+        "fast_track": fast_track(),
     }
 
 

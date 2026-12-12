@@ -421,7 +421,12 @@ class LeaveDecisionView(PolicyAPIView):
             engine.approve(req, request.user, note, request=request)
         else:
             engine.reject(req, request.user, note, request=request)
-        req = leave_scope(request.user).get(pk=pk)
+        # Re-read without leave_scope: a delegated approver is outside the reporting line, and once the
+        # request is decided it no longer names them as approver, so the scoped lookup would miss it and
+        # answer 500 after a decision that was saved. leave_dict still decides what this person may see.
+        req = LeaveRequest.objects.select_related(
+            "employee", "employee__user", "employee__manager", "employee__location", "leave_type", "approver"
+        ).get(pk=pk)
         return Response(leave_dict(req, request.user))
 
 

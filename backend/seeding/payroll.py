@@ -202,12 +202,14 @@ def seed_runs(today: date) -> dict:
                 payroll.adjust(
                     line, run.manager.user, adjustment="2500", reason="On-call allowance for the release week"
                 )
+            preparer = run.manager.user if run.manager_id else admin
+            # D-165: HR never approves a run they prepared (or one with their own pay).
             hr = (
                 User.objects.filter(role=Role.HR, is_active=True, email__endswith=D.DEMO_DOMAIN)
                 .exclude(employee__payroll_lines__run=run)
+                .exclude(pk=preparer.pk)
                 .first()
             )
-            preparer = run.manager.user if run.manager_id else admin
             if hr is not None:
                 payroll.complete_run(run, preparer, hr, admin, today=today)
             else:

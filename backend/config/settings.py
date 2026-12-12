@@ -154,6 +154,9 @@ DEMO_MODE = env_bool("DEMO_MODE", False)
 # One-click "Try as" sign-in to the six seeded demo accounts (For recruiters). It also needs DEMO_MODE,
 # because the demo restrictions (no password change, no invites, no bulk deletes) only apply in demo mode.
 DEMO_LOGIN_ENABLED = env_bool("DEMO_LOGIN_ENABLED", DEMO_MODE)
+# Demo fast track: the job's recruiter may move a candidate to Technical interview or Selected without a
+# finished assignment or interview feedback (confirmed, audited). Needs DEMO_MODE; on by default with it.
+DEMO_FAST_TRACK = env_bool("DEMO_FAST_TRACK", DEMO_MODE)
 
 SHARED_DIR = Path(env("SHARED_DIR") or (BASE_DIR.parent / "shared"))
 POLICY_PATH = SHARED_DIR / "policy.json"

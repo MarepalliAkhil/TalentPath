@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { ModalBackdrop, ModalPanel } from './motion';
 
@@ -48,7 +49,8 @@ export function Dialog({
   }, [id]);
 
   const drawer = variant === 'drawer';
-  return (
+  // Rendered at the end of <body>: inside a card, a later card (or a drawer's glass) would paint over it.
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <ModalBackdrop onClick={onClose} />
       <ModalPanel
@@ -90,6 +92,7 @@ export function Dialog({
           {children}
         </div>
       </ModalPanel>
-    </div>
+    </div>,
+    document.body,
   );
 }

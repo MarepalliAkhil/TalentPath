@@ -59,21 +59,13 @@ export const signedInApi = {
   },
   '/api/jobs': page([]),
   '/api/profile': {},
+  '/api/dashboard/home': { role: 'recruiter', today: '2026-12-11', kpis: [], needs: [], charts: [], recent: [], extra: {} },
 };
 
 export const EXPECTED_NAV = {
-  candidate: [
-    'My applications',
-    'Onboarding',
-    'Browse jobs',
-    'Career map',
-    'Practice interview',
-    'Questions for HR',
-    'Notifications',
-    'Profile',
-  ],
+  candidate: ['Dashboard', 'Onboarding', 'Browse jobs', 'Career map', 'Practice interview', 'Questions for HR', 'Notifications', 'Profile'],
   recruiter: [
-    'Overview',
+    'Dashboard',
     'My jobs',
     'Offers',
     'HIRA activity',
@@ -94,7 +86,7 @@ export const EXPECTED_NAV = {
     'Profile',
   ],
   manager: [
-    'Overview',
+    'Dashboard',
     'Offers',
     'Analytics',
     'My interviews',
@@ -113,7 +105,7 @@ export const EXPECTED_NAV = {
     'Profile',
   ],
   employee: [
-    'Overview',
+    'Dashboard',
     'Career map',
     'My interviews',
     'Internal jobs',
@@ -131,7 +123,7 @@ export const EXPECTED_NAV = {
     'Profile',
   ],
   hr: [
-    'Overview',
+    'Dashboard',
     'All jobs',
     'Hiring pipeline',
     'Offers',
@@ -156,7 +148,7 @@ export const EXPECTED_NAV = {
     'Profile',
   ],
   admin: [
-    'Overview',
+    'Dashboard',
     'Work time',
     'Payroll',
     'People',

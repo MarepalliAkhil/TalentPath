@@ -142,6 +142,10 @@ def request_regularisation(employee, data: dict, request=None, now=None) -> Regu
     if errors:
         raise ValidationError(errors)
     approver, _ = chain_approver(employee, today)
+    if approver is None:  # no reporting manager: the HR contact, else any HR (D-165, hr/people.py)
+        from .people import hr_contact
+
+        approver = hr_contact(employee)
     reg = Regularisation.objects.create(
         employee=employee,
         date=day,

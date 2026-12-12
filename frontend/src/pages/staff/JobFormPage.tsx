@@ -11,6 +11,7 @@ import { useDocumentTitle } from '@/lib/hooks';
 import { jobSchema, validate, type Errors } from '@/lib/schemas';
 import type { CompanyBrief, Department, Level, Location, QuestionKind, ScreeningQuestion, Skill, StaffJob } from '@/lib/types';
 import { useAuth } from '@/auth/AuthContext';
+import { PeopleMultiPicker, PeoplePicker } from '@/components/PeoplePicker';
 
 type Values = {
   title: string;
@@ -188,6 +189,14 @@ export function JobFormPage() {
   const { user } = useAuth();
   const [values, setValues] = useState<Values>(EMPTY);
   const [page, setPage] = useState<PageValues>(EMPTY_PAGE);
+  // D-165: people on the job. The recruiter defaults to whoever creates it; only HR may change it.
+  // HR posting a new job is its HR contact unless they choose someone else.
+  const [people, setPeople] = useState<{ recruiter: string; hr_contact: string; panel: string[]; panelTouched: boolean }>(() => ({
+    recruiter: '',
+    hr_contact: !id && user?.role === 'hr' ? user.id : '',
+    panel: [],
+    panelTouched: false,
+  }));
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -200,10 +209,6 @@ export function JobFormPage() {
   const levels = useQuery({ queryKey: ['levels'], queryFn: () => api<Level[]>('/job-levels') });
   const companies = useQuery({ queryKey: ['companies'], queryFn: () => api<CompanyBrief[]>('/companies') });
   const skills = useQuery({ queryKey: ['skills'], queryFn: () => api<Skill[]>('/skills'), staleTime: 300_000 });
-  const managers = useQuery({
-    queryKey: ['hiring-managers'],
-    queryFn: () => api<{ id: string; full_name: string }[]>('/hiring-managers'),
-  });
   const existing = useQuery({
     queryKey: ['job', id],
     queryFn: () => api<StaffJob>(`/jobs/${id}`),
@@ -228,6 +233,12 @@ export function JobFormPage() {
       blind_screening: job.blind_screening,
       reveal_stage: job.reveal_stage,
       audience: job.audience ?? 'both',
+    });
+    setPeople({
+      recruiter: job.recruiter?.id ?? job.created_by.id,
+      hr_contact: job.hr_contact?.id ?? '',
+      panel: (job.interview_panel ?? []).map((p) => p.id),
+      panelTouched: false,
     });
     setPage({
       company: job.company?.id ?? '',
@@ -307,6 +318,10 @@ export function JobFormPage() {
     const body = {
       ...data,
       hiring_manager: data.hiring_manager || null,
+      hr_contact: people.hr_contact || null,
+      // Only when changed here: otherwise the panel HIRA built from the job's skills stays as it is.
+      ...(people.panelTouched ? { interview_panel: people.panel } : {}),
+      ...(user?.role === 'hr' && people.recruiter ? { recruiter: people.recruiter } : {}),
       company: page.company || null,
       about_team: page.about_team.trim(),
       responsibilities: lines(page.responsibilities),
@@ -391,20 +406,51 @@ export function JobFormPage() {
               </option>
             ))}
           </SelectField>
-          <SelectField
+          <PeoplePicker
             label="Hiring manager"
+            kind="manager"
             value={values.hiring_manager}
             error={errors.hiring_manager}
-            onChange={(e) => set('hiring_manager', e.target.value)}
-            hint="Required before publishing."
-          >
-            <option value="">Not assigned yet</option>
-            {managers.data?.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.full_name}
-              </option>
-            ))}
-          </SelectField>
+            onChange={(id) => set('hiring_manager', id)}
+            department={values.department}
+            current={
+              existing.data?.hiring_manager ? { id: existing.data.hiring_manager.id, name: existing.data.hiring_manager.name } : null
+            }
+            noneLabel="Not assigned yet"
+            hint="Required before publishing. Managers only, same department first."
+          />
+          <PeoplePicker
+            label="Recruiter"
+            kind="recruiter"
+            value={people.recruiter || (user?.role === 'recruiter' ? user.id : '')}
+            onChange={(id) => setPeople({ ...people, recruiter: id })}
+            current={existing.data?.recruiter ?? (user?.role === 'recruiter' ? { id: user.id, name: user.full_name } : null)}
+            noneLabel={user?.role === 'hr' ? 'Me (whoever creates it)' : undefined}
+            disabled={user?.role !== 'hr'}
+            hint={
+              user?.role === 'hr' ? 'The recruiter owns the job and its pipeline.' : 'You own the jobs you post. HR can hand a job over.'
+            }
+          />
+          <PeoplePicker
+            label="HR contact"
+            kind="hr"
+            value={people.hr_contact}
+            onChange={(id) => setPeople({ ...people, hr_contact: id })}
+            current={existing.data?.hr_contact ?? (!editing && user?.role === 'hr' ? { id: user.id, name: user.full_name } : null)}
+            noneLabel="Not set"
+            hint="The HR person for the HR round, offer and onboarding."
+          />
+          <div className="md:col-span-2">
+            <PeopleMultiPicker
+              label="Interview panel"
+              kind="interviewer"
+              values={people.panel}
+              onChange={(ids) => setPeople({ ...people, panel: ids, panelTouched: true })}
+              department={values.department}
+              current={existing.data?.interview_panel ?? []}
+              hint="Managers and tagged interviewers for the technical rounds. HIRA picks free people from this panel."
+            />
+          </div>
           <SelectField label="Work mode" value={values.work_mode} onChange={(e) => set('work_mode', e.target.value)}>
             <option value="onsite">On-site</option>
             <option value="hybrid">Hybrid</option>

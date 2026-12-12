@@ -169,7 +169,7 @@ class StaffEmployeeSerializer(serializers.Serializer):
     location = serializers.UUIDField()
     designation = serializers.CharField(min_length=2, max_length=120)
     joined_on = serializers.DateField()
-    manager = serializers.UUIDField(required=False, allow_null=True)
+    # D-165: no reporting manager here. An admin assigns one later on the People page (never to a manager).
     company = serializers.UUIDField(required=False, allow_null=True)
 
 

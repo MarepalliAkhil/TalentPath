@@ -80,7 +80,8 @@ function Reports() {
   );
 }
 
-function Workload() {
+/** Workload signals of my direct reports: numbers with their usual range and time window, no labels (also on the manager dashboard). */
+export function Workload() {
   const query = useQuery({
     queryKey: ['insights', 'workload'],
     queryFn: () => api<{ results: { employee: { id: string; name: string }; signals: Signal[] }[]; note: string }>('/insights/workload'),

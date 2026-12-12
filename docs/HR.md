@@ -17,15 +17,17 @@ email and the **Onboarding** page with the joining documents (section 1a), and
 HR is told to review them. When every document is approved or allowed after
 joining, HR chooses **Complete onboarding** on the candidate's page under
 **Hiring pipeline** (`POST /api/applications/<id>/onboarding/complete` with
-`confirm: true`, action `onboarding.complete`), picks the reporting manager (the
-offer's manager by default) and confirms with **OK**. The same hire service runs
+`confirm: true`, action `onboarding.complete`), may choose a reporting manager
+(prefilled with the suggestion from the offer or the job, one click to accept;
+skipping is allowed and the joiner then reports to that HR person, section 3a)
+and confirms with **OK**. The same hire service runs
 in **one database transaction**. If any step fails, nothing is saved (tested by
 forcing a failure half way).
 
 | Step | What happens |
 | --- | --- |
 | Application | Onboarding → **Employee** (`hired`), with a status-history row |
-| Employee record | Employee ID (`LW1001`, `LW1002`…), designation, department, location, reporting manager and joining date from the offer |
+| Employee record | Employee ID (`LW1001`, `LW1002`…), designation, department, location, reporting manager (optional) and joining date from the offer; the HR person who completes onboarding becomes the joiner's **HR contact** |
 | Login | The same account changes role from candidate to **employee**. The change is audited (`users.role_changed`) and the person's sessions are revoked, so the next sign-in carries the new role. Their applications stay theirs and private |
 | Leave | Balances credited from the joining date and prorated (see 3) |
 | Checklist | Generated from the template: items for everyone plus the department's own items, each with an owner and a due date in working days from the joining date, plus an upload task for each document allowed after joining, due on the date HR set |
@@ -116,9 +118,55 @@ whether HR also needs to approve.
   the cap; the rest lapses (a negative ledger row in the old year).
 - hr_admin can adjust a balance (for example comp-off) with a note; audited.
 
+### 3a. Reporting managers and the approver rule (D-165)
+
+- The reporting manager is **optional**. The admin create and invite forms no
+  longer ask for one, and nothing is blocked without one. **Managers never have
+  a reporting manager**; recruiters, HR and admins do not need one.
+- **Effective approver** (one service, `backend/hr/people.py`, used by leave,
+  regularisation, escalation, team calendars, attendance views and payroll):
+  the reporting manager if there is one; otherwise the employee's **HR contact**
+  (the HR person who completed their onboarding, or the **default HR contact**
+  the admin sets on the People page); otherwise any HR. Nobody is ever their
+  own approver.
+- **Only the admin assigns managers**, on **People** (`/admin/staff`): columns
+  role, department, status (Active, Invite pending, Deactivated) and reporting
+  manager ("Unassigned, reports to HR: <name>"); filters by role, status,
+  department and **Unassigned**; **Assign**, **Change** and **Remove** per row
+  and **Assign reporting manager** for several selected people, each after
+  "Are you sure?". Only active managers who accepted their invite can be chosen
+  (same department first); no self-assignment and no cycles. The admin
+  dashboard's **Needs you** shows "N employees have no reporting manager" with
+  an inline Assign.
+- Every change is audited (`people.manager_assigned`, `people.manager_removed`)
+  and the employee, the new manager and the previous manager get an email and a
+  notification. Requests already waiting keep their approver; new ones follow
+  the new line.
+- `POST /api/people/reporting-manager` (`people.assign_manager`, admin only,
+  `{users, manager | null, confirm: true}`), `GET/PUT /api/people/settings`
+  (`people.settings`, admin), `GET /api/people/picker?role=recruiter|hr|manager|interviewer&department=&q=`
+  (`people.picker`, recruiter, HR, admin).
+- **Invites.** A staff invite's link works for `STAFF_INVITE_MINUTES` (60 by default). The People page
+  shows **Resend invite** on pending rows (`POST /api/people/<id>/resend-invite`, `people.resend_invite`,
+  admin, confirmed, audited). `python manage.py people_report` lists real accounts with role, status and
+  the dropdowns they can be chosen in (read only, no secrets).
+- **People pickers** (one component): only active people who accepted their
+  invite can be chosen; pending invites show greyed out as "Invite pending";
+  deactivated people are hidden; the list refreshes on focus and every 30 s,
+  so a newly accepted invite appears by itself. The job form uses them for
+  Recruiter (the creator by default; only HR can hand a job to another
+  recruiter), HR contact (HR posting the job by default), Hiring manager and Interview panel (managers and
+  tagged interviewers; sets the pool of the technical rounds, sent only when
+  changed).
+- **Migration** (`hr/0008_reporting_people`, `jobs/0006_reporting_people`):
+  existing employees keep their managers, except people with the manager role,
+  whose manager is cleared with an audit row; HR contacts are filled in from
+  the onboarding audit log. No required-field constraint remains.
+
 ### Approvals, delegation, escalation
 
-1. The request goes to the **reporting manager**.
+1. The request goes to the **effective approver** (section 3a): the reporting
+   manager, or the HR contact when there is no reporting manager.
 2. If it is longer than the location's **HR threshold** (default 5 days), the
    manager's approval moves it to **HR** (any hr_admin) for a second approval.
 3. **Delegation:** if the approver is on approved leave that day, the request
@@ -127,7 +175,7 @@ whether HR also needs to approve.
 4. **Escalation:** pending for more than **48 hours** (configurable per
    location) → it goes one level up, is flagged *escalated* and appears in HR's
    *Needs attention* list; hr_admin can then decide it directly.
-5. Nobody left in the reporting line → HR.
+5. Nobody left in the reporting line → the HR contact; with no HR contact, any HR.
 6. Rejections need a reason (5+ characters), shown to the employee.
 7. The employee can **cancel** before the start date; approved days return to
    the balance.
@@ -138,7 +186,8 @@ escalated, approved, rejected, cancelled) and in the audit log.
 ## 4. Team calendar and clash warnings
 
 - A **team** is the people who share a reporting manager. Managers can switch
-  to **My reports**; hr_admin can open any team.
+  to **My reports**; hr_admin can open any team. People without a manager are
+  in HR's view, through their HR contact.
 - The calendar shows approved and pending leave, holidays and joiners for a
   month. **Peers see who is off and when; the leave type and reason are shown
   only to the team's manager and hr_admin.**
@@ -302,9 +351,9 @@ Code: `backend/payroll/` (`rules.py` holds every rule and rate), pages `/payroll
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| Enter pay | The joiner's manager (or admin) | Monthly in-hand pay; the hourly and daily rates are shown before saving with OK |
+| Enter pay | The joiner's manager (HR for people without a manager, or admin) | Monthly in-hand pay; the hourly and daily rates are shown before saving with OK |
 | Draft | Automatic | One run per manager per month; recomputed from attendance and leave until finalised |
-| Review | Manager | Adjustment with a reason (audited), approved overtime when the location has it switched on |
+| Review | Manager (HR prepares the run of people without a manager, D-165) | Adjustment with a reason (audited), approved overtime when the location has it switched on |
 | Submit | Manager | After the month has ended and with every pay entered, with OK; the figures freeze (Prompt 11) |
 | Approve | HR | After deciding every anomaly flag, with OK, or return to the manager with a reason (Prompt 11) |
 | Finalise and lock | Admin | With OK; payslips appear and employees are told (Prompt 11, D-141) |

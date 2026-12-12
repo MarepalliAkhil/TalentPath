@@ -107,7 +107,15 @@ describe('profile for every role', () => {
   it('is in the sidebar for the admin too', async () => {
     mockApi({
       ...signedInApi,
-      '/api/dashboard/summary': { role: 'admin', users_by_role: { hr: 1 }, inactive_users: 2, emails_by_status: { sent: 4 } },
+      '/api/dashboard/home': {
+        role: 'admin',
+        today: '2026-12-11',
+        kpis: [],
+        needs: [],
+        charts: [],
+        recent: [],
+        extra: { users_by_role: { hr: 1 }, inactive_users: 2, ai_cost: 0, ai_cap: 500 },
+      },
     });
     renderApp('/admin', 'admin');
     const nav = await screen.findByRole('navigation', { name: 'Main' });

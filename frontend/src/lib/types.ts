@@ -85,6 +85,10 @@ export interface StaffJob {
   status_label: string;
   created_by: Ref;
   hiring_manager: Ref | null;
+  /** D-165: the job's recruiter (its owner), HR contact and interview panel. */
+  recruiter?: Ref;
+  hr_contact?: Ref | null;
+  interview_panel?: Ref[];
   blind_screening: boolean;
   reveal_stage: 'technical' | 'offer';
   audience?: 'both' | 'external' | 'internal';
@@ -352,6 +356,7 @@ export interface EmployeeRecord {
   code: string;
   designation: string;
   department: string;
+  department_id?: string;
   location: string;
   joined_on: string;
   manager: Ref | null;
@@ -378,10 +383,22 @@ export interface ProfileData extends User {
   resume_versions: { id: string; filename: string; uploaded_at: string; current: boolean }[];
 }
 
+/** D-165: who a person goes to: their reporting manager, else their HR contact, else any HR person. */
+export interface ReportingLine {
+  manager: { id: string; user_id: string; name: string } | null;
+  hr_contact: { id: string; name: string } | null;
+  via: 'manager' | 'hr_contact' | 'hr';
+  label: string;
+}
+
 export interface AdminUser extends User {
   created_at: string;
   employee: EmployeeRecord | null;
   date_of_birth?: string | null;
+  status?: 'active' | 'invite_pending' | 'deactivated';
+  status_label?: string;
+  reporting?: ReportingLine | null;
+  can_have_manager?: boolean;
 }
 
 export interface CompanyBrief {

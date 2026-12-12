@@ -1,10 +1,11 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { DEFAULT_REASONS, errorText, STAGE_LABELS, useMoveMutation } from '@/lib/pipeline';
-import type { StaffApplication, StageAction } from '@/lib/types';
+import type { AssignmentTemplate, JobAssignmentData, StaffApplication, StageAction } from '@/lib/types';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useDemoConfig } from './growth';
 import { Dialog } from './Dialog';
 import { Button, ErrorNote, SelectField, TextAreaField, TextField } from './ui';
 
@@ -128,11 +129,28 @@ export function SendAssignmentDialog({
   const [start, setStart] = useState('10:00');
   const [end, setEnd] = useState('18:00');
   const [sure, setSure] = useState(false);
+  // The job's template, with a dropdown to pick or change it right here (HR or the job's recruiter).
+  const setup = useQuery({
+    queryKey: ['job-assignment', app.job.id],
+    queryFn: () => api<JobAssignmentData>(`/jobs/${app.job.id}/assignment`),
+  });
+  const templates = useQuery({
+    queryKey: ['assignment-templates'],
+    queryFn: () => api<{ results: AssignmentTemplate[] }>('/assignment-templates'),
+  });
+  const current = setup.data?.config?.template.id ?? '';
+  const canEdit = Boolean(setup.data?.can_edit);
+  const [templateId, setTemplateId] = useState('');
+  useEffect(() => {
+    if (current) setTemplateId((t) => t || current);
+  }, [current]);
+  const chosen = templates.data?.results.find((t) => t.id === templateId);
+  const changing = Boolean(templateId) && templateId !== current;
   const send = useMutation({
     mutationFn: () =>
       api<{ status: string; window_label: string }>(`/applications/${app.id}/assignment/send`, {
         method: 'POST',
-        body: { date, start, end, confirm: true },
+        body: { date, start, end, ...(changing ? { template_id: templateId } : {}), confirm: true },
       }),
     onSuccess: (data) => {
       void client.invalidateQueries({ queryKey: ['board', app.job.id] });
@@ -154,6 +172,8 @@ export function SendAssignmentDialog({
       >
         They get an email: “Your assignment will be available on {date} from {start} to {end} (IST)” with a single-use link. The candidate
         moves to Assignment. One attempt only.
+        {chosen && ` Assignment: ${chosen.name} (${chosen.question_count} questions, ${chosen.duration_minutes} minutes).`}
+        {changing && current && ' This also becomes the job’s template for the next candidates.'}
       </ConfirmDialog>
     );
   }
@@ -171,6 +191,42 @@ export function SendAssignmentDialog({
         }}
       >
         {send.isError && <ErrorNote>{errorText(send.error)}</ErrorNote>}
+        <SelectField
+          label="Assignment template"
+          value={templateId}
+          onChange={(e) => setTemplateId(e.target.value)}
+          disabled={!canEdit}
+          required
+          hint={
+            !setup.isSuccess
+              ? undefined
+              : canEdit
+                ? current
+                  ? 'This job’s template. Pick another to change it for this job.'
+                  : 'This job has no template yet: the one you pick becomes the job’s template.'
+                : current
+                  ? 'Set by the job’s recruiter or HR.'
+                  : 'Only HR or the job’s recruiter can choose this job’s template.'
+          }
+        >
+          <option value="">Choose a template…</option>
+          {setup.data?.config && !templates.data?.results.some((t) => t.id === current) && (
+            <option value={current}>{setup.data.config.template.name}</option>
+          )}
+          {templates.data?.results.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} · {t.question_count} questions · {t.duration_minutes} min
+            </option>
+          ))}
+        </SelectField>
+        {chosen && (
+          <p className="-mt-1 text-sm text-ink-soft">
+            {chosen.kind_label}: {chosen.description}{' '}
+            <Link className="font-semibold text-ink underline" to={`/recruiter/jobs/${app.job.id}/assignment`}>
+              See the questions and pass mark
+            </Link>
+          </p>
+        )}
         <TextField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         <div className="grid grid-cols-2 gap-3">
           <TextField label="From (IST)" type="time" value={start} onChange={(e) => setStart(e.target.value)} required />
@@ -201,6 +257,10 @@ export function StageActions({
   hideVia?: boolean;
 }) {
   const move = useMoveMutation(app.job.id);
+  const demo = useDemoConfig();
+  // Demo fast track: Technical interview and Selected without the assignment or the interview feedback.
+  const fastTrack = Boolean(demo.data?.fast_track);
+  const fastFor = (status: string) => fastTrack && (status === 'technical' || status === 'selected');
   const [asking, setAsking] = useState<StageAction | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [sending, setSending] = useState(false);
@@ -218,9 +278,17 @@ export function StageActions({
         }
         if (action.status === 'assignment') {
           return (
-            <Button key={action.status} onClick={() => setSending(true)}>
-              Send assignment
-            </Button>
+            <span key={action.status} className="contents">
+              <Button onClick={() => setSending(true)}>Send assignment</Button>
+              {fastTrack && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setAsking({ status: 'technical', label: 'Skip to Technical interview (demo)', via: false })}
+                >
+                  Skip to Technical interview (demo)
+                </Button>
+              )}
+            </span>
           );
         }
         if (action.via) {
@@ -245,7 +313,7 @@ export function StageActions({
           onCancel={() => setAsking(null)}
           onConfirm={() =>
             move.mutate(
-              { id: app.id, status: asking.status },
+              { id: app.id, status: asking.status, fast: fastFor(asking.status) },
               {
                 onSuccess: () => {
                   setAsking(null);
@@ -257,6 +325,12 @@ export function StageActions({
         >
           {who(app)} moves from {STAGE_LABELS[app.status]} to {STAGE_LABELS[asking.status]}. The candidate gets an email and a notification,
           and the move is recorded in the audit log.
+          {fastFor(asking.status) &&
+            (asking.status === 'technical'
+              ? app.status === 'shortlisted'
+                ? ' Demo fast track: no assignment is sent; the candidate goes through Assignment straight to Technical interview.'
+                : ' Demo fast track: a finished assignment is not needed.'
+              : ' Demo fast track: the technical interview feedback is not needed, and any interview still open is cancelled.')}
         </ConfirmDialog>
       )}
       {rejecting && (

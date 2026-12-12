@@ -39,8 +39,9 @@ export function RegisterPage() {
     form.append('resume', data.resume);
     setBusy(true);
     try {
-      await register(form);
-      navigate('/profile?welcome=1', { replace: true });
+      const user = await register(form);
+      // D-164: every role starts from its dashboard; the profile HIRA filled in from the resume is one click away there.
+      navigate(user.dashboard, { replace: true, state: { welcome: true } });
     } catch (error) {
       if (error instanceof ApiError) {
         setErrors(error.fieldErrors);

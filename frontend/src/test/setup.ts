@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeAll, vi } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 
 // Whole-app renders load many modules on first use; on a busy or slow machine "find…" queries need more than
@@ -72,3 +72,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.head.querySelectorAll('#jobposting-ld, link[rel="canonical"], meta[name="robots"]').forEach((el) => el.remove());
 });
+
+// Pages load on demand in the app (D-170); tests render them synchronously, so fetch every page first.
+beforeAll(async () => {
+  const { preloadAllPages } = await import('@/lib/lazyPage');
+  await import('@/App');
+  await preloadAllPages();
+}, 60_000);

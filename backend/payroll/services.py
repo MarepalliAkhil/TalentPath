@@ -88,12 +88,21 @@ def manages(user, employee: Employee) -> bool:
     return bool(employee.manager_id and employee.manager.user_id == user.id)
 
 
+def prepares_unmanaged(user) -> bool:
+    """D-165: HR prepares pay for employees without a reporting manager (admin still may)."""
+    return getattr(user, "role", None) == Role.HR
+
+
 def can_manage(user, employee: Employee) -> bool:
-    return is_admin(user) or manages(user, employee)
+    if is_admin(user) or manages(user, employee):
+        return True
+    return prepares_unmanaged(user) and employee.manager_id is None and employee.user_id != user.id
 
 
 def can_manage_run(user, run: PayrollRun) -> bool:
-    return is_admin(user) or bool(run.manager_id and run.manager.user_id == user.id)
+    if is_admin(user) or bool(run.manager_id and run.manager.user_id == user.id):
+        return True
+    return run.manager_id is None and prepares_unmanaged(user)
 
 
 def team_of(manager: Employee | None):
@@ -422,6 +431,8 @@ def runs_for(user, month: date, today: date) -> list[PayrollRun]:
     else:
         me = Employee.objects.filter(user=user).first()
         keys = [me] if me and team_of(me).filter(joined_on__lte=month_end(month)).exists() else []
+        if prepares_unmanaged(user) and team_of(None).filter(joined_on__lte=month_end(month)).exists():
+            keys.append(None)  # HR prepares the run for people without a reporting manager (D-165)
     if not keys:
         return []
     found = {
@@ -630,6 +641,8 @@ def hr_decide(run: PayrollRun, user, *, approve: bool, note: str = "", request=N
             raise ValidationError({"detail": "This payroll is not waiting for HR."})
         if run.lines.filter(employee__user=user).exists():
             raise ValidationError({"detail": "Your own pay is in this run: another HR person approves it."})
+        if run.submitted_by_id == user.id:
+            raise ValidationError({"detail": "You prepared this payroll: another HR person approves it."})
         note = (note or "").strip()
         if not approve:
             if len(note) < rules.MIN_REASON_CHARS:
@@ -840,7 +853,9 @@ def history(user, *, months: int, today: date) -> list[dict]:
 def team_pay(user) -> list[dict]:
     """Direct reports (admin: everyone) with their pay status, for the pay entry list."""
     qs = Employee.objects.select_related("user", "location", "manager__user").filter(user__is_active=True)
-    if not is_admin(user):
+    if prepares_unmanaged(user):
+        qs = qs.filter(Q(manager__user=user) | Q(manager__isnull=True)).exclude(user=user)
+    elif not is_admin(user):
         qs = qs.filter(manager__user=user)
     profiles = {p.employee_id: p for p in PayProfile.objects.filter(employee__in=qs)}
     return [

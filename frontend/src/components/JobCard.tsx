@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthContext';
+import { assistant } from '@/lib/brand';
 import { formatDate } from '@/lib/format';
 import type { PublicJob } from '@/lib/types';
 import { Icon } from './Icon';
 import { ShortlistToggle } from './Shortlist';
-import { Chip } from './ui';
+import { buttonClass, Chip } from './ui';
 
 /** Up to two initials of the company (or the department) for the card's badge. */
 function initials(name: string) {
@@ -19,12 +21,16 @@ export function JobCard({
   job,
   headingLevel = 'h2',
   shortlist = true,
+  actions = false,
 }: {
   job: PublicJob;
   headingLevel?: 'h2' | 'h3';
   /** The + button that adds the job to "Your shortlist" (UI Part 2). */
   shortlist?: boolean;
+  /** Apply and Apply with HIRA buttons on the card (the jobs page; hidden for signed-in staff, who cannot apply). */
+  actions?: boolean;
 }) {
+  const { user } = useAuth();
   const Heading = headingLevel;
   const badge = initials(job.company?.name ?? job.department.name);
   return (
@@ -74,6 +80,17 @@ export function JobCard({
           </li>
         ))}
       </ul>
+      {actions && (!user || user.role === 'candidate') && (
+        <div className="relative z-10 mt-4 flex flex-wrap gap-2">
+          <Link to={`/jobs/${job.slug}/apply`} className={buttonClass('primary', 'min-h-10 px-4')}>
+            Apply<span className="sr-only"> to {job.title}</span>
+          </Link>
+          <Link to={`/jobs/${job.slug}/apply-chat`} className={buttonClass('secondary', 'min-h-10 px-4')}>
+            Apply with {assistant.name}
+            <span className="sr-only"> to {job.title}</span>
+          </Link>
+        </div>
+      )}
     </article>
   );
 }

@@ -38,6 +38,7 @@ TEMPLATES: dict[str, Template] = {
     "password_reset": Template("account", "Choose a new password"),
     "password_changed": Template("account", "Open your profile"),
     "account_updated": Template("account", "Open your profile"),
+    "reporting_manager": Template("account", "Open your profile"),  # D-165
     "test_email": Template("account", "Open TalentPath"),
     "apply_code": Template("account", "Browse jobs"),  # Apply with HIRA: the one-time code (D-147)
     "apply_sign_in": Template("account", "Sign in"),
@@ -79,6 +80,7 @@ TEMPLATES: dict[str, Template] = {
     "documents_waiting": Template("team", "Review the documents"),
     "onboarding_complete": Template("onboarding", "Open your workspace"),
     "new_joiner": Template("team", "See the joiner"),
+    "team_change": Template("team", "See your team"),  # D-165
     "buddy_assigned": Template("onboarding", "Meet your joiner"),
     "internal_move": Template("onboarding", "See the change"),
     "internal_mobility": Template("team", "See the application"),

@@ -373,8 +373,12 @@ def complete_onboarding(application, actor, *, manager_id=None, request=None, no
     offer = accepted_offer(application)
     if offer is None:
         raise ValidationError({"offer": "There is no accepted offer for this application."})
-    manager = None
-    if manager_id:
+    from .onboarding import NO_MANAGER
+
+    if manager_id == "none":
+        # HR skipped the reporting manager: the joiner goes to their HR contact (D-165).
+        manager = NO_MANAGER
+    elif manager_id:
         manager = (
             User.objects.filter(pk=manager_id, is_active=True)
             .exclude(role__in=[Role.CANDIDATE, Role.ADMIN])
@@ -385,9 +389,9 @@ def complete_onboarding(application, actor, *, manager_id=None, request=None, no
             raise ValidationError(
                 {"manager_id": "Choose an active member of staff as the reporting manager."}
             )
-    manager = manager or default_manager(application)
-    if manager is None:
-        raise ValidationError({"manager_id": "Choose the reporting manager."})
+    else:
+        # Not given at all (older clients): the suggestion from the offer or the job, else none.
+        manager = default_manager(application) or NO_MANAGER
     excused = [d for d in docs if d.status == DocStatus.EXCUSED]
     employee = hire(offer, actor, request=request, now=now, manager_user=manager, excused=excused)
     activity.log(

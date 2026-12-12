@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import aboutJson from '@shared/about-me.json';
 import { brand } from '@/lib/brand';
 import { Icon } from './Icon';
@@ -18,7 +18,7 @@ export interface AboutMeContent {
   howIWork: string;
   whatIBring: string[];
   skills: string[];
-  projects: { name: string; line: string; links: { label: string; href: string }[] }[];
+  projects: { name: string; line: string; siteUrl: string; codeUrl: string }[];
   certifications: string;
   lookingFor: string;
 }
@@ -29,13 +29,17 @@ export const about: AboutMeContent = aboutJson;
 const PHOTO = typeof __ABOUT_PHOTO__ === 'string' ? __ABOUT_PHOTO__ : '';
 const RESUME = typeof __ABOUT_RESUME__ === 'string' ? __ABOUT_RESUME__ : '';
 
-/** "brand:repo" and similar point at a link in shared/brand.json. */
-function resolveHref(href: string): string {
-  if (href.startsWith('brand:')) {
-    const key = href.slice(6) as keyof typeof brand.author;
-    return String(brand.author[key] ?? '');
+/**
+ * A project's live-site link. "SITE_URL" means this site: VITE_SITE_URL when set, else the address the page is
+ * opened on. Anything that is not a web address (empty, or the PASTE_LINK_OR_LEAVE_EMPTY placeholder) is "no link".
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with the tests
+export function projectUrl(value: string): string {
+  if (value === 'SITE_URL') {
+    const fromEnv = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim();
+    return fromEnv || (typeof window !== 'undefined' ? window.location.origin : '');
   }
-  return href;
+  return /^https?:\/\//.test(value) ? value : '';
 }
 
 function initials(name: string) {
@@ -54,6 +58,53 @@ function ExternalLink({ href, children, className }: { href: string; children: R
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
     </a>
+  );
+}
+
+function ProjectCard({ project: p }: { project: AboutMeContent['projects'][number] }) {
+  const site = projectUrl(p.siteUrl);
+  const code = projectUrl(p.codeUrl);
+  const main = site || code;
+  // The whole card is a mouse target for the main link; the two buttons are the keyboard and screen-reader way in.
+  const open = (e: MouseEvent<HTMLLIElement>) => {
+    if (!main || (e.target as HTMLElement).closest('a')) return;
+    window.open(main, '_blank', 'noopener,noreferrer');
+  };
+  return (
+    <li
+      onClick={open}
+      data-project={p.name}
+      className={`glass flex flex-col rounded-xl2 p-4 ${main ? 'cursor-pointer transition hover:-translate-y-0.5 hover:shadow-glass' : ''}`}
+    >
+      <h4 className="font-display font-semibold text-ink">{p.name}</h4>
+      <p className="mt-1 flex-1 text-sm text-ink-soft">{p.line}</p>
+      {(site || code) && (
+        <p className="mt-3 flex flex-wrap gap-2">
+          {site && (
+            <a
+              href={site}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Visit ${p.name} site (opens in a new tab)`}
+              className={buttonClass('primary', 'min-h-10 px-4')}
+            >
+              Visit site <Icon name="arrow" className="h-4 w-4" />
+            </a>
+          )}
+          {code && (
+            <a
+              href={code}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View ${p.name} code (opens in a new tab)`}
+              className={buttonClass('secondary', 'min-h-10 px-4')}
+            >
+              View code <Icon name="code" className="h-4 w-4" />
+            </a>
+          )}
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -177,23 +228,7 @@ export function AboutMe({
           <h3 className="font-display text-lg font-semibold text-ink">Projects</h3>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {content.projects.map((p) => (
-              <li key={p.name} className="glass flex flex-col rounded-xl2 p-4">
-                <h4 className="font-display font-semibold text-ink">{p.name}</h4>
-                <p className="mt-1 flex-1 text-sm text-ink-soft">{p.line}</p>
-                {p.links.length > 0 && (
-                  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    {p.links.map((l) => {
-                      const href = resolveHref(l.href);
-                      return href ? (
-                        <ExternalLink key={l.label} href={href} className="font-semibold text-primary-strong underline">
-                          {l.label}
-                          <span className="sr-only"> for {p.name}</span>
-                        </ExternalLink>
-                      ) : null;
-                    })}
-                  </p>
-                )}
-              </li>
+              <ProjectCard key={p.name} project={p} />
             ))}
           </ul>
         </Reveal>

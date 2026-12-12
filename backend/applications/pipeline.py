@@ -136,6 +136,22 @@ def authorize(user, application, new: str) -> None:
         raise ValidationError({"status": "This application is closed."})
 
 
+# Demo fast track (DEMO_FAST_TRACK): moves whose formalities the recruiter may skip in the demo.
+FAST_TRACK_TARGETS = (S.TECHNICAL, S.SELECTED)
+
+
+def unmet_precondition(application, new: str) -> str:
+    """What a move would normally still wait for ("" when nothing): for the fast track's audit row."""
+    try:
+        check_preconditions(application, new)
+    except ValidationError as exc:
+        detail = exc.detail.get("status", "") if isinstance(exc.detail, dict) else exc.detail
+        if isinstance(detail, list):
+            detail = detail[0] if detail else ""
+        return str(detail) or "a precondition"
+    return ""
+
+
 def check_preconditions(application, new: str) -> None:
     """What must already be true before a move (people still make every decision)."""
     if new == S.TECHNICAL:

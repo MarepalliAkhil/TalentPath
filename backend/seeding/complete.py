@@ -184,10 +184,57 @@ def seed_ai_history(now) -> int:
     return made
 
 
+# D-165: demo employees without a reporting manager (they go to their HR contact). Never real accounts.
+UNASSIGNED = ("sameer.khan", "anjali.desai", "varun.mehra")
+
+
+def seed_unassigned() -> dict:
+    """Remove the reporting manager of a few demo employees, once. Someone an admin later gave a manager
+    (an audited people.manager_assigned) is left alone, so a re-run never undoes the admin's choice."""
+    from core.models import AuditLog
+    from hr.models import Employee
+
+    hr = _demo("hr")
+    cleared = 0
+    for local in UNASSIGNED:
+        user = _demo(local)
+        emp = Employee.objects.filter(user=user).first() if user else None
+        if emp is None:
+            continue
+        if emp.hr_contact_id is None and hr is not None:
+            emp.hr_contact = hr
+            emp.save(update_fields=["hr_contact"])
+        if emp.manager_id is None:
+            continue
+        if AuditLog.objects.filter(
+            action__in=["people.manager_assigned", "people.manager_removed"], target_id=str(emp.pk)
+        ).exists():
+            continue
+        AuditLog.objects.create(
+            action="people.manager_removed",
+            target_type="employee",
+            target_id=str(emp.pk),
+            meta={
+                "previous_manager": str(emp.manager.user_id),
+                "reason": "demo seed: employee without a manager",
+            },
+        )
+        emp.manager = None
+        emp.save(update_fields=["manager"])
+        cleared += 1
+    return {
+        "unassigned": Employee.objects.filter(
+            user__email__in=[f"{u}@{D.DEMO_DOMAIN}" for u in UNASSIGNED], manager__isnull=True
+        ).count(),
+        "cleared_now": cleared,
+    }
+
+
 def complete_demo(now=None) -> dict:
     now = now or timezone.now()
     today = today_ist(now)
     return {
+        "unassigned": seed_unassigned(),
         "hired": seed_hired(today),
         "payroll_flag": seed_payroll_flag(today),
         "ai_history": seed_ai_history(now),

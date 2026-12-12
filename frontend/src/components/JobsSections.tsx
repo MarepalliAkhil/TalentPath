@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { useStill } from '@/lib/appearance';
 import { useMediaQuery } from '@/lib/hooks';
+import { departmentVisual } from '@/lib/departments';
 import { departmentSources } from '@/lib/images';
 import { PATH_CATEGORIES, useLatestJobs, usePublicStats, type PathCategory } from '@/lib/jobsData';
 import { FanStack } from './FanStack';
@@ -142,8 +143,11 @@ function Strip({
 }) {
   const [missing, setMissing] = useState(false);
   const still = useStill();
+  const visual = departmentVisual(slug);
   const photo = departmentSources(slug);
+  const showPhoto = photo !== null && !missing;
   const roles = `${count} open ${count === 1 ? 'role' : 'roles'}`;
+  const expanded = open || compact;
   return (
     <motion.li
       layout={!still && !compact}
@@ -155,9 +159,11 @@ function Strip({
       <Link
         to={`/jobs?department=${slug}`}
         onFocus={onOpen}
-        className={`group relative block overflow-hidden rounded-xl2 border border-white/60 bg-gradient-to-br from-[#0B3048] to-[#0E5270] shadow-glass ${compact ? 'h-28' : 'h-[22rem]'}`}
+        data-department={slug}
+        className={`group relative block overflow-hidden rounded-xl2 border border-white/60 shadow-glass ${compact ? 'h-28' : 'h-[22rem]'}`}
+        style={{ backgroundImage: visual.gradient }}
       >
-        {!missing && (
+        {showPhoto && (
           <img
             src={photo.src}
             srcSet={photo.srcSet}
@@ -169,37 +175,53 @@ function Strip({
             className="absolute inset-0 h-full w-full object-cover object-[50%_62%] transition-transform duration-700 group-hover:scale-105"
           />
         )}
+        {!showPhoto && (
+          <span aria-hidden="true" className="absolute right-4 top-4 text-[#FFFFFF]/30">
+            <Icon name={visual.icon} className={compact ? 'h-14 w-14' : 'h-24 w-24'} />
+          </span>
+        )}
         {/* Scrim so the white label stays readable on any photo. */}
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#061824]/85 via-[#061824]/25 to-transparent" />
-        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
-          <span className="min-w-0">
-            <span
-              className={`block font-display font-semibold text-[#FFFFFF] ${compact ? 'text-lg' : open ? 'text-2xl' : 'truncate text-base'}`}
-            >
-              {name}
-            </span>
-            {open || compact ? (
+        {expanded ? (
+          <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 font-display font-semibold text-[#FFFFFF]">
+                <Icon name={visual.icon} className="h-5 w-5 shrink-0" />
+                {/* The link's name comes from its visible words ("Finance", "1 open role"), so it always matches
+                    what is on screen (axe label-content-name-mismatch); the hidden colon joins them. */}
+                <span className={compact ? 'text-lg' : 'text-2xl'}>
+                  {name}
+                  <span className="sr-only">:</span>
+                </span>
+              </span>
               <motion.span
                 initial={still ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="mt-1 inline-flex items-center gap-2 rounded-full bg-lime px-2.5 py-0.5 text-sm font-semibold text-midnight"
               >
-                <span className="sr-only">: </span>
                 {roles}
               </motion.span>
-            ) : (
-              <span className="sr-only">: {roles}</span>
-            )}
-          </span>
-          {(open || compact) && (
+            </span>
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFFFF]/90 text-midnight"
               aria-hidden="true"
             >
               <Icon name="arrow" className="h-4 w-4" />
             </span>
-          )}
-        </span>
+          </span>
+        ) : (
+          /* Collapsed: the icon on top and the whole name written bottom to top, so nothing is cut off. */
+          <span className="absolute inset-0 flex flex-col items-center justify-between gap-2 px-2 py-4 text-[#FFFFFF]">
+            <Icon name={visual.icon} className="h-6 w-6 shrink-0" />
+            <span
+              className="font-display text-base font-semibold leading-tight [text-orientation:mixed] [writing-mode:vertical-rl] rotate-180 whitespace-nowrap"
+              data-testid="strip-vertical-name"
+            >
+              {name}
+              <span className="sr-only">: {roles}</span>
+            </span>
+          </span>
+        )}
       </Link>
     </motion.li>
   );

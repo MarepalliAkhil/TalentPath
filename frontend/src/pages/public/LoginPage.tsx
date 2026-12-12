@@ -4,7 +4,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { Button, ErrorNote, TextField } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
-import { safeNext } from '@/lib/redirect';
+import { landingFor } from '@/lib/redirect';
 import { loginSchema, validate, type Errors } from '@/lib/schemas';
 import { AuthCard } from './AuthCard';
 
@@ -13,13 +13,14 @@ export function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = safeNext(params.get('next'));
+  const next = params.get('next');
+  const expired = params.get('expired') === '1';
   const [values, setValues] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (user && !busy) return <Navigate to={next ?? user.dashboard} replace />;
+  if (user && !busy) return <Navigate to={landingFor(user, next)} replace />;
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -30,7 +31,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       const signedIn = await login(data.email, data.password);
-      navigate(next ?? signedIn.dashboard, { replace: true });
+      navigate(landingFor(signedIn, next), { replace: true });
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : 'Could not sign in. Please try again.');
       setBusy(false);
@@ -48,6 +49,12 @@ export function LoginPage() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        {expired && !formError && (
+          <p role="status" className="rounded-xl bg-warning/10 p-3 text-sm text-ink">
+            Your session ended, so please sign in again. This happens when your role changes (for example, when you become an employee
+            after onboarding) or when you have been away for a while.
+          </p>
+        )}
         {formError && <ErrorNote>{formError}</ErrorNote>}
         <TextField label="Email" type="email" name="email" autoComplete="email" value={values.email} error={errors.email} onChange={(e) => setValues({ ...values, email: e.target.value })} required />
         <TextField label="Password" type="password" name="password" autoComplete="current-password" value={values.password} error={errors.password} onChange={(e) => setValues({ ...values, password: e.target.value })} required />

@@ -212,13 +212,21 @@ def validate_form(raw, *, user, job) -> dict:
             raise serializers.ValidationError(
                 {"form": "The form could not be read. Reload the page and try again."}
             ) from None
+    from accounts.models import Profile
+
+    profile = Profile.objects.filter(user=user).first()  # fresh: the date of birth may have just been set
+    personal = raw.get("personal") if isinstance(raw, dict) else None
+    if isinstance(personal, dict) and "date_of_birth" in personal:
+        dob_sent = personal["date_of_birth"]
+        if (profile and profile.date_of_birth) or (isinstance(dob_sent, str) and not dob_sent.strip()):
+            # A locked date of birth comes from the profile, so whatever the form or HIRA's draft sends is
+            # ignored; an empty answer is "not given", never "wrong format" (the chat hides a locked field,
+            # so the candidate could not have fixed it).
+            raw = {**raw, "personal": {k: val for k, val in personal.items() if k != "date_of_birth"}}
     data = ApplicationFormSerializer(data=raw)
     data.is_valid(raise_exception=True)
     v = data.validated_data
     answers = check_answers(job.screening_questions, v.get("answers") or {})
-    from accounts.models import Profile
-
-    profile = Profile.objects.filter(user=user).first()  # fresh: the date of birth may have just been set
     dob = (profile.date_of_birth if profile else "") or (
         v["personal"]["date_of_birth"].isoformat() if v["personal"].get("date_of_birth") else ""
     )

@@ -1,5 +1,5 @@
 {
-  "_note": "About me on /for-recruiters. Edit the text here; no code changes needed. Links (GitHub, LinkedIn, email, the TalentPath repo) come from shared/brand.json. Photo: frontend/public/brand/me.webp (square, at least 320 px; initials show without it). Resume: frontend/public/brand/resume.pdf (the Download resume button shows only when it exists). Rebuild or restart npm run dev after adding either file.",
+  "_note": "About me on /for-recruiters. Edit the text here; no code changes needed. Links (GitHub, LinkedIn, email, the TalentPath repo) come from shared/brand.json. Photo: frontend/public/brand/me.webp (square, at least 320 px; initials show without it). Resume: frontend/public/brand/resume.pdf (the Download resume button shows only when it exists). Rebuild or restart npm run dev after adding either file. Projects: siteUrl \"SITE_URL\" means this site (VITE_SITE_URL, else the address the page is opened on); paste Alankar's live link into its siteUrl, or leave it empty and the Visit site button stays hidden. The whole card opens Visit site when there is one, otherwise View code.",
   "name": "Akhil Marepalli",
   "title": "B.Tech CSE student (2027) · Full-stack and AI-assisted software builder",
   "location": "Vijayawada, Andhra Pradesh · open to Hyderabad and remote",
@@ -33,31 +33,14 @@
     {
       "name": "TalentPath",
       "line": "Hire-to-payroll HR platform with HIRA, explainable matching, assignment rounds, onboarding, attendance and payroll rules.",
-      "links": [
-        {
-          "label": "This site",
-          "href": "/"
-        },
-        {
-          "label": "Code on GitHub",
-          "href": "brand:repo"
-        }
-      ]
+      "siteUrl": "SITE_URL",
+      "codeUrl": "https://github.com/MarepalliAkhil/TalentPath"
     },
     {
       "name": "Alankar",
       "line": "Salon, spa and beauty-parlour management platform with dual-approval bookings and AIR, a virtual receptionist that covers the front desk.",
-      "links": []
-    },
-    {
-      "name": "PulseLens",
-      "line": "Heart-rate report analyser that reads PDF, Excel, CSV or Word reports and explains whether readings are normal, abnormal or dangerous.",
-      "links": []
-    },
-    {
-      "name": "BI semantic layer",
-      "line": "B.Tech capstone, team project: consistent metric definitions across business intelligence reports.",
-      "links": []
+      "siteUrl": "",
+      "codeUrl": "https://github.com/MarepalliAkhil/Alankar"
     }
   ],
   "certifications": "Microsoft Azure Fundamentals (AZ-900) · Red Hat System Administration (RH134) · Cisco networking",

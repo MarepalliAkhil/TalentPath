@@ -15,7 +15,7 @@ describe('glass layout', () => {
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     expect(nav.closest('aside')).toHaveClass('sidebar');
     expect(container.querySelector('header')).toHaveClass('glass-panel');
-    const current = within(nav).getByRole('link', { name: 'Overview' });
+    const current = within(nav).getByRole('link', { name: 'Dashboard' });
     expect(current).toHaveAttribute('aria-current', 'page');
     expect(current).toHaveClass('nav-item');
     expect(await axeViolations(container)).toEqual([]);
@@ -25,19 +25,26 @@ describe('glass layout', () => {
 describe('overview counts', () => {
   beforeEach(() => setViewport(1280));
 
-  it('counts technical interviews and HR rounds as "In interviews"', async () => {
+  it('shows the HR dashboard numbers with the change versus last week (D-164)', async () => {
     mockApi({
       ...signedInApi,
-      '/api/dashboard/summary': {
+      '/api/dashboard/home': {
         role: 'hr',
-        applications_total: 9,
-        applications_by_status: { applied: 2, technical: 4, hr_round: 3 },
-        jobs_by_status: { open: 1 },
+        today: '2026-12-11',
+        kpis: [
+          { key: 'hr_round', label: 'In HR round', value: 7, previous: null, link: '/hr/pipeline' },
+          { key: 'offers_pending', label: 'Offers pending approval', value: 3, previous: 1, link: '/offers' },
+        ],
+        needs: [],
+        charts: [],
+        recent: [],
+        extra: {},
       },
     });
     renderApp('/hr', 'hr');
-    const tile = (await screen.findByText('In interviews')).parentElement as HTMLElement;
+    const tile = (await screen.findByText('In HR round')).parentElement as HTMLElement;
     await waitFor(() => expect(tile).toHaveTextContent('7'));
+    expect((screen.getByText('Offers pending approval').parentElement as HTMLElement).textContent).toContain('Up 2 on last week');
   });
 });
 
@@ -47,8 +54,8 @@ describe('empty is not an error', () => {
   it('a candidate with no applications sees the next step', async () => {
     mockApi(signedInApi);
     renderApp('/candidate', 'candidate');
-    expect(await screen.findByText("You haven't applied yet")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
+    const empty = (await screen.findByText("You haven't applied yet")).parentElement as HTMLElement;
+    expect(within(empty).getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

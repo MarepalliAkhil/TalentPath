@@ -33,15 +33,15 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  { to: '/candidate', label: 'My applications', route: '/candidate', icon: 'briefcase' },
+  { to: '/candidate', label: 'Dashboard', route: '/candidate', icon: 'home' },
   { to: '/candidate/onboarding', label: 'Onboarding', route: '/candidate/onboarding', icon: 'clipboard' },
   { to: '/jobs', label: 'Browse jobs', route: '/jobs', icon: 'search', only: ['candidate'] },
-  { to: '/recruiter', label: 'Overview', route: '/recruiter', icon: 'home' },
+  { to: '/recruiter', label: 'Dashboard', route: '/recruiter', icon: 'home' },
   { to: '/recruiter/jobs', label: 'My jobs', route: '/recruiter/jobs', icon: 'briefcase' },
-  { to: '/manager', label: 'Overview', route: '/manager', icon: 'home' },
-  { to: '/employee', label: 'Overview', route: '/employee', icon: 'home' },
-  { to: '/hr', label: 'Overview', route: '/hr', icon: 'home' },
-  { to: '/admin', label: 'Overview', route: '/admin', icon: 'home' },
+  { to: '/manager', label: 'Dashboard', route: '/manager', icon: 'home' },
+  { to: '/employee', label: 'Dashboard', route: '/employee', icon: 'home' },
+  { to: '/hr', label: 'Dashboard', route: '/hr', icon: 'home' },
+  { to: '/admin', label: 'Dashboard', route: '/admin', icon: 'home' },
   { to: '/hr/jobs', label: 'All jobs', route: '/hr/jobs', icon: 'briefcase' },
   { to: '/hr/pipeline', label: 'Hiring pipeline', route: '/hr/pipeline', icon: 'layers' },
   { to: '/career', label: 'Career map', route: '/career', icon: 'compass' },

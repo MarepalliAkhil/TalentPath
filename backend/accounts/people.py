@@ -53,6 +53,7 @@ def employee_dict(emp) -> dict | None:
         "code": emp.code,
         "designation": emp.designation,
         "department": emp.department.name,
+        "department_id": str(emp.department_id),
         "location": emp.location.name,
         "joined_on": emp.joined_on.isoformat(),
         "manager": {"id": str(emp.manager_id), "name": emp.manager.user.full_name}
@@ -145,21 +146,6 @@ def _resolve(model, pk, field: str):
     return obj
 
 
-def _check_manager(employee, manager) -> None:
-    if manager is None:
-        return
-    if employee is not None and manager.pk == employee.pk:
-        raise ValidationError({"manager": "A person cannot report to themselves."})
-    if not manager.user.is_active:
-        raise ValidationError({"manager": "Choose an active manager."})
-    walker, seen = manager, set()
-    while walker is not None and walker.pk not in seen:
-        if employee is not None and walker.pk == employee.pk:
-            raise ValidationError({"manager": "That would make a reporting loop."})
-        seen.add(walker.pk)
-        walker = walker.manager
-
-
 @transaction.atomic
 def create_staff(request, v: dict) -> User:
     from hr.models import Employee
@@ -171,8 +157,6 @@ def create_staff(request, v: dict) -> User:
     user = create_user(email=v["email"], full_name=v["full_name"], role=v["role"])
     details = v.get("employee")
     if details:
-        manager = _resolve(Employee, details.get("manager"), "manager")
-        _check_manager(None, manager)
         Employee.objects.create(
             user=user,
             code=next_code(),
@@ -180,7 +164,6 @@ def create_staff(request, v: dict) -> User:
             department=_resolve(Department, details["department"], "department"),
             location=_resolve(Location, details["location"], "location"),
             joined_on=details["joined_on"],
-            manager=manager,
             company=_resolve(Company, details.get("company"), "company"),
         )
     send_staff_invite(user, invited_by=request.user)
@@ -189,6 +172,29 @@ def create_staff(request, v: dict) -> User:
 
 
 @transaction.atomic
+def resend_invite(request, user: User) -> None:
+    """A new set-password link for a staff invite nobody has accepted yet. Earlier links stop working
+    once the password is set, so sending another is safe."""
+    from core.demo import demo_mode, deny_demo, is_demo_email
+    from hr.people import is_pending
+
+    from .services import send_staff_invite
+
+    deny_demo(request.user, "send invites")
+    if user.role in (Role.CANDIDATE, Role.ADMIN):
+        raise ValidationError({"detail": "Only staff invites can be sent again."})
+    if not user.is_active:
+        raise ValidationError({"detail": "This account is deactivated. Reactivate it first."})
+    if not is_pending(user):
+        raise ValidationError(
+            {"detail": "This person has already set a password. They can use Forgot password."}
+        )
+    if demo_mode() and is_demo_email(user.email):
+        raise ValidationError({"detail": "Demo accounts do not get invites."})
+    send_staff_invite(user, invited_by=request.user)
+    audit(request, "people.invite_resent", target=user)
+
+
 def admin_update(request, user: User, v: dict) -> list[str]:
     """Apply an admin's change. Returns the changed field names (values are never audited)."""
     from hr.models import Employee
@@ -239,11 +245,17 @@ def admin_update(request, user: User, v: dict) -> list[str]:
             emp.joined_on = v["joined_on"]
             changed.append("joined_on")
         if "manager" in v:
+            # The same service as the People page's Assign (D-165): manager role only, no cycles, audited,
+            # and the people concerned get an email and a notification.
+            from hr.people import assign_reporting_manager
+
             manager = _resolve(Employee, v["manager"], "manager")
-            _check_manager(emp, manager)
-            if (manager.pk if manager else None) != emp.manager_id:
-                emp.manager = manager
+            if manager is not None and manager.pk == emp.pk:
+                raise ValidationError({"manager": "A person cannot report to themselves."})
+            emp.save()
+            if assign_reporting_manager(request, [emp], manager.user if manager else None):
                 changed.append("manager")
+            emp.refresh_from_db()
         if "company" in v:
             company = _resolve(Company, v["company"], "company")
             if (company.pk if company else None) != emp.company_id:
@@ -260,7 +272,8 @@ def admin_update(request, user: User, v: dict) -> list[str]:
             else "users.update"
         )
         audit(request, action, target=user, fields=changed, reason=v.get("reason", "").strip())
-        _tell_user(user, changed)
+        # The reporting manager change already sent its own email (hr/people.py).
+        _tell_user(user, [c for c in changed if c != "manager"])
     return changed
 
 

@@ -20,6 +20,16 @@ urlpatterns = [
         pipeline_views.CompleteOnboardingView.as_view(),
         name="onboarding-complete",
     ),
+    path(
+        "applications/<uuid:pk>/fast-track/onboarding",
+        pipeline_views.FastTrackOnboardingView.as_view(),
+        name="fast-track-onboarding",
+    ),
+    path(
+        "applications/<uuid:pk>/fast-track/complete",
+        pipeline_views.FastTrackCompleteView.as_view(),
+        name="fast-track-complete",
+    ),
     path("onboarding/documents", pipeline_views.MyDocumentsView.as_view(), name="onboarding-documents"),
     path(
         "onboarding/documents/<uuid:pk>",

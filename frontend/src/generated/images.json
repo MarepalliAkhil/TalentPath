@@ -805,6 +805,25 @@
         1600
       ]
     },
+    "dept-finance": {
+      "src": "/departments/dept-finance.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-finance-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-finance-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
     "dept-hr": {
       "src": "/departments/dept-hr.webp",
       "width": 832,
@@ -817,6 +836,63 @@
         {
           "w": 832,
           "src": "/departments/generated/dept-hr-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-marketing": {
+      "src": "/departments/dept-marketing.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-marketing-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-marketing-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-platform": {
+      "src": "/departments/dept-platform.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-platform-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-platform-832.webp"
+        }
+      ],
+      "skipped": [
+        1080,
+        1600
+      ]
+    },
+    "dept-product": {
+      "src": "/departments/dept-product.webp",
+      "width": 832,
+      "height": 1248,
+      "variants": [
+        {
+          "w": 640,
+          "src": "/departments/generated/dept-product-640.webp"
+        },
+        {
+          "w": 832,
+          "src": "/departments/generated/dept-product-832.webp"
         }
       ],
       "skipped": [

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { useMediaQuery } from '@/lib/hooks';
@@ -8,6 +8,7 @@ import { navFor, type NavItem } from '@/lib/nav';
 import type { User } from '@/lib/types';
 import { AskHira } from './AskHira';
 import { useBackground } from './Backdrop';
+import { useOffscreenMotionPause } from '@/lib/offscreenMotion';
 import { BrandMark } from './BrandMark';
 import { HiraBriefing } from './HiraBriefing';
 import { Icon } from './Icon';
@@ -39,7 +40,13 @@ function Sidebar({ user, collapsed = false, onToggle }: { user: User; collapsed?
   const fade = `transition-opacity duration-200 ${collapsed ? 'opacity-0' : 'opacity-100'}`;
   return (
     <div className="flex h-full flex-col">
-      <Link to={user.dashboard} className="mb-8 rounded-lg px-1.5" aria-label={collapsed ? 'Home' : undefined}>
+      {/* The logo opens the TalentPath home page (the hero) for every role; Dashboard is in the menu below. */}
+      <Link
+        to="/"
+        className="mb-8 rounded-lg px-1.5"
+        aria-label={collapsed ? 'TalentPath home page' : undefined}
+        title="TalentPath home page"
+      >
         <span className="inline-flex whitespace-nowrap">
           <BrandMark />
         </span>
@@ -138,12 +145,13 @@ function PageSearch({ items }: { items: NavItem[] }) {
 
 /** One layout for every signed-in role: glass sidebar (collapsible), glass top bar, photo behind. */
 export function AppShell() {
-  const { user, loading, signedOut } = useAuth();
+  const { user, loading, signedOut, expired } = useAuth();
   useLiveInvalidation(Boolean(user));
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
+  useOffscreenMotionPause(location.pathname);
   useBackground(backgroundFor(location.pathname, 'bg-dashboard'));
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -181,7 +189,7 @@ export function AppShell() {
       </div>
     );
   if (!user) {
-    const to = signedOut ? '/login' : `/login?next=${encodeURIComponent(location.pathname)}`;
+    const to = signedOut ? '/login' : `/login?next=${encodeURIComponent(location.pathname)}${expired ? '&expired=1' : ''}`;
     return <Navigate to={to} replace />;
   }
 
@@ -239,7 +247,7 @@ export function AppShell() {
               >
                 <Icon name="menu" />
               </button>
-              <Link to={user.dashboard} className="rounded-lg">
+              <Link to="/" className="rounded-lg" title="TalentPath home page">
                 <BrandMark />
               </Link>
             </>
@@ -268,7 +276,9 @@ export function AppShell() {
           className="on-photo mx-auto w-full max-w-6xl px-4 pb-24 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-24 lg:pt-10"
         >
           <PageTransition id={location.pathname}>
-            <Outlet />
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
           </PageTransition>
         </main>
       </div>

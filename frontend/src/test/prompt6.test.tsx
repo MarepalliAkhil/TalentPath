@@ -96,7 +96,7 @@ describe('appearance (Prompt 6)', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(window.localStorage.getItem('tp-sidebar-collapsed')).toBe('1');
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
   });
 });
 

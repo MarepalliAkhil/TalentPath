@@ -1,5 +1,6 @@
 import routes from './background-routes.json';
 import manifest from '@/generated/images.json';
+import { departmentVisual } from './departments';
 
 /**
  * Background photos and HIRA's poses (docs/DESIGN.md). `src/generated/images.json` is written by
@@ -101,17 +102,9 @@ export function heroLayered(): boolean {
   return (['hero-mountain', 'climber-walk', 'climber-reach', 'climber-summit'] as const).every((n) => images.hero?.[n]?.alpha);
 }
 
-/** Which of the six department photos suits a department (by words in its slug). */
-const DEPARTMENT_PHOTO: [RegExp, string][] = [
-  [/data|analytic|finance/, 'data'],
-  [/design|product|ux/, 'design'],
-  [/people|hr|talent/, 'hr'],
-  [/sales|market|growth/, 'sales'],
-  [/support|success|service/, 'support'],
-];
-
-/** A department photo's sized copies (public/departments/), or the original file. */
-export function departmentSources(slug: string): Sources {
-  const name = DEPARTMENT_PHOTO.find(([re]) => re.test(slug))?.[1] ?? 'engineering';
-  return sources(images.departments?.[`dept-${name}`], `/departments/dept-${name}.webp`);
+/** A department photo's sized copies (public/departments/), or the original file; null when it has none. */
+export function departmentSources(slug: string): Sources | null {
+  const { image } = departmentVisual(slug);
+  if (!image) return null;
+  return sources(images.departments?.[`dept-${image}`], `/departments/dept-${image}.webp`);
 }

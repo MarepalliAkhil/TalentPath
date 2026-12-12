@@ -17,10 +17,32 @@ class JobWriteSerializer(serializers.ModelSerializer):
     nice_to_have_skills = serializers.PrimaryKeyRelatedField(
         many=True, queryset=Skill.objects.all(), required=False
     )
+    # D-165: people fields list only active people of the right role who accepted their invite.
     hiring_manager = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role=Role.MANAGER, is_active=True),
+        queryset=User.objects.filter(role=Role.MANAGER, is_active=True)
+        .exclude(password="")
+        .exclude(password__startswith="!"),
         required=False,
         allow_null=True,
+    )
+    hr_contact = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role=Role.HR, is_active=True)
+        .exclude(password="")
+        .exclude(password__startswith="!"),
+        required=False,
+        allow_null=True,
+    )
+    # The job's recruiter is its owner (created_by): defaults to the creator; only HR may hand it over.
+    recruiter = serializers.PrimaryKeyRelatedField(
+        source="created_by",
+        queryset=User.objects.filter(role=Role.RECRUITER, is_active=True)
+        .exclude(password="")
+        .exclude(password__startswith="!"),
+        required=False,
+    )
+    # Managers and tagged interviewers for the technical rounds' pool (set after saving the job).
+    interview_panel = serializers.ListField(
+        child=serializers.UUIDField(), required=False, max_length=12, write_only=True
     )
     openings = serializers.IntegerField(min_value=1, max_value=500, required=False)
     company = serializers.PrimaryKeyRelatedField(
@@ -47,6 +69,9 @@ class JobWriteSerializer(serializers.ModelSerializer):
             "nice_to_have_skills",
             "openings",
             "hiring_manager",
+            "hr_contact",
+            "recruiter",
+            "interview_panel",
             "blind_screening",
             "reveal_stage",
             "audience",
@@ -260,6 +285,21 @@ def skill_list(qs):
     return [{"id": str(s.id), "name": s.name, "slug": s.slug} for s in qs]
 
 
+def interview_panel(job: Job) -> list[dict]:
+    """The pool of the job's first technical round (the panel set on the job form), if a plan exists."""
+    from interviews.models import InterviewRound
+
+    round_ = (
+        InterviewRound.objects.filter(plan__job=job, stage="technical")
+        .order_by("order")
+        .prefetch_related("pool")
+        .first()
+    )
+    if round_ is None:
+        return []
+    return [{"id": str(u.id), "name": u.full_name} for u in round_.pool.all().order_by("full_name")]
+
+
 def staff_job_dict(job: Job) -> dict:
     return {
         "id": str(job.id),
@@ -296,6 +336,11 @@ def staff_job_dict(job: Job) -> dict:
             if job.hiring_manager_id
             else None
         ),
+        "recruiter": {"id": str(job.created_by_id), "name": job.created_by.full_name},
+        "hr_contact": (
+            {"id": str(job.hr_contact_id), "name": job.hr_contact.full_name} if job.hr_contact_id else None
+        ),
+        "interview_panel": interview_panel(job),
         "application_count": getattr(job, "application_count", None),
         "created_at": job.created_at.isoformat(),
         "updated_at": job.updated_at.isoformat(),

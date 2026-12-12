@@ -51,6 +51,11 @@ class Employee(models.Model):
     company = models.ForeignKey(
         "org.Company", null=True, blank=True, on_delete=models.SET_NULL, related_name="employees"
     )
+    # The HR person this employee goes to when they have no reporting manager (the HR user who completed
+    # their onboarding, set by admin, or empty: then the default HR contact, then any HR). See hr/people.py.
+    hr_contact = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="hr_contact_for"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -519,3 +524,15 @@ class HRTicket(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class PeopleSettings(models.Model):
+    """One row (admin): the default HR contact for employees without a reporting manager and without
+    their own HR contact. Empty: any HR person (D-165)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    default_hr_contact = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)

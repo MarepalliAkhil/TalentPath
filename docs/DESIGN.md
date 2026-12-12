@@ -277,6 +277,14 @@ HIRA layers `aria-hidden`).
 Wrong overlaps: none left. The floating HIRA button sits over the lower right corner of whatever is under it, by design. The story's card and caption no longer cover a face (see above), and the
 glass strip below stops page text showing above the navbar.
 
+## Find your team strips (D-163)
+
+- Every strip is a real link to `/jobs?department=<slug>`; its accessible name is the full department name and the open role count.
+- Which photo, icon and gradient a department gets is decided in one file, `src/lib/departments.ts`: engineering, data, design, hr (people), sales, support (customer success), finance, marketing, platform, product. No photo means a distinct gradient plus the icon.
+- Collapsed strips show the icon and the whole name written bottom to top (no truncation); the open strip and the phone list write it horizontally.
+- After `npm run images`, the four newest photos (finance, marketing, platform, product) get sized copies; until then the original file is used.
+- Screenshots: `SCREENSHOTS=1 npx playwright test screenshots.spec.ts -g "department strips"` writes `screenshots/departments/`.
+
 ## Floating navbar strip
 
 `.nav-veil` (`index.css`, rendered by `PublicLayout` and `AppShell`): a full-width, decorative, `pointer-events: none` strip,
@@ -310,6 +318,24 @@ Typing dots show while she "speaks" (tour, Ask HIRA). The poses are images only 
 always text. Apply with HIRA uses the same glass panel (a full-screen sheet on phones) with a four-phase progress
 bar (resume, details, screening questions, review), the extracted-data checklist, the fit preview card and the
 final review card with the Terms box and a lime Submit.
+
+## Role dashboards (D-164)
+
+Every role's home uses the same parts, top to bottom, on the existing glass levels:
+
+- Greeting with the first name and the date (IST), then the page's one h1 and its main action.
+- HIRA's briefing card (strong glass): counts only, `attention` pose when something needs you, otherwise `report`;
+  Play uses the saved HIRA voice; "Dismiss for today" is remembered per person and day in this browser.
+- KPI tiles (standard glass, count-up numbers, change versus last week in words with ▲ ▼ =, never colour alone).
+- Needs you: one glass row per item with its buttons (lime for the main action, ghost for reject) and Open. A click
+  opens the "Are you sure?" dialog; reasons and dates are asked inside it and OK stays disabled until they are
+  valid. OK removes the row at once; an error puts it back with the server's reason in a polite live region.
+- Role sections (today's interviews, upcoming joiners, team presence, this week with clashes in warning colour,
+  the employee's check-in card on midnight teal), then "Trends": chart cards with a Chart / Table switch.
+- Quick actions grid (only pages the role may open), recent activity, the floating HIRA button.
+- Loading shows the skeleton; a failed load shows Try again; empty lists say what will appear there.
+- Checked with axe in Chromium at 320, 390, 768, 1280 and 1920 px, light and dark, reduced motion: clean, no
+  sideways scroll. `SCREENSHOTS=1` adds `screenshots/dashboards/` (every role, phone and desktop, light and dark).
 
 ## Layout
 

@@ -559,7 +559,12 @@ def assign(leave, now, *, stage: str, start_from=_UNSET, reason="") -> None:
         leave.approver = approver
         leave.delegated = leave.delegated or delegated
         if approver is None:
-            leave.stage = ApprovalStage.HR  # nobody left in the reporting line
+            # Nobody left in the reporting line (or no reporting manager at all): the employee's HR contact
+            # decides, else any HR person (D-165, hr/people.py).
+            from .people import hr_contact
+
+            leave.stage = ApprovalStage.HR
+            leave.approver = hr_contact(leave.employee)
     else:
         leave.approver = None
     leave.save()
@@ -782,6 +787,16 @@ def escalate_due(now=None) -> int:
                 leave.save(update_fields=["escalated", "updated_at"])
                 _log(leave, None, "escalated", "Waiting for HR for more than the escalation limit")
                 moved += 1
+            continue
+        if leave.stage == ApprovalStage.HR:  # with the HR contact: any HR person from now on
+            previous = leave.approver.full_name
+            leave.escalated, leave.approver, leave.assigned_at = True, None, now
+            leave.save(update_fields=["escalated", "approver", "assigned_at", "updated_at"])
+            _log(leave, None, "escalated", f"No answer from {previous}: any HR person may decide")
+            for person in _hr_people():
+                if person.id != leave.employee.user_id:
+                    _notify_approver(leave, person)
+            moved += 1
             continue
         approver_emp = Employee.objects.filter(user=leave.approver).select_related("manager").first()
         previous = leave.approver.full_name

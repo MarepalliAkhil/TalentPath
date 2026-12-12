@@ -17,6 +17,7 @@
     "admin": "/admin"
   },
   "routes": {
+    "/dashboard": ["authenticated"],
     "/candidate": ["candidate"],
     "/recruiter": ["recruiter"],
     "/recruiter/jobs": ["recruiter"],
@@ -104,6 +105,10 @@
     "profile.photo": {"roles": ["authenticated"], "description": "Your own profile photo: view, upload, remove (never used in screening)"},
     "profile.notifications": {"roles": ["authenticated"], "description": "Which email categories you receive (account emails always go)"},
 
+    "people.picker": {"roles": ["recruiter", "hr", "admin"], "description": "D-165: people dropdowns by role and department (active selectable, pending invites greyed, deactivated hidden)"},
+    "people.assign_manager": {"roles": ["admin"], "description": "D-165: assign, change or remove reporting managers (single or bulk; never to a manager; no cycles; audited and emailed)"},
+    "people.settings": {"roles": ["admin"], "description": "D-165: the default HR contact for employees without a reporting manager"},
+    "people.resend_invite": {"roles": ["admin"], "description": "Send a fresh set-password link to a staff invite that is still pending (audited)"},
     "users.list": {"roles": ["admin"], "description": "List user accounts with their employee record"},
     "users.read": {"roles": ["admin"], "description": "One account with its employee record (no candidate documents)"},
     "users.create": {"roles": ["admin"], "description": "Create a staff account (invite by email)"},
@@ -151,6 +156,7 @@
     "realtime.ticket": {"roles": ["authenticated"], "description": "Single-use WebSocket ticket"},
 
     "dashboard.summary": {"roles": ["authenticated"], "description": "Role-specific dashboard numbers"},
+    "dashboard.home": {"roles": ["authenticated"], "description": "D-164: my role dashboard (KPIs, Needs you, charts, recent activity), read only and scoped like the full pages"},
 
     "hira.ask": {"roles": ["any"], "description": "Ask HIRA: job search and FAQs for everyone; own applications for signed-in candidates"},
     "hira.message": {"roles": ["candidate"], "description": "Ask HIRA: send a message to the recruiter of one's own application"},
@@ -200,6 +206,7 @@
     "offers.letter": {"roles": ["candidate", "recruiter", "manager", "employee", "hr"], "description": "Offer letter PDF (candidates once sent; staff can preview)"},
     "offers.mine": {"roles": ["candidate", "employee"], "description": "My offers (employees: internal offers)"},
 
+    "hr.fast_track": {"roles": ["hr"], "description": "D-168 demo fast track (DEMO_FAST_TRACK, needs DEMO_MODE): Selected, HR round or Offer to Onboarding, and Onboarding to Employee, with one button each (confirm=true, audited)"},
     "onboarding.complete": {"roles": ["hr"], "description": "Complete onboarding once every document is approved or excused: employee record and ID, role change, reporting manager, leave, checklist, welcome email (one transaction, confirm=true)"},
     "onboarding.documents": {"roles": ["candidate"], "description": "My joining documents at the Onboarding stage: list and upload (PDF, JPG or PNG, 5 MB, checked by content, encrypted)"},
     "onboarding.document_file": {"roles": ["candidate", "hr"], "description": "View an uploaded joining document (own, or any for HR; audited)"},

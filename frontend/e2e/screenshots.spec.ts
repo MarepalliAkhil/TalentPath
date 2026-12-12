@@ -275,3 +275,62 @@ test('screenshots: for recruiters Try it and About me', async ({ page }, testInf
     }
   }
 });
+
+/**
+ * Find your team (D-163): the strips open the matching jobs. Clicks a department, checks the address, the chip and the
+ * scroll to the results, then screenshots the strips and the filtered list, desktop and phone, light and dark, into
+ * screenshots/departments/. Only with SCREENSHOTS=1.
+ */
+test('screenshots: department strips open filtered jobs', async ({ page }, testInfo) => {
+  test.skip(!process.env.SCREENSHOTS, 'Only with SCREENSHOTS=1');
+  test.skip(testInfo.project.name !== 'desktop', 'Sets its own sizes; runs once');
+  test.setTimeout(240_000);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/jobs');
+      const teams = page.locator('#teams-heading');
+      await teams.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1200);
+      await page
+        .locator('section[aria-labelledby="teams-heading"]')
+        .screenshot({ path: `screenshots/departments/strips-${size.name}-${scheme}.png` });
+      const strip = page.locator('section[aria-labelledby="teams-heading"] a[data-department]').nth(1);
+      const slug = await strip.getAttribute('data-department');
+      await strip.click();
+      await expect(page).toHaveURL(new RegExp(`department=${slug}`));
+      const heading = page.locator('#results-heading');
+      await expect(heading).toBeInViewport({ timeout: 10_000 });
+      await expect(page.getByRole('button', { name: /^Clear filter: Department/ })).toBeVisible();
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `screenshots/departments/filtered-${size.name}-${scheme}.png` });
+      await page.goBack();
+      await expect(page).not.toHaveURL(/department=/);
+    }
+  }
+});
+
+/**
+ * Role dashboards (D-164): every demo role's home, phone and desktop, light and dark, written to
+ * screenshots/dashboards/. Only with SCREENSHOTS=1.
+ */
+for (const who of ['candidate', 'recruiter', 'manager', 'employee', 'hr', 'admin']) {
+  test(`screenshots: ${who} dashboard`, async ({ page }, testInfo) => {
+    test.skip(!process.env.SCREENSHOTS, 'Only with SCREENSHOTS=1');
+    test.skip(testInfo.project.name !== 'desktop', 'Sets its own sizes; runs once');
+    test.setTimeout(180_000);
+    await signIn(page, `${who}@demo.example`);
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const size of SIZES) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.goto('/dashboard');
+        await expect(page.getByTestId('dashboard')).toBeVisible({ timeout: 15_000 });
+        await page.waitForLoadState('networkidle').catch(() => undefined);
+        await page.waitForTimeout(1400);
+        await page.screenshot({ path: `screenshots/dashboards/${who}-${size.name}-${scheme}.png`, fullPage: true });
+      }
+    }
+  });
+}

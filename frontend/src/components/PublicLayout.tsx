@@ -1,7 +1,9 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { assistant, brand } from '@/lib/brand';
 import { backgroundFor } from '@/lib/images';
+import { useOffscreenMotionPause } from '@/lib/offscreenMotion';
 import { AskHira } from './AskHira';
 import { useBackground } from './Backdrop';
 import { BrandMark } from './BrandMark';
@@ -11,11 +13,12 @@ import { ShortlistTray } from './Shortlist';
 import { StoryModal } from './StoryModal';
 import { VisitorTour } from './VisitorTour';
 import { PageTransition } from './motion';
-import { buttonClass } from './ui';
+import { buttonClass, PageLoader } from './ui';
 
 export function PublicLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  useOffscreenMotionPause(pathname);
   useBackground(backgroundFor(pathname, 'bg-home'));
   const home = pathname === '/';
   const auth = /^\/(login|register|forgot-password|reset-password)/.test(pathname);
@@ -76,7 +79,9 @@ export function PublicLayout() {
         className={`on-photo w-full flex-1 focus:outline-none ${home ? '' : 'mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12'}`}
       >
         <PageTransition id={pathname}>
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </PageTransition>
       </main>
       {cta && (
@@ -90,7 +95,7 @@ export function PublicLayout() {
               aria-hidden="true"
               className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime/30 blur-3xl"
             />
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-strong">{brand.employerName} careers</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-strong">{brand.name} careers</p>
             <h2 id="footer-cta-heading" className="mt-2 max-w-xl font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               Your next step starts here
             </h2>

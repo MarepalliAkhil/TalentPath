@@ -13,6 +13,12 @@ urlpatterns = [
     path("users", views.UserListCreateView.as_view(), name="users"),
     path("hiring-managers", views.HiringManagerListView.as_view(), name="hiring-managers"),
     path("users/<uuid:pk>", views.UserDetailView.as_view(), name="user-detail"),
+    path("people/picker", people_views.PeoplePickerView.as_view(), name="people-picker"),
+    path("people/reporting-manager", people_views.AssignManagerView.as_view(), name="people-assign-manager"),
+    path("people/settings", people_views.PeopleSettingsView.as_view(), name="people-settings"),
+    path(
+        "people/<uuid:pk>/resend-invite", people_views.ResendInviteView.as_view(), name="people-resend-invite"
+    ),
     path("people/<uuid:pk>/exit", people_views.PersonExitView.as_view(), name="person-exit"),
     path("admin/reports", people_views.AdminReportsView.as_view(), name="admin-reports"),
     path("people/<uuid:pk>/hiring-record", people_views.HiringRecordView.as_view(), name="hiring-record"),

@@ -41,7 +41,10 @@ class PayrollOverviewView(PolicyAPIView):
         month = services.parse_month(request.query_params.get("month"), today)
         runs = services.runs_for(request.user, month, today)
         reviewer = (
-            services.is_admin(request.user) or Employee.objects.filter(manager__user=request.user).exists()
+            services.is_admin(request.user)
+            or Employee.objects.filter(manager__user=request.user).exists()
+            # D-165: HR prepares pay for people without a reporting manager.
+            or (services.prepares_unmanaged(request.user) and services.team_of(None).exists())
         )
         return Response(
             {

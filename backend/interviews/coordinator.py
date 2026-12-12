@@ -79,11 +79,18 @@ def technical_pool(job) -> list:
     return people
 
 
+def accepted_hr() -> list:
+    """Every active HR person who has set a password (pending invites cannot interview)."""
+    from hr.people import accepted
+
+    return list(accepted(User.objects.filter(role=Role.HR)).order_by("id"))
+
+
 def build_default_plan(job) -> InterviewPlan:
     plan, _ = InterviewPlan.objects.get_or_create(job=job)
     if plan.rounds.exists():
         return plan
-    hr = list(User.objects.filter(role=Role.HR, is_active=True).order_by("id"))
+    hr = accepted_hr()
     for order, (name, minutes, mode, need, kind, stage) in enumerate(DEFAULT_ROUNDS, start=1):
         pool = hr if kind == "hr" else technical_pool(job)
         round_ = InterviewRound.objects.create(

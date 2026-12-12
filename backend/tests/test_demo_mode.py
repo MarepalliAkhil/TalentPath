@@ -51,7 +51,13 @@ def test_demo_mode_is_off_by_default():
 @off
 def test_config_and_login_when_off(demo_users):
     data = APIClient().get("/api/demo/config").data
-    assert data == {"demo_mode": False, "demo_login": False, "accounts": [], "upload_limit_bytes": None}
+    assert data == {
+        "demo_mode": False,
+        "demo_login": False,
+        "accounts": [],
+        "upload_limit_bytes": None,
+        "fast_track": False,
+    }
     assert APIClient().post("/api/auth/demo-login", {"role": "candidate"}, format="json").status_code == 404
 
 
@@ -151,22 +157,31 @@ def test_restrictions_do_not_apply_when_demo_mode_is_off(demo_users, users):
     assert response.status_code == 201
 
 
+def _big_pdf():
+    big = make_pdf(["Big", "SKILLS", "Python"] + ["x" * 120] * 4000)
+    return big + b"%" * max(0, DEMO_UPLOAD_MAX_BYTES + 10 - len(big))
+
+
 @pytest.mark.django_db
 @on
-def test_uploads_are_limited_in_demo_mode(users):
-    client = as_user(users["candidate"])
-    big = make_pdf(["Big", "SKILLS", "Python"] + ["x" * 120] * 4000)
-    padded = big + b"%" * max(0, DEMO_UPLOAD_MAX_BYTES + 10 - len(big))
-    response = client.post(
+def test_shared_demo_accounts_keep_a_1_mb_cap(demo_users):
+    response = as_user(demo_users["candidate"]).post(
         "/api/career/profile",
-        {"resume": SimpleUploadedFile("cv.pdf", padded, "application/pdf")},
+        {"resume": SimpleUploadedFile("cv.pdf", _big_pdf(), "application/pdf")},
         format="multipart",
     )
     assert response.status_code == 400 and "1 MB" in str(response.data)
+
+
+@pytest.mark.django_db
+@on
+def test_no_limit_on_how_many_files_and_no_demo_size_cap_for_real_accounts(users):
+    """D-169: the old 10-files-per-person limit is gone; real accounts are not held to the 1 MB demo cap."""
     from files.models import StoredFile
     from files.storage import save_file
 
-    for n in range(10):
+    client = as_user(users["candidate"])
+    for n in range(12):
         save_file(
             owner=users["candidate"],
             original_name=f"f{n}.pdf",
@@ -179,8 +194,14 @@ def test_uploads_are_limited_in_demo_mode(users):
         {"resume": SimpleUploadedFile("cv.pdf", small, "application/pdf")},
         format="multipart",
     )
-    assert response.status_code == 400 and "up to 10 files" in str(response.data)
-    assert StoredFile.objects.filter(owner=users["candidate"]).count() == 10
+    assert response.status_code in (200, 201), response.data
+    assert StoredFile.objects.filter(owner=users["candidate"]).count() >= 13
+    response = client.post(
+        "/api/career/profile",
+        {"resume": SimpleUploadedFile("cv.pdf", _big_pdf(), "application/pdf")},
+        format="multipart",
+    )
+    assert "1 MB" not in str(response.data)
 
 
 @pytest.mark.django_db

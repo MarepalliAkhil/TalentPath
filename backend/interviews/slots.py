@@ -117,13 +117,31 @@ class LoadBook:
 
 
 def eligible_pool(round_):
-    """Pool members who are active users with an active (or no) interviewer profile."""
-    users = (
-        round_.pool.filter(is_active=True)
-        .select_related("interviewer_profile")
-        .filter(Q(interviewer_profile__isnull=True) | Q(interviewer_profile__active=True))
-    )
-    return list(users)
+    """Who can be given this round: the saved pool plus the people the job names today, so staff added
+    after the plan was built are not left out (D-167). HR rounds: every active HR person who accepted
+    their invite (the job's HR contact first). Technical rounds: the saved pool (jobs/views.py adds a
+    new hiring manager to it when the job's manager changes). Only active users with an active (or no)
+    interviewer profile; an invite not accepted yet never."""
+    from accounts.models import Role, User
+    from hr.people import accepted
+
+    from .models import RoundStage
+
+    ok = Q(interviewer_profile__isnull=True) | Q(interviewer_profile__active=True)
+    users = list(round_.pool.filter(is_active=True).select_related("interviewer_profile").filter(ok))
+    job = round_.plan.job
+    if round_.stage != RoundStage.HR:
+        return users  # technical pools are chosen on purpose; a new hiring manager is added when set
+    extra = User.objects.filter(role=Role.HR)
+    seen = {u.pk for u in users}
+    for user in accepted(extra).select_related("interviewer_profile").filter(ok).order_by("full_name"):
+        if user.pk not in seen:
+            users.append(user)
+            seen.add(user.pk)
+    contact = getattr(job, "hr_contact_id", None)
+    if round_.stage == RoundStage.HR and contact:
+        users.sort(key=lambda u: u.pk != contact)
+    return users
 
 
 def find_slots(

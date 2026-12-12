@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { JobCard } from '@/components/JobCard';
 import { DepartmentStrips, PathCarousel, TopRoles } from '@/components/JobsSections';
 import { categoryFor } from '@/lib/jobsData';
+import { Icon } from '@/components/Icon';
+import { useStill } from '@/lib/appearance';
 import { Button, EmptyState, ErrorNote, Pager, SelectField, TextField } from '@/components/ui';
 import { api, qs } from '@/lib/api';
 import { assistant, brand } from '@/lib/brand';
@@ -13,7 +15,7 @@ import type { Department, Location, Paginated, PublicJob, Skill } from '@/lib/ty
 const FILTERS = ['q', 'department', 'location', 'work_mode', 'skill', 'employment_type', 'level'] as const;
 const SEO = {
   title: `Open jobs | ${brand.name}`,
-  description: `Browse open roles at ${brand.employerName} by department, location, work mode and skill.`,
+  description: `Browse open roles on ${brand.name} by department, location, work mode and skill.`,
 };
 
 export function JobsPage() {
@@ -36,6 +38,27 @@ export function JobsPage() {
     queryFn: () => api<Paginated<PublicJob>>(`/public/jobs${qs({ ...current, page })}`),
     placeholderData: keepPreviousData,
   });
+
+  const departmentName = current.department
+    ? (departments.data?.find((d) => d.slug === current.department)?.name ?? current.department.replace(/-/g, ' '))
+    : '';
+
+  // A department link (from the "Find your team" strips, the home page or a shared URL) brings the person
+  // to the matching roles: scroll to the results heading when the department in the address changes.
+  const still = useStill();
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const scrolledFor = useRef('');
+  useEffect(() => {
+    if (!current.department || scrolledFor.current === current.department) {
+      if (!current.department) scrolledFor.current = '';
+      return;
+    }
+    scrolledFor.current = current.department;
+    const el = resultsHeading.current;
+    el?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current.department]);
 
   const apply = (next: Record<string, string>, nextPage = 1) => {
     const search = new URLSearchParams();
@@ -105,17 +128,46 @@ export function JobsPage() {
 
       <PathCarousel active={category?.key} onPick={(c) => apply(category?.key === c.key ? {} : c.params)} />
 
-      <p className="mt-6 text-sm font-medium text-ink-soft" role="status" aria-live="polite">
+      <section aria-labelledby="results-heading" data-testid="job-results">
+      <h2 id="results-heading" ref={resultsHeading} tabIndex={-1} className="mt-8 scroll-mt-28 font-display text-xl font-semibold text-ink outline-none">
+        {departmentName ? `Roles in ${departmentName}` : 'Results'}
+      </h2>
+      {departmentName && (
+        <p className="mt-2">
+          <button
+            type="button"
+            onClick={() => apply({ ...current, department: '' })}
+            aria-label={`Clear filter: Department ${departmentName}`}
+            className="inline-flex items-center gap-2 rounded-full border border-primary bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary-strong transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Department: {departmentName}
+            <Icon name="close" className="h-4 w-4" />
+          </button>
+        </p>
+      )}
+      <p className="mt-3 text-sm font-medium text-ink-soft" role="status" aria-live="polite">
         {jobs.isPending ? 'Searching…' : `${count} ${count === 1 ? 'role' : 'roles'} found${category ? ` in ${category.label}` : ''}`}
       </p>
       {jobs.isError && <ErrorNote onRetry={() => void jobs.refetch()}>We could not load jobs. Please try again.</ErrorNote>}
       {jobs.data && jobs.data.results.length === 0 && (
-        <EmptyState title="No roles match these filters">Try removing a filter or searching for a related skill.</EmptyState>
+        <EmptyState title={departmentName ? `No open roles in ${departmentName} right now` : 'No roles match these filters'}>
+          {departmentName ? (
+            <>
+              Check back soon, or{' '}
+              <Link to="/jobs" className="font-semibold text-primary-strong underline underline-offset-2">
+                see all open jobs
+              </Link>
+              .
+            </>
+          ) : (
+            'Try removing a filter or searching for a related skill.'
+          )}
+        </EmptyState>
       )}
       {jobs.data && jobs.data.results.length > 0 && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {jobs.data.results.map((job) => (
-            <JobCard key={job.slug} job={job} />
+            <JobCard key={job.slug} job={job} actions />
           ))}
         </div>
       )}
@@ -125,6 +177,7 @@ export function JobsPage() {
         hasPrevious={Boolean(jobs.data?.previous)}
         onChange={(p) => apply(current, p)}
       />
+      </section>
       <TopRoles />
       <DepartmentStrips />
     </>

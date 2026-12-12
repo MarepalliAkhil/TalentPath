@@ -457,6 +457,41 @@ describe('HR pipeline (Prompt 2, D and E)', () => {
           ? { ...ready, application: { ...hrApp, status: 'hired', status_label: 'Employee', actions: [] }, can_complete: false }
           : ready,
       'GET /api/applications/a1/interviews': interviewsFor('onboarding'),
+      // D-165: the reporting manager comes from the people picker (managers only; pending invites disabled).
+      'GET /api/people/picker': {
+        results: [
+          {
+            id: 'm1',
+            name: 'Vikram Rao',
+            email: 'v@x.test',
+            role: 'manager',
+            role_label: 'Manager',
+            department: null,
+            status: 'active',
+            selectable: true,
+          },
+          {
+            id: 'm2',
+            name: 'Kavya Reddy',
+            email: 'k@x.test',
+            role: 'manager',
+            role_label: 'Manager',
+            department: null,
+            status: 'active',
+            selectable: true,
+          },
+          {
+            id: 'm3',
+            name: 'New Manager',
+            email: 'n@x.test',
+            role: 'manager',
+            role_label: 'Manager',
+            department: null,
+            status: 'invite_pending',
+            selectable: false,
+          },
+        ],
+      },
       'POST /api/applications/a1/onboarding/complete': () => {
         completed = true;
         return { employee: { id: 'e9', code: 'LW1031', name: 'Ishaan Malhotra' } };
@@ -464,7 +499,10 @@ describe('HR pipeline (Prompt 2, D and E)', () => {
     });
     renderApp('/hr/pipeline/a1', 'hr');
     const section = await screen.findByRole('region', { name: 'Complete onboarding' });
-    await userEvent.selectOptions(within(section).getByLabelText('Reporting manager'), 'm2');
+    const select = await within(section).findByLabelText(/^Reporting manager/);
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Kavya Reddy' })).toBeInTheDocument());
+    expect(within(select).getByRole('option', { name: /New Manager \(Invite pending\)/ })).toBeDisabled();
+    await userEvent.selectOptions(select, 'm2');
     await userEvent.click(within(section).getByRole('button', { name: 'Complete onboarding' }));
     const sure = screen.getByRole('dialog', { name: 'Complete onboarding?' });
     expect(sure).toHaveTextContent('welcome email');
@@ -477,6 +515,48 @@ describe('HR pipeline (Prompt 2, D and E)', () => {
     // Still there once the page has reloaded the application at Employee.
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Complete onboarding' })).not.toBeInTheDocument());
     expect(screen.getByText(/Ishaan Malhotra is now an employee: LW1031/)).toBeInTheDocument();
+  });
+
+  it('Complete onboarding prefills the suggested manager and lets HR skip it (D-165)', async () => {
+    setViewport(1280);
+    const ready = hrCandidate({
+      documents: hrDocs.map((d) => (d.id === 'd1' ? { ...d, status: 'approved', status_label: 'Approved' } : d)),
+      documents_summary: { total: 2, counts: { approved: 1, excused: 1 }, resolved: 2, ready: true },
+      can_complete: true,
+      default_manager: { id: 'm1', name: 'Vikram Rao' },
+    });
+    const fetchMock = mockRoutes({
+      ...signedInApi,
+      'GET /api/hr/pipeline/a1': ready,
+      'GET /api/applications/a1/interviews': interviewsFor('onboarding'),
+      'GET /api/people/picker': {
+        results: [
+          {
+            id: 'm1',
+            name: 'Vikram Rao',
+            email: 'v@x.test',
+            role: 'manager',
+            role_label: 'Manager',
+            department: null,
+            status: 'active',
+            selectable: true,
+          },
+        ],
+      },
+      'POST /api/applications/a1/onboarding/complete': { employee: { id: 'e9', code: 'LW1031', name: 'Ishaan Malhotra' } },
+    });
+    renderApp('/hr/pipeline/a1', 'hr');
+    const section = await screen.findByRole('region', { name: 'Complete onboarding' });
+    const select = await within(section).findByLabelText(/^Reporting manager/);
+    await waitFor(() => expect(select).toHaveValue('m1'));
+    await userEvent.selectOptions(select, '');
+    expect(within(section).getByRole('button', { name: 'Use Vikram Rao as the reporting manager' })).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: 'Complete onboarding' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Complete onboarding?' })).getByRole('button', { name: 'OK, complete' }),
+    );
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/applications/a1/onboarding/complete')).toHaveLength(1));
+    expect(bodyOf(fetchMock, 'POST', '/api/applications/a1/onboarding/complete')).toEqual({ manager_id: null, confirm: true });
   });
 });
 
@@ -510,6 +590,65 @@ const mine: MyDocuments = {
 };
 
 const card = (name: string) => screen.getByRole('heading', { level: 3, name }).closest('li') as HTMLElement;
+
+describe('HR demo fast track (D-168)', () => {
+  it('moves a Selected candidate to Onboarding with one button after OK', async () => {
+    setViewport(1280);
+    const fetchMock = mockRoutes({
+      ...signedInApi,
+      'GET /api/demo/config': { demo_mode: true, accounts: [], upload_limit_bytes: null, fast_track: true },
+      'GET /api/hr/pipeline/a1': hrCandidate({
+        application: { ...hrApp, status: 'selected', status_label: 'Selected', actions: [] },
+        documents: [],
+      }),
+      'GET /api/applications/a1/interviews': interviewsFor('selected'),
+      'POST /api/applications/a1/fast-track/onboarding': { status: 'onboarding' },
+    });
+    renderApp('/hr/pipeline/a1', 'hr');
+    const section = await screen.findByRole('region', { name: 'Demo fast track' });
+    await userEvent.click(within(section).getByRole('button', { name: 'Move to Onboarding (demo)' }));
+    const sure = screen.getByRole('dialog', { name: /Move .* to Onboarding\?/ });
+    expect(calls(fetchMock, 'POST', '/api/applications/a1/fast-track/onboarding')).toHaveLength(0);
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK, move' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/applications/a1/fast-track/onboarding')).toHaveLength(1));
+    expect(bodyOf(fetchMock, 'POST', '/api/applications/a1/fast-track/onboarding')).toEqual({ confirm: true });
+  });
+
+  it('completes onboarding without the documents, with the chosen manager', async () => {
+    setViewport(1280);
+    const fetchMock = mockRoutes({
+      ...signedInApi,
+      'GET /api/demo/config': { demo_mode: true, accounts: [], upload_limit_bytes: null, fast_track: true },
+      'GET /api/hr/pipeline/a1': hrCandidate({ can_complete: false }),
+      'GET /api/applications/a1/interviews': interviewsFor('onboarding'),
+      'GET /api/people/picker': {
+        results: [
+          {
+            id: 'm1',
+            name: 'Vikram Rao',
+            email: 'v@x.test',
+            role: 'manager',
+            role_label: 'Manager',
+            department: null,
+            status: 'active',
+            selectable: true,
+          },
+        ],
+      },
+      'POST /api/applications/a1/fast-track/complete': { employee: { id: 'e9', code: 'LW1031', name: 'Ishaan Malhotra' } },
+    });
+    renderApp('/hr/pipeline/a1', 'hr');
+    const section = await screen.findByRole('region', { name: 'Complete onboarding' });
+    const button = await within(section).findByRole('button', { name: 'Complete onboarding now (demo)' });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    const sure = screen.getByRole('dialog', { name: 'Complete onboarding?' });
+    expect(sure).toHaveTextContent('due after joining');
+    await userEvent.click(within(sure).getByRole('button', { name: 'OK, complete' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/api/applications/a1/fast-track/complete')).toHaveLength(1));
+    expect(bodyOf(fetchMock, 'POST', '/api/applications/a1/fast-track/complete')).toEqual({ manager_id: 'm1', confirm: true });
+  });
+});
 
 describe('candidate onboarding page (Prompt 2, E)', () => {
   it('lists the documents, shows HR’s reason and is axe clean at 390 px', async () => {

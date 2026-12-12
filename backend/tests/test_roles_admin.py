@@ -132,6 +132,7 @@ def test_admin_creates_staff_with_an_employee_record_and_invite(users, team, org
                 "location": str(org["location"].id),
                 "designation": "Engineering Manager",
                 "joined_on": "2026-12-01",
+                # D-165: the form no longer has a reporting manager; one sent anyway is ignored.
                 "manager": str(team["boss"].id),
             },
         },
@@ -140,7 +141,7 @@ def test_admin_creates_staff_with_an_employee_record_and_invite(users, team, org
     assert response.status_code == 201, response.data
     user = User.objects.get(email="nisha@corp.test")
     assert user.role == Role.MANAGER and not user.has_usable_password()
-    assert user.employee.manager == team["boss"] and user.employee.code.startswith("LW")
+    assert user.employee.manager is None and user.employee.code.startswith("LW")
     assert EmailOutbox.objects.filter(to_email="nisha@corp.test", kind="staff_invite").exists()
     assert AuditLog.objects.filter(action="users.create", target_id=str(user.id)).exists()
 
@@ -186,17 +187,19 @@ def test_admin_cannot_turn_people_into_admins_or_candidates_into_staff(users):
     )
 
 
-def test_admin_assigns_reporting_managers_without_loops(users, team):
+def test_admin_assigns_reporting_managers_by_the_d165_rules(users, team):
     admin = as_user(users["admin"])
     me = team["me"]
-    ok = admin.patch(f"/api/users/{me.user.id}", {"manager": str(team["lead"].id)}, format="json")
-    assert ok.status_code == 200 and ok.data["employee"]["manager"]["id"] == str(team["lead"].id)
+    ok = admin.patch(f"/api/users/{me.user.id}", {"manager": str(team["boss"].id)}, format="json")
+    assert ok.status_code == 200 and ok.data["employee"]["manager"]["id"] == str(team["boss"].id)
     me.refresh_from_db()
-    assert me.manager == team["lead"]
-    loop = admin.patch(
-        f"/api/users/{team['boss'].user.id}", {"manager": str(team["junior"].id)}, format="json"
-    )
-    assert loop.status_code == 400 and "loop" in str(loop.data)
+    assert me.manager == team["boss"]
+    # Only people in the manager role can be chosen (an employee-level lead cannot).
+    lead = admin.patch(f"/api/users/{me.user.id}", {"manager": str(team["lead"].id)}, format="json")
+    assert lead.status_code == 400
+    # Managers never have a reporting manager.
+    boss = admin.patch(f"/api/users/{team['boss'].user.id}", {"manager": str(team["junior"].id)}, format="json")
+    assert boss.status_code == 400 and "Managers never" in str(boss.data)
     own = admin.patch(f"/api/users/{me.user.id}", {"manager": str(me.id)}, format="json")
     assert own.status_code == 400
 

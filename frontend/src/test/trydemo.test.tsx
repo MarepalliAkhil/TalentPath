@@ -122,12 +122,12 @@ describe('About me', () => {
     expect(box).toHaveTextContent(aboutJson.howIWork);
     for (const item of aboutJson.whatIBring) expect(box.textContent).toContain(item.split(': ')[1]);
     for (const skill of aboutJson.skills) expect(within(box).getByText(skill, { selector: '.skill-chip' })).toBeInTheDocument();
-    for (const name of ['TalentPath', 'Alankar', 'PulseLens', 'BI semantic layer']) {
+    for (const name of ['TalentPath', 'Alankar']) {
       expect(within(box).getByRole('heading', { level: 4, name })).toBeInTheDocument();
     }
     expect(box).toHaveTextContent(aboutJson.certifications);
     expect(box).toHaveTextContent(aboutJson.lookingFor);
-    expect(within(box).getByRole('link', { name: /Code on GitHub for TalentPath/ })).toHaveAttribute(
+    expect(within(box).getByRole('link', { name: 'View TalentPath code (opens in a new tab)' })).toHaveAttribute(
       'href',
       'https://github.com/MarepalliAkhil/TalentPath',
     );

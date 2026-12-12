@@ -98,7 +98,11 @@ def _owner(kind, employee) -> object | None:
     if kind == TaskOwner.EMPLOYEE:
         return employee.user
     if kind == TaskOwner.MANAGER:
-        return employee.manager.user if employee.manager else None
+        if employee.manager:
+            return employee.manager.user
+        from .people import hr_contact  # no reporting manager: the HR contact (D-165)
+
+        return hr_contact(employee)
     if kind == TaskOwner.BUDDY:
         return employee.buddy.user if employee.buddy else None
     return None  # HR and IT tasks: any HR
@@ -125,7 +129,9 @@ def generate_checklist(employee) -> int:
 
 
 def generate_first_week(employee) -> int:
-    manager = employee.manager.user if employee.manager else None
+    from .people import effective_approver
+
+    manager = effective_approver(employee)[0]  # the reporting manager, else the HR contact (D-165)
     buddy = employee.buddy.user if employee.buddy else None
     plan = [
         (0, time(10, 0), "Welcome, ID card and laptop handover", None, "HR and IT desk"),
@@ -203,6 +209,9 @@ def _withdraw_others(application, actor) -> int:
     return count
 
 
+NO_MANAGER = object()  # pass as manager_user: hire without a reporting manager (D-165)
+
+
 def hire(offer, actor, request=None, now=None, manager_user=None, excused=()) -> Employee:
     """Week 3B's hire service, now called by Complete onboarding (Prompt 2): `manager_user` is the
     reporting manager HR chose, `excused` the documents to be submitted after joining (each becomes a
@@ -236,17 +245,21 @@ def hire(offer, actor, request=None, now=None, manager_user=None, excused=()) ->
             raise ValidationError({"joining_date": "The offer has no joining date."}) from exc
         department = Department.objects.filter(name=terms.get("department")).first() or job.department
         location = Location.objects.filter(name=terms.get("location")).first() or job.location
-        if manager_user is None:
+        if manager_user is NO_MANAGER:
+            manager_user = None  # HR chose "no reporting manager": the HR contact rule applies (D-165)
+        elif manager_user is None:
             manager_user = User.objects.filter(
                 pk=terms.get("reporting_manager_id") or None, is_active=True
             ).first()
-        if manager_user is None:
-            raise ValidationError({"reporting_manager": "The offer's reporting manager is no longer active."})
-        manager = ensure_employee(
-            manager_user,
-            department=department,
-            location=location,
-            designation=manager_user.get_role_display(),
+        manager = (
+            ensure_employee(
+                manager_user,
+                department=department,
+                location=location,
+                designation=manager_user.get_role_display(),
+            )
+            if manager_user is not None
+            else None
         )
         if existing is not None:
             return _internal_move(
@@ -285,8 +298,13 @@ def hire(offer, actor, request=None, now=None, manager_user=None, excused=()) ->
             hired_from=offer,
             company=job.company,
         )
-        employee.buddy = choose_buddy(department, joining, exclude_ids=(employee.id, manager.id))
-        employee.save(update_fields=["buddy"])
+        employee.buddy = choose_buddy(
+            department, joining, exclude_ids=(employee.id, manager.id) if manager else (employee.id,)
+        )
+        # The HR person who completed onboarding is the joiner's HR contact (D-165).
+        if actor is not None and actor.role == Role.HR:
+            employee.hr_contact = actor
+        employee.save(update_fields=["buddy", "hr_contact"])
 
         # 3. Same login, new role (through the policy layer: the view's action is onboarding.complete).
         old_role = candidate.role
@@ -359,7 +377,7 @@ def _internal_move(
     and level. No new account, no role change; leave balances stay. Audited and recorded."""
     from .models import InternalMove
 
-    if manager.id == employee.id:  # nobody reports to themselves
+    if manager is None or manager.id == employee.id:  # nobody reports to themselves; none chosen: keep
         manager = employee.manager
     before = {
         "department": employee.department.name,

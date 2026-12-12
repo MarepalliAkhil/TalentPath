@@ -3,10 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo@Pass2026';
 const LOGINS = [
-  { email: 'candidate@demo.example', dashboard: '/candidate', heading: 'My applications' },
+  { email: 'candidate@demo.example', dashboard: '/candidate', heading: 'My dashboard' },
   { email: 'recruiter@demo.example', dashboard: '/recruiter', heading: 'Hiring overview' },
-  { email: 'manager@demo.example', dashboard: '/manager', heading: 'Your hiring' },
-  { email: 'employee@demo.example', dashboard: '/employee', heading: /^Hello/ },
+  { email: 'manager@demo.example', dashboard: '/manager', heading: 'Team overview' },
+  { email: 'employee@demo.example', dashboard: '/employee', heading: 'My workday' },
   { email: 'hr@demo.example', dashboard: '/hr', heading: 'HR overview' },
   { email: 'admin@demo.example', dashboard: '/admin', heading: 'Organisation overview' },
 ];

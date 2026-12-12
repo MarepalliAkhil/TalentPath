@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -417,11 +418,20 @@ class NotificationPrefsView(PolicyAPIView):
 
 
 def admin_user_dict(user: User) -> dict:
+    from hr.people import STATUS_LABELS, account_status, reporting_line
+
     emp = getattr(user, "employee", None) if hasattr(user, "employee") else None
+    status_key = account_status(user)
     return {
         **user_dict(user),
         "created_at": user.created_at.isoformat(),
         "employee": people.employee_dict(emp),
+        # D-165: the People page's status and reporting columns.
+        "status": status_key,
+        "status_label": STATUS_LABELS[status_key],
+        "reporting": reporting_line(emp),
+        # Managers never have a reporting manager; admin can assign one to anyone else with a record.
+        "can_have_manager": emp is not None and user.role not in (Role.MANAGER, Role.CANDIDATE),
     }
 
 
@@ -432,7 +442,11 @@ class UserListCreateView(PolicyAPIView):
 
     def get(self, request):
         qs = User.objects.select_related(
-            "employee__manager__user", "employee__company", "employee__department", "employee__location"
+            "employee__manager__user",
+            "employee__company",
+            "employee__department",
+            "employee__location",
+            "employee__hr_contact",
         ).order_by("role", "full_name")
         role = request.query_params.get("role")
         if role:
@@ -445,6 +459,22 @@ class UserListCreateView(PolicyAPIView):
             qs = qs.filter(Q(full_name__icontains=q) | Q(email__icontains=q))
         if request.query_params.get("has_employee") == "1":
             qs = qs.filter(employee__isnull=False)
+        # D-165 filters: account status, department, and people in the employee role with no manager.
+        status_filter = request.query_params.get("status")
+        if status_filter == "deactivated":
+            qs = qs.filter(is_active=False)
+        elif status_filter == "invite_pending":
+            qs = qs.filter(is_active=True).filter(Q(password="") | Q(password__startswith="!"))
+        elif status_filter == "active":
+            qs = qs.filter(is_active=True).exclude(password="").exclude(password__startswith="!")
+        department = request.query_params.get("department")
+        if department:
+            try:
+                qs = qs.filter(employee__department_id=uuid.UUID(department))
+            except ValueError:
+                qs = qs.none()
+        if request.query_params.get("unassigned") == "1":
+            qs = qs.filter(employee__manager__isnull=True, role=Role.EMPLOYEE, is_active=True)
         # Up to 200 per page, so the reporting-manager picker can list everyone in one call.
         return paginate(self, request, qs, admin_user_dict, max_page_size=200)
 

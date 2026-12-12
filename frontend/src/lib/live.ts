@@ -63,5 +63,7 @@ export function useLiveInvalidation(enabled: boolean): void {
     } else {
       void client.invalidateQueries({ queryKey: ['notifications'] });
     }
+    // D-164: any live event can change a dashboard's numbers or its Needs you list.
+    void client.invalidateQueries({ queryKey: ['dashboard-home'] });
   }, enabled);
 }

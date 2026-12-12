@@ -10,6 +10,7 @@ export function ConfirmDialog({
   busy,
   error,
   danger,
+  okDisabled,
   onConfirm,
   onCancel,
 }: {
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   busy?: boolean;
   error?: string;
   danger?: boolean;
+  /** OK stays disabled until the form inside is complete (a reason, a date). */
+  okDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -28,7 +31,12 @@ export function ConfirmDialog({
         {children && <div className="text-sm text-ink-soft">{children}</div>}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy} data-autofocus>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            onClick={onConfirm}
+            disabled={busy || okDisabled}
+            data-autofocus={okDisabled ? undefined : true}
+          >
             {busy ? 'Working…' : okLabel}
           </Button>
           <Button variant="ghost" onClick={onCancel} disabled={busy}>

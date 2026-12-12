@@ -134,6 +134,36 @@ def test_without_a_template_the_job_cannot_send(client_for, application):
     assert response.status_code == 400 and "template" in str(response.data)
 
 
+def test_the_template_can_be_picked_in_the_send_window(client_for, application):
+    """No template on the job: the recruiter picks one in the Send assignment window; it becomes the job's."""
+    move_application(application, "shortlisted", application.job.created_by, silent=True)
+    template = AssignmentTemplate.objects.get(slug="sql-data")
+    response = send(client_for("recruiter"), application, template_id=str(template.id))
+    assert response.status_code == 201, response.data
+    config = JobAssignment.objects.get(job=application.job)
+    assert config.template == template and config.pass_percent == 60
+    assert config.duration_minutes == template.duration_minutes
+    attempt = AssignmentAttempt.objects.get(application=application)
+    assert attempt.template == template
+
+
+def test_a_bad_or_unknown_template_in_the_send_window_changes_nothing(client_for, application):
+    move_application(application, "shortlisted", application.job.created_by, silent=True)
+    for bad in ("not-a-uuid", "00000000-0000-0000-0000-000000000000"):
+        response = send(client_for("recruiter"), application, template_id=bad)
+        assert response.status_code == 400 and "template_id" in response.data
+    assert not JobAssignment.objects.filter(job=application.job).exists()
+    assert not AssignmentAttempt.objects.filter(application=application).exists()
+
+
+def test_a_bad_window_does_not_change_the_jobs_template(client_for, shortlisted):
+    other = AssignmentTemplate.objects.exclude(slug="sql-data").filter(active=True).first()
+    yesterday = (timezone.now() - timedelta(days=1)).date().isoformat()
+    response = send(client_for("recruiter"), shortlisted, template_id=str(other.id), date=yesterday)
+    assert response.status_code == 400
+    assert JobAssignment.objects.get(job=shortlisted.job).template.slug == "sql-data"
+
+
 # ---------------------------------------------------------------- the link
 def test_link_opens_only_inside_the_window(client_for, shortlisted):
     send(client_for("recruiter"), shortlisted)

@@ -1,5 +1,6 @@
 """Person lifecycle endpoints (Prompt 8): exit, hiring record, HR grants to the recruiter-only part."""
 
+import uuid
 from datetime import date
 
 from django.shortcuts import get_object_or_404
@@ -101,3 +102,123 @@ class AdminReportsView(PolicyAPIView):
         result = admin_reports.run(str(request.data.get("report") or ""), request.data.get("params") or {})
         audit(request, "admin.report_run", actor=request.user, report=result["report"], rows=result["count"])
         return Response(result)
+
+
+# ---------------------------------------------------------------- D-165: reporting managers and pickers
+class PeoplePickerView(PolicyAPIView):
+    """GET /api/people/picker?role=manager&department=<id>&q=: users for a dropdown. Active people are
+    selectable; invites not accepted yet come back with selectable=false; deactivated people never."""
+
+    policy_action = "people.picker"
+
+    def get(self, request):
+        from hr.people import picker
+
+        p = request.query_params
+        return Response(
+            {"results": picker(p.get("role", ""), department=p.get("department") or None, q=p.get("q", ""))}
+        )
+
+
+class AssignManagerView(PolicyAPIView):
+    """POST /api/people/reporting-manager {users: [user ids], manager: user id or null, confirm: true}.
+    Admin only: assign, change or (with null) remove the reporting manager of one or many people."""
+
+    policy_action = "people.assign_manager"
+
+    def post(self, request):
+        from rest_framework.exceptions import ValidationError
+
+        from hr.models import Employee
+        from hr.people import assign_reporting_manager, reporting_line
+
+        require_confirm(request)
+        data = request.data if isinstance(request.data, dict) else {}
+        ids = data.get("users")
+        if not isinstance(ids, list) or not ids:
+            raise ValidationError({"users": "Choose at least one person."})
+        try:
+            ids = [str(uuid.UUID(str(i))) for i in ids]
+        except ValueError:
+            raise ValidationError({"users": "Unknown person."}) from None
+        employees = list(
+            Employee.objects.select_related("user", "department", "location").filter(user_id__in=ids)
+        )
+        if len(employees) != len(set(ids)):
+            raise ValidationError(
+                {"users": "Everyone needs an employee record first (add their department)."}
+            )
+        manager = None
+        if data.get("manager"):
+            manager = User.objects.filter(pk=_uuid_or_none(data["manager"])).first()
+            if manager is None:
+                raise ValidationError({"manager": "Unknown manager."})
+        changed = assign_reporting_manager(request, employees, manager)
+        fresh = Employee.objects.select_related("user", "manager__user", "hr_contact").filter(
+            pk__in=[e.pk for e in employees]
+        )
+        return Response(
+            {
+                "changed": len(changed),
+                "results": [{"user": str(e.user_id), "reporting": reporting_line(e)} for e in fresh],
+            }
+        )
+
+
+class PeopleSettingsView(PolicyAPIView):
+    """GET/PUT /api/people/settings: the default HR contact (admin)."""
+
+    policy_actions = {"GET": "people.settings", "PUT": "people.settings"}
+
+    def _dict(self, row):
+        person = row.default_hr_contact
+        return {
+            "default_hr_contact": {"id": str(person.id), "name": person.full_name} if person else None,
+            "unassigned_employees": _unassigned_count(),
+        }
+
+    def get(self, request):
+        from hr.people import settings_row
+
+        return Response(self._dict(settings_row()))
+
+    def put(self, request):
+        from rest_framework.exceptions import ValidationError
+
+        from hr.people import set_default_hr_contact
+
+        data = request.data if isinstance(request.data, dict) else {}
+        person = None
+        if data.get("default_hr_contact"):
+            person = User.objects.filter(pk=_uuid_or_none(data["default_hr_contact"])).first()
+            if person is None:
+                raise ValidationError({"default_hr_contact": "Unknown person."})
+        return Response(self._dict(set_default_hr_contact(request, person)))
+
+
+class ResendInviteView(PolicyAPIView):
+    """POST /api/people/<id>/resend-invite {confirm: true}: a fresh set-password link for a pending invite
+    (the link in an invite expires after STAFF_INVITE_MINUTES). Admin only, audited."""
+
+    policy_action = "people.resend_invite"
+
+    def post(self, request, pk):
+        from .people import resend_invite
+
+        person = get_object_or_404(User, pk=pk)
+        require_confirm(request)
+        resend_invite(request, person)
+        return Response({"detail": f"A new invite was sent to {person.email}."})
+
+
+def _uuid_or_none(value):
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+def _unassigned_count() -> int:
+    from hr.people import unassigned_employees
+
+    return unassigned_employees().count()

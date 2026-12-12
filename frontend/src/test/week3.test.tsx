@@ -190,7 +190,8 @@ describe('HIRA login briefing', () => {
     renderApp('/recruiter', 'recruiter');
     await screen.findByRole('heading', { level: 1, name: 'Hiring overview' });
     expect(screen.queryByRole('dialog', { name: 'HIRA briefing' })).not.toBeInTheDocument();
-    expect(calls(fetchMock, 'GET', '/api/hira/briefing')).toHaveLength(1);
+    // The dashboard's compact briefing card (D-164) reads the same counts again; it never marks them seen.
+    expect(calls(fetchMock, 'POST', '/api/hira/briefing')).toHaveLength(1);
   });
 
   it('reads counts aloud, never names, and can be muted', async () => {

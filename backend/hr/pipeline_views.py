@@ -194,7 +194,41 @@ class CompleteOnboardingView(PolicyAPIView):
         application = get_object_or_404(Application.objects.select_related("job", "candidate"), pk=pk)
         require_confirm(request)
         employee = documents.complete_onboarding(
-            application, request.user, manager_id=request.data.get("manager_id") or None, request=request
+            application, request.user, manager_id=_manager_choice(request.data), request=request
+        )
+        employee = Employee.objects.select_related(
+            "user", "department", "location", "manager__user", "buddy__user"
+        ).get(pk=employee.pk)
+        return Response(onboarding_dict(employee, request.user), status=201)
+
+
+class FastTrackOnboardingView(PolicyAPIView):
+    """Demo fast track (D-168): Selected, HR round or Offer → Onboarding with one button, confirmed."""
+
+    policy_action = "hr.fast_track"
+
+    def post(self, request, pk):
+        from . import fast_track
+
+        application = get_object_or_404(Application.objects.select_related("job", "candidate"), pk=pk)
+        require_confirm(request)
+        fast_track.to_onboarding(application, request.user, request=request)
+        return Response({"status": application.status})
+
+
+class FastTrackCompleteView(PolicyAPIView):
+    """Demo fast track (D-168): Onboarding → Employee with one button, open documents due after joining."""
+
+    policy_action = "hr.fast_track"
+
+    def post(self, request, pk):
+        from . import fast_track
+        from .models import Employee
+
+        application = get_object_or_404(Application.objects.select_related("job", "candidate"), pk=pk)
+        require_confirm(request)
+        employee = fast_track.complete_now(
+            application, request.user, manager_id=_manager_choice(request.data), request=request
         )
         employee = Employee.objects.select_related(
             "user", "department", "location", "manager__user", "buddy__user"
@@ -303,3 +337,12 @@ class DocumentFileView(PolicyAPIView):
         response["Cache-Control"] = "no-store"
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+def _manager_choice(data) -> str | None:
+    """Complete onboarding's reporting manager (D-165): a user id, "none" (or null) to skip, or absent for
+    the suggestion from the offer or the job."""
+    if not isinstance(data, dict) or "manager_id" not in data:
+        return None
+    value = data.get("manager_id")
+    return "none" if value in (None, "", "none") else str(value)

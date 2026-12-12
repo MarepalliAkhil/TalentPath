@@ -102,6 +102,8 @@ export interface DemoConfig {
   /** `ready: false` until seed_demo has created that account. */
   accounts: { role: string; label: string; ready?: boolean }[];
   upload_limit_bytes: number | null;
+  /** Demo fast track (DEMO_FAST_TRACK): moves on without the assignment or interview feedback. */
+  fast_track?: boolean;
 }
 
 /** Whether the "Try as" buttons should show. */

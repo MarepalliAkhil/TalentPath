@@ -39,7 +39,7 @@ describe('shared sidebar layout', () => {
 
   it('redirects a role away from another role’s area', async () => {
     renderApp('/admin', 'candidate');
-    expect(await screen.findByRole('heading', { level: 1, name: 'My applications' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My dashboard' })).toBeInTheDocument();
   });
 
   it('sends anonymous visitors to sign in', async () => {
@@ -62,7 +62,7 @@ describe('mobile at 390 px', () => {
 
   it('hides the sidebar behind a menu button and opens it as a dialog', async () => {
     renderApp('/candidate', 'candidate');
-    await screen.findByRole('heading', { level: 1, name: 'My applications' });
+    await screen.findByRole('heading', { level: 1, name: 'My dashboard' });
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     const toggle = screen.getByRole('button', { name: 'Open menu' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

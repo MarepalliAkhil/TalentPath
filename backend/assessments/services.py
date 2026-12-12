@@ -13,6 +13,7 @@ choices, otherwise 0. Short and code answers: marks in proportion to the expecte
 import hashlib
 import json
 import secrets
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -211,6 +212,28 @@ def _window(payload: dict, now: datetime, minutes: int) -> tuple[datetime, datet
     return start, end
 
 
+def _chosen_template(payload: dict, config, job, actor):
+    """A template picked in the Send assignment window, when it differs from the job's. Only HR or the job's
+    recruiter may change a job's template (the same rule as the job's Assignment page)."""
+    raw = payload.get("template_id")
+    if not raw:
+        return None
+    try:
+        template_id = uuid.UUID(str(raw))
+    except ValueError:
+        raise ValidationError({"template_id": "Choose one of the assignment templates."}) from None
+    if config is not None and config.template_id == template_id:
+        return None
+    template = AssignmentTemplate.objects.filter(pk=template_id, active=True).first()
+    if template is None:
+        raise ValidationError({"template_id": "Choose one of the assignment templates."})
+    if actor.role != "hr" and job.created_by_id != actor.id:
+        raise ValidationError(
+            {"template_id": "Only HR or the job's recruiter can change this job's assignment template."}
+        )
+    return template
+
+
 def send(application, actor, payload: dict, *, request=None, now=None, silent=False) -> AssignmentAttempt:
     """One button: Shortlisted → Assignment, and the email with the window and the link."""
     from applications.services import move_application
@@ -221,12 +244,22 @@ def send(application, actor, payload: dict, *, request=None, now=None, silent=Fa
     if application.status != S.SHORTLISTED:
         raise ValidationError({"status": "Send the assignment to a shortlisted candidate."})
     config = JobAssignment.objects.select_related("template").filter(job=application.job).first()
-    if config is None:
-        raise ValidationError({"assignment": "Choose an assignment template for this job first."})
+    chosen = _chosen_template(payload, config, application.job, actor)
+    if config is None and chosen is None:
+        raise ValidationError({"template_id": "Choose an assignment template for this job first."})
     if AssignmentAttempt.objects.filter(application=application).exists():
         raise ValidationError({"assignment": "This candidate already has an assignment. One attempt only."})
-    start, end = _window(payload, now, config.duration_minutes)
+    minutes = chosen.duration_minutes if chosen is not None else config.duration_minutes
+    start, end = _window(payload, now, minutes)
     with transaction.atomic():
+        if chosen is not None:
+            # Picked in the Send assignment window: it becomes the job's template (audited), pass mark kept.
+            config = save_config(
+                application.job,
+                actor,
+                {"template_id": str(chosen.id), "pass_percent": config.pass_percent if config else 60},
+                request=request,
+            )
         attempt = AssignmentAttempt.objects.create(
             application=application,
             template=config.template,

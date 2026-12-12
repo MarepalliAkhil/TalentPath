@@ -64,6 +64,62 @@ if the safety net stopped it.
 | HIRA and AI | HIRA activity log, interview scheduling history, basic-mode assistant turns (hash only) | |
 | Notifications and email | Bell notifications and simulated emails in the outbox (never sent: `.example`) | |
 | Analytics | Computed from all of the above | |
+| Employees without a reporting manager | 2+ | Sameer Khan, Anjali Desai and Varun Mehra (`sameer.khan@`, `anjali.desai@`, `varun.mehra@`) report to HR: their HR contact is `hr@` (D-165). An admin's later choice is never undone by a re-seed |
+
+## Each role starts from its dashboard (D-164)
+
+Sign in (or use a Try as button) and you land on your dashboard; `/dashboard` and **Dashboard** in the menu take you back, and the TalentPath logo opens the home page (which shows a Dashboard button while you are signed in). Each one
+shows HIRA's briefing card (Play reads it aloud, Dismiss hides it for today), key numbers with the change versus
+last week, **Needs you** with one-click actions (each asks "Are you sure?"), charts with a Table view, quick
+actions and recent activity. Things to try with the seeded data:
+
+| Account | Dashboard | Try |
+| --- | --- | --- |
+| `candidate@` | My dashboard | The "Your next step" card (assignment, interview slot, HR round, offer or documents), the stage timeline on each application, profile completeness, jobs you're closest to |
+| `recruiter@` | Hiring overview | Shortlist or Reject (with a reason) a new applicant; Let HIRA offer slots for a technical interview; Send to HR; today's interviews; My jobs with Board, Candidates and the JD writer |
+| `manager@` | Team overview | Approve or reject leave (clash warnings shown) and attendance corrections; team presence with first login times; this week's calendar with clashes; workload signals |
+| `employee@` | My workday | Check in or out with the big button; leave balance and Apply leave; holidays; latest payslip and "Why this amount?"; onboarding checklist (`joiner@` after Complete onboarding) |
+| `hr@` | HR overview | Let HIRA offer HR round slots; approve an offer; approve, ask to re-upload or allow a document after joining; Complete onboarding for `joiner@`'s application; escalated leave; upcoming joiners |
+| `admin@` | Organisation overview | Finalise and lock an HR-approved payroll run; AI spending against the cap; users by role; Reset demo data (type RESET); "N employees have no reporting manager" with an inline Assign |
+
+### Reporting managers (D-165)
+
+1. As `admin@`, open **People** (`/admin/staff`). The Reporting manager column shows "Unassigned, reports to HR: <name>" for
+   Sameer Khan, Anjali Desai and Varun Mehra; managers show "Managers report to nobody". Choose **Unassigned** in the
+   Reporting manager filter (or follow the dashboard link) to see only them.
+2. Choose **Assign** on a row (or tick several rows and choose **Assign reporting manager**), pick a manager (same department
+   first; pending invites are greyed out "Invite pending") and confirm with **OK**. The employee, the new manager and the
+   previous manager get an email (simulated, in the email log) and a notification.
+3. **Change** and **Remove** work the same way. Removing sends the person's next leave and corrections to their HR contact.
+4. **Default HR contact** (top of the People page) is used for anyone without a manager whose own HR contact is missing.
+5. Sign in as `sameer.khan@` (the shared demo password) and apply leave: it waits for `hr@`, not a manager.
+6. As `hr@`, Complete onboarding for `joiner@`: the suggested manager is already chosen; pick "No reporting manager" to skip.
+
+## Test every role with your own accounts
+
+Use real addresses you can read (Gmail `you+hr@gmail.com`, `you+recruiter@gmail.com` and so on all arrive in
+one inbox). Use a separate browser profile or private window per role, because one browser keeps one sign-in.
+
+1. **Admin.** Create your own admin once: `python manage.py bootstrap_admin --email <your address>` (it asks for the password, hidden).
+2. **Staff.** As admin, open **People** and use **Add a staff member** for an HR, a recruiter and a manager
+   address (tick "Also create their employee record" and choose a department for the manager). Do not register
+   these addresses as candidates first: a candidate account never turns into a staff account.
+3. **Accept the invites within an hour.** Open each email and set a password. The link expires after
+   `STAFF_INVITE_MINUTES` (60 by default); if it has, choose **Resend invite** on that row. Until a password
+   is set the person shows greyed out "Invite pending" in every dropdown.
+4. **Check.** `python manage.py people_report` lists each real account with its role, status and the
+   dropdowns it can be chosen in (no passwords or links are printed).
+5. **Job.** As HR, **Post a job**: you are the HR contact by default; choose your recruiter, your manager as
+   hiring manager and in the interview panel. Save the draft and publish it from the job list.
+6. **Candidate.** Register on the career site with another address of yours and apply.
+7. **Pipeline.** As the recruiter: shortlist, send the assignment, schedule the technical round (your manager
+   interviews), send to HR. As HR: HR round, offer (approved by the hiring manager, then HR). As the candidate: accept,
+   upload the joining documents. As HR: approve them and **Complete onboarding**, choosing your manager.
+8. **Employee.** Sign in with the candidate address again: it now opens the employee dashboard (leave,
+   attendance, payslips). Leave goes to your manager; remove the manager on People and it goes to HR.
+
+There is no limit on how many files anyone uploads (D-169). With `DEMO_MODE=true` only the six shared demo
+accounts keep a 1 MB size cap per file; your own accounts have the normal limits (5 MB for documents).
 
 ## Logins
 
@@ -81,6 +137,7 @@ signed out first and land on the demo role's dashboard, where HIRA's first-login
 | --- | --- |
 | `DEMO_MODE=true` | Demo restrictions on (no password change, no staff invites or edits, no bulk moves or deletes, uploads limited, emails to demo addresses never leave the outbox). Needed for the buttons. |
 | `DEMO_LOGIN_ENABLED=true` | Shows the buttons (defaults to `DEMO_MODE`). `false` hides them and the endpoint answers 404. |
+| `DEMO_FAST_TRACK=true` | Demo fast track (defaults to `DEMO_MODE`): the job's recruiter can **Skip to Technical interview (demo)** from Shortlisted (no assignment sent) and use **Move to Technical interview** and **Selected, send to HR** without a finished assignment or interview feedback. Still one step at a time, the right person, "Are you sure?", and each skip in the audit log (`applications.fast_track`). For HR (D-168): **Move to Onboarding (demo)** on the candidate's HR page (from Selected, HR round or Offer: the HR round is recorded as passed, an offer with the job's terms is created, approved, sent with its letter and accepted, and the joining documents are listed) and **Complete onboarding now (demo)** (documents not approved yet become due after joining; the employee record, the manager you choose and you as HR contact are set by the real Complete onboarding). Every skipped step is in the audit log (`hr.fast_track`). `false` restores the full checks. |
 | `THROTTLE_DEMO_LOGIN` | Sign-ins per visitor IP per hour (default 30). |
 
 - Only those six addresses can be reached; a real account, yours included, can never be signed in to this way.

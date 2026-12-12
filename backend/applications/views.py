@@ -1,6 +1,7 @@
 import json
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -401,6 +402,8 @@ class ApplicationStatusView(PolicyAPIView):
     def post(self, request, pk):
         app = _staff_app(request, pk)
         target = str(request.data.get("status", ""))
+        if request.data.get("fast_track") is True:
+            return self._fast_track(request, app, target)
         if target in VIA_ACTION:
             return Response({"status": f"Use {VIA_ACTION[target]} for this step."}, status=400)
         authorize(request.user, app, target)
@@ -413,6 +416,41 @@ class ApplicationStatusView(PolicyAPIView):
             note=str(request.data.get("note", "") or ""),
             request=request,
         )
+        return Response(staff_application_dict(app, request.user))
+
+    def _fast_track(self, request, app, target):
+        """Demo fast track: Technical interview (from Shortlisted, through Assignment without sending one) or
+        Selected, without a finished assignment or interview feedback. Same order, same people, confirmed,
+        and every skipped formality is in the audit log."""
+        from core.demo import fast_track
+
+        from .pipeline import FAST_TRACK_TARGETS, unmet_precondition
+
+        if not fast_track():
+            return Response({"status": "The demo fast track is off (DEMO_FAST_TRACK)."}, status=400)
+        if target not in FAST_TRACK_TARGETS:
+            return Response(
+                {"status": "The fast track goes to Technical interview or Selected only."}, status=400
+            )
+        steps = (
+            [S.ASSIGNMENT, S.TECHNICAL] if app.status == S.SHORTLISTED and target == S.TECHNICAL else [target]
+        )
+        authorize(request.user, app, steps[0])
+        require_confirm(request)
+        with transaction.atomic():
+            for i, step in enumerate(steps):
+                authorize(request.user, app, step)
+                skipped = unmet_precondition(app, step) if step != S.ASSIGNMENT else "Send assignment"
+                move_application(
+                    app, step, request.user, checks=False, request=request, silent=i < len(steps) - 1
+                )
+                audit(
+                    request,
+                    "applications.fast_track",
+                    target=app,
+                    new=str(step),
+                    skipped=skipped or "nothing",
+                )
         return Response(staff_application_dict(app, request.user))
 
 

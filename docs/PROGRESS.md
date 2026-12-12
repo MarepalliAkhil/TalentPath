@@ -387,6 +387,56 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | About me from `shared/about-me.json` | ✅ | Profile card (photo slot with initials), rows, skills, projects, certifications, "What I'm looking for" |
 | Tests | ✅ | Backend `test_demo_login.py` (19), `test_demo_mode`, `test_policy`, `test_auth`, `test_seed_demo` passed on PostgreSQL; full Vitest suite 246 passed; axe clean on /for-recruiters at 390, 1280, 1920 px light and dark. Not run: full pytest, Playwright, Lighthouse |
 
+### Department cards, strip images, About me projects, footer brand
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Strips open filtered jobs | ✅ | `/jobs?department=<slug>` filters the list, scrolls to the results, shows a clearable "Department: X" chip, friendly empty state; Back and Forward work (D-163). The API already had the `department` filter |
+| Apply buttons on job cards | ✅ | Apply and Apply with HIRA on each card of the jobs page |
+| Strip images and labels | ✅ | Ten departments, ten photos in `src/lib/departments.ts`; gradient and icon when there is no photo; collapsed strips show the full name bottom to top. Run `npm run images` to size the four new photos |
+| About me projects | ✅ | TalentPath and Alankar only, Visit site and View code buttons, whole card clickable, empty site link hides the button |
+| Footer brand | ✅ | "TalentPath careers" |
+| Tests | ✅ | `departments.test.tsx` (11); full Vitest suite 257 passed; tsc and eslint clean. Not run: Playwright, Lighthouse, backend tests (no backend change) |
+
+### Role dashboards as each role's home (D-164)
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Landing | ✅ | Every role lands on its dashboard after sign-in, registration, demo sign-in and session restore; `/dashboard`; safe `next` (allowed pages only, no open redirect) |
+| `GET /api/dashboard/home` | ✅ | Read only, scoped like the full pages; 18 backend tests plus the policy matrix (allowed and denied for every role) |
+| Shared layout | ✅ | Briefing card, KPI tiles with change versus last week, Needs you with confirmation and rollback, charts with tables, quick actions, recent activity, live refresh |
+| Candidate, recruiter, HR, manager, employee, admin | ✅ | See DEMO_GUIDE "Each role starts from its dashboard" |
+| Fixes after your Playwright run | ✅ | Leave approve or reject by a delegated approver saved the decision, then answered 500 (pre-existing; the dashboard showed it as failed): fixed, with `test_leave_delegated_decision.py`. Department strip links no longer use an `aria-label` that differed from their visible words (axe `label-content-name-mismatch` on `/` and `/jobs`). The e2e action test follows each item by its id, since one person can have two items |
+| Not available as inline actions | ⚠️ | Admin acknowledging payroll flags (HR decides them), retrying failed emails (no endpoint), deactivation requests (no such queue): shown as links or not at all |
+| Tests | ✅ | Vitest 289 passed (new `dashboards.test.tsx`, `redirect.test.ts`); tsc and eslint clean; axe clean in Chromium at 5 widths, light and dark, for all six dashboards (mocked API). Not run: Playwright (`dashboards.spec.ts`, screenshots), Lighthouse, full pytest, seed_demo on your database |
+
+### Optional reporting manager, role-based people pickers (D-165)
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Manager optional | ✅ | Removed from the admin create and invite forms; managers never have one; Complete onboarding may skip it (suggestion prefilled) |
+| Effective approver | ✅ | Manager, else HR contact, else any HR: leave, regularisation, escalation, team calendars, attendance, payroll (HR prepares the no-manager run, cannot approve their own) |
+| Admin assigns | ✅ | People page columns, status, filters including Unassigned, Assign / Change / Remove, bulk assign, default HR contact; dashboard "Needs you" item with inline Assign; audit, emails and notifications to all three people |
+| People pickers | ✅ | One component for recruiters, HR, managers and interviewers; pending invites greyed out, deactivated hidden, refreshes on focus and every 30 s. Job form: Recruiter, HR contact, Hiring manager, Interview panel |
+| Migration | ✅ | `hr/0008_reporting_people`, `jobs/0006_reporting_people`; existing managers kept (except on manager-role people, cleared and audited); HR contacts from the onboarding audit log |
+| Demo data | ✅ | Sameer Khan, Anjali Desai and Varun Mehra have no manager (HR contact `hr@`) |
+| Your own accounts | ✅ | Resend invite on pending rows; HR posting a job is its HR contact by default; pickers say why someone is greyed out; `people_report` command; DEMO_GUIDE "Test every role with your own accounts" |
+| Tests | ✅ | Backend `test_reporting_managers.py` (38) plus updated `test_roles_admin.py` and the policy matrix; Vitest 298 passed (new `reporting.test.tsx`, Complete onboarding skip test). Not run: Playwright, migrate and seed_demo on your database, axe in a real browser for the new screens |
+
+### Fixes from your manual run
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| HIRA apply: "Date of birth: wrong format" on Submit | ✅ | A locked date of birth comes from the profile; an empty one is "not given". `tests/test_apply_dob_locked.py` |
+| Send assignment: template dropdown | ✅ | Pick or change the job's template in the same window (HR or the job's recruiter), with a link to its questions; `tests/test_assignments.py`, `sendAssignment.test.tsx` |
+| Dialogs too transparent | ✅ | Every dialog is now 96 % opaque (95 % dark) and blurred, also when opened over another panel |
+| Demo fast track | ✅ | `DEMO_FAST_TRACK` (defaults to `DEMO_MODE`): skip the assignment and the technical feedback, confirmed and audited; `tests/test_fast_track.py`, `fastTrack.test.tsx` |
+| HR fast track, interviewer lists, dialogs on top | ✅ | Move to Onboarding (demo), Complete onboarding now (demo) (D-168); real HR and managers in Schedule by hand and HR round pools (D-167); dialogs rendered above every card. `tests/test_fast_track_hr.py`, `tests/test_pools_follow_staff.py`, `prompt2.test.tsx` |
+| Upload limits | ✅ | No count limit for anyone; 1 MB cap only on the shared demo accounts in demo mode (D-169). `tests/test_demo_mode.py` |
+| Session ended on the server | ✅ | After Complete onboarding (role change signs the person out everywhere), deactivation or an expired refresh token, the app signs out and the sign-in page says why, instead of every page showing "Authentication credentials were not provided". `sessionExpired.test.tsx` |
+| Logo opens the home page | ✅ | In every role's portal the TalentPath logo goes to the home page (hero); its header has a Dashboard button back. `prompt4.test.tsx` |
+| Performance (D-170) | ✅ | Pages load on demand (first load 459 → 193 KB compressed), blur only on the sidebar and dialogs, looping animations pause off-screen. Measured: backend endpoints with the full demo data take 1 to 125 ms. Animations, hero images and image motion unchanged. `offscreenMotion.test.tsx` |
+
 ### Not started (estimates, not begun on purpose)
 
 | Item | Estimate |
