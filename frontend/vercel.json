@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/:path(api/.*|sitemap\\.xml|robots\\.txt)",
-      "destination": "https://REPLACE-WITH-RENDER-SERVICE.onrender.com/:path"
+      "destination": "https://talentpath-3vnw.onrender.com/:path"
     },
     { "source": "/", "destination": "/index.html" },
     {
