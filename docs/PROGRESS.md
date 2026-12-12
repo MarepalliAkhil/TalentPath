@@ -436,6 +436,7 @@ Deployment groundwork already in place: `/api/ping` with zero queries, `POST /ap
 | Session ended on the server | ✅ | After Complete onboarding (role change signs the person out everywhere), deactivation or an expired refresh token, the app signs out and the sign-in page says why, instead of every page showing "Authentication credentials were not provided". `sessionExpired.test.tsx` |
 | Logo opens the home page | ✅ | In every role's portal the TalentPath logo goes to the home page (hero); its header has a Dashboard button back. `prompt4.test.tsx` |
 | Performance (D-170) | ✅ | Pages load on demand (first load 459 → 193 KB compressed), blur only on the sidebar and dialogs, looping animations pause off-screen. Measured: backend endpoints with the full demo data take 1 to 125 ms. Animations, hero images and image motion unchanged. `offscreenMotion.test.tsx` |
+| Phone navigation (D-171) | ✅ | One-line floating bar with a menu toggle below 768 px on every page; For recruiters section bar under it with a section list; HIRA button never covers content. Checked at 320, 360, 390, 430 and 768 px, light and dark, axe clean. `mobileMenu.test.tsx`, `e2e/mobileNav.spec.ts` |
 
 ### Not started (estimates, not begun on purpose)
 

@@ -70,8 +70,10 @@ describe('mobile at 390 px', () => {
     const dialog = screen.getByRole('dialog', { name: 'Main menu' });
     expect(within(dialog).getByRole('link', { name: /Browse jobs/ })).toBeInTheDocument();
     expect(await axeViolations()).toEqual([]);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close menu' }));
+    // D-171: the toggle in the bar turns into the X that closes the menu.
+    await userEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus();
   });
 
   it('public pages are axe clean at 390 px', async () => {

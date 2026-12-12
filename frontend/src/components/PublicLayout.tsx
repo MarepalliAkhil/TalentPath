@@ -9,6 +9,8 @@ import { useBackground } from './Backdrop';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
 import { Reveal } from './motion';
+import { useMobileMenu } from '@/lib/mobileMenu';
+import { MenuPanel, MenuToggle, PhoneMenuLinks } from './MobileMenu';
 import { ShortlistTray } from './Shortlist';
 import { StoryModal } from './StoryModal';
 import { VisitorTour } from './VisitorTour';
@@ -25,18 +27,31 @@ export function PublicLayout() {
   // The call to action is for job seekers; /for-recruiters ends with its own Contact section.
   const cta = !auth && !pathname.startsWith('/for-recruiters');
   const visitorOrCandidate = !user || user.role === 'candidate';
+  const menu = useMobileMenu();
   return (
-    <div className="aurora flex min-h-dvh flex-col">
+    <div className="aurora launcher-room flex min-h-dvh flex-col">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
       <div className="nav-veil" aria-hidden="true" data-testid="nav-veil" />
-      <header className="glass-panel sticky top-3 z-20 mx-3 mt-3">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
-          <Link to="/" className="rounded-lg" aria-label={`${brand.name} home`}>
+      {/* Phones (below 768 px): one 56 px line, the logo and a menu toggle. From 768 px: the links as before. */}
+      <header className={`site-bar glass-panel sticky top-3 mx-3 mt-3 ${menu.open ? 'z-[41]' : 'z-20'}`} data-testid="site-bar">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-x-3 max-md:h-[var(--nav-h)] max-md:gap-x-2 max-md:px-3 md:flex-wrap md:gap-y-1 md:px-6 md:py-2">
+          <Link to="/" className="shrink-0 rounded-lg" aria-label={`${brand.name} home`}>
             <BrandMark />
           </Link>
-          <nav aria-label="Site" className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
+            {!user && (
+              <Link
+                to="/login"
+                className="flex min-h-11 items-center whitespace-nowrap rounded-xl px-2 text-sm font-semibold text-ink-soft hover:text-ink"
+              >
+                Sign in
+              </Link>
+            )}
+            <MenuToggle open={menu.open} onToggle={() => menu.setOpen((v) => !v)} toggleRef={menu.toggleRef} />
+          </div>
+          <nav aria-label="Site" className="ml-auto hidden flex-wrap items-center justify-end gap-1 sm:gap-2 md:flex">
             <NavLink
               to="/jobs"
               data-tour="site-jobs"
@@ -72,6 +87,9 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
+      <MenuPanel open={menu.open} label="Menu" panelRef={menu.panelRef} onClose={menu.close}>
+        <PhoneMenuLinks onNavigate={() => menu.close(false)} />
+      </MenuPanel>
       {/* The home page draws its own full-bleed hero (under the floating header), so it gets no frame. */}
       <main
         id="main"

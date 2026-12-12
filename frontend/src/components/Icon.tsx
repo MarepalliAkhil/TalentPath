@@ -24,6 +24,7 @@ const PATHS: Record<
   | 'download'
   | 'chevronLeft'
   | 'chevronRight'
+  | 'chevronDown'
   | 'plus'
   | 'pause'
   | 'code'
@@ -32,6 +33,7 @@ const PATHS: Record<
 > = {
   chevronLeft: 'm15 6-6 6 6 6',
   chevronRight: 'm9 6 6 6-6 6',
+  chevronDown: 'm6 9 6 6 6-6',
   plus: 'M12 5v14M5 12h14',
   pause: 'M8 5v14m8-14v14',
   code: 'm8 8-4 4 4 4m8-8 4 4-4 4m-6 3 4-14',

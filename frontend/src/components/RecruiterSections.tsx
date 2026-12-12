@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import type { PageSection } from '@/lib/sectionSpy';
 import { useStill } from '@/lib/appearance';
 import { assistant } from '@/lib/brand';
+import { useOverlay } from '@/lib/overlay';
+import { Icon } from './Icon';
 
 /**
  * UI Part 3: building blocks of the For recruiters page: the section shell (alternating text and
@@ -40,7 +42,10 @@ export function SectionMenu({
   );
 }
 
-/** Phones and tablets: a sticky bar with "3 of 12", the section name and Previous/Next. */
+/**
+ * Phones and tablets: a sticky bar right under the floating top bar (D-171). The middle is a pill ("2 of 12 ·
+ * The journey") that opens the list of all sections; Previous and Next are small icon buttons.
+ */
 export function SectionBar({
   sections,
   active,
@@ -51,41 +56,101 @@ export function SectionBar({
   onPick: (id: string) => void;
 }) {
   const still = useStill();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const close = useCallback((refocus: boolean) => {
+    setOpen(false);
+    if (refocus) toggleRef.current?.focus();
+  }, []);
+  useOverlay({ id: 'section-list', open, onClose: close, panelRef, toggleRef, closeWhen: '(min-width: 1024px)' });
   const i = Math.max(
     0,
     sections.findIndex((s) => s.id === active),
   );
-  const go = (n: number) => {
-    const target = sections[Math.max(0, Math.min(sections.length - 1, n))];
-    onPick(target.id);
-    document.getElementById(target.id)?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  const jump = (id: string) => {
+    onPick(id);
+    document.getElementById(id)?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
   };
+  const go = (n: number) => jump(sections[Math.max(0, Math.min(sections.length - 1, n))].id);
   return (
     <div
-      className="glass-strong sticky top-[7rem] z-10 sm:top-[5.5rem] mb-6 flex items-center gap-2 rounded-xl2 px-3 py-2 lg:hidden"
+      className="section-bar section-sticky glass-strong sticky z-10 mb-6 flex items-center gap-1 rounded-xl2 px-1.5 py-1 lg:hidden"
       data-testid="section-bar"
     >
       <button
         type="button"
         onClick={() => go(i - 1)}
         disabled={i === 0}
-        className="min-h-10 rounded-lg px-3 text-sm font-semibold text-primary-strong disabled:opacity-40"
+        aria-label="Previous section"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-primary-strong hover:bg-ink/5 disabled:opacity-40"
       >
-        Previous<span className="sr-only"> section</span>
+        <Icon name="chevronLeft" className="h-5 w-5" />
       </button>
-      <p className="min-w-0 flex-1 truncate text-center text-sm">
-        <span className="font-semibold tabular-nums text-ink">
-          {i + 1} of {sections.length}
-        </span>
-        <span className="text-ink-soft"> · {sections[i].label}</span>
-      </p>
+      <div className="min-w-0 flex-1">
+        <button
+          ref={toggleRef}
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen((v) => !v)}
+          data-testid="section-toggle"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-sm hover:bg-ink/5"
+        >
+          <span className="min-w-0 truncate">
+            <span className="font-semibold tabular-nums text-ink">
+              {i + 1} of {sections.length}
+            </span>
+            <span className="text-ink-soft"> · {sections[i].label}</span>
+          </span>
+          <span className="sr-only">, choose a section</span>
+          <Icon
+            name="chevronDown"
+            className={`h-4 w-4 shrink-0 text-primary-strong motion-safe:transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {open && (
+          <div
+            ref={panelRef}
+            id={listId}
+            data-testid="section-list"
+            className="section-list glass-strong absolute inset-x-0 top-full z-30 mt-2 max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-xl2 p-1.5 shadow-lift motion-safe:animate-[menu_160ms_ease-out]"
+          >
+            <nav aria-label="Sections">
+              <ul className="flex flex-col gap-0.5">
+                {sections.map((s, n) => (
+                  <li key={s.id}>
+                    <a
+                      href={`#${s.id}`}
+                      aria-current={active === s.id ? 'location' : undefined}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        close(false);
+                        jump(s.id);
+                      }}
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${
+                        active === s.id ? 'bg-primary-soft text-primary-strong' : 'text-ink hover:bg-ink/5'
+                      }`}
+                    >
+                      <span className="w-5 text-right tabular-nums text-muted">{n + 1}</span>
+                      {s.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+        )}
+      </div>
       <button
         type="button"
         onClick={() => go(i + 1)}
         disabled={i === sections.length - 1}
-        className="min-h-10 rounded-lg px-3 text-sm font-semibold text-primary-strong disabled:opacity-40"
+        aria-label="Next section"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-primary-strong hover:bg-ink/5 disabled:opacity-40"
       >
-        Next<span className="sr-only"> section</span>
+        <Icon name="chevronRight" className="h-5 w-5" />
       </button>
     </div>
   );
@@ -109,7 +174,7 @@ export function Section({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="snap-section scroll-mt-28 border-t border-ink/10 pt-10 first:border-t-0 first:pt-0"
+      className="snap-section section-anchor border-t border-ink/10 pt-10 first:border-t-0 first:pt-0"
     >
       <div className={media ? 'grid items-start gap-6 lg:grid-cols-2 lg:gap-10' : ''}>
         <div className={media && flip ? 'lg:order-2' : ''}>

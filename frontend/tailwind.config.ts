@@ -47,6 +47,7 @@ export default {
       borderRadius: { xl2: '1.25rem', xl: '0.75rem' },
       keyframes: {
         sheet: { from: { transform: 'translateY(16px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
+        menu: { from: { transform: 'translateY(-8px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },
         shimmer: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(100%)' } },
         float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
         toast: { from: { transform: 'translateY(12px)', opacity: '0' }, to: { transform: 'none', opacity: '1' } },

@@ -52,12 +52,24 @@ const FLOW = [
 ] as const;
 
 const ROLES = [
-  ['Candidate', 'Finds a job, applies with a resume, takes the assignment from a single-use link, picks interview slots, accepts the offer and uploads joining documents.'],
-  ['Recruiter', 'Owns jobs up to "Selected, send to HR": ranked lists with reasons, the pipeline board, the assignment and its analysis, interviews and scorecards.'],
+  [
+    'Candidate',
+    'Finds a job, applies with a resume, takes the assignment from a single-use link, picks interview slots, accepts the offer and uploads joining documents.',
+  ],
+  [
+    'Recruiter',
+    'Owns jobs up to "Selected, send to HR": ranked lists with reasons, the pipeline board, the assignment and its analysis, interviews and scorecards.',
+  ],
   ['HR', 'Runs the HR round, offers, joining documents and Complete onboarding; analytics, the fairness check and leave rules.'],
-  ['Manager', 'Approves offers for their department, interviews, approves leave, sees the team’s work time and reviews and finalises payroll.'],
+  [
+    'Manager',
+    'Approves offers for their department, interviews, approves leave, sees the team’s work time and reviews and finalises payroll.',
+  ],
   ['Employee', 'Checks in, applies for leave, reads payslips, explores internal jobs and a skill-gap career map.'],
-  ['Admin', 'Manages accounts, roles, companies, departments and locations, reads the audit and email logs, and approves payroll corrections. Never sees candidates’ documents.'],
+  [
+    'Admin',
+    'Manages accounts, roles, companies, departments and locations, reads the audit and email logs, and approves payroll corrections. Never sees candidates’ documents.',
+  ],
 ] as const;
 
 const HIRA_DOES: { pose: HiraPose; title: string; text: string }[] = [
@@ -126,17 +138,48 @@ function ContactForm() {
         send.mutate();
       }}
     >
-      <TextField label="Your name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={fields.name} required />
-      <TextField label="Your email" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={fields.email} required />
+      <TextField
+        label="Your name"
+        autoComplete="name"
+        value={form.name}
+        onChange={(e) => setForm({ ...form, name: e.target.value })}
+        error={fields.name}
+        required
+      />
+      <TextField
+        label="Your email"
+        type="email"
+        autoComplete="email"
+        value={form.email}
+        onChange={(e) => setForm({ ...form, email: e.target.value })}
+        error={fields.email}
+        required
+      />
       <div className="sm:col-span-2">
-        <TextAreaField label="Message" rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} error={fields.message} hint="At least 20 characters." required />
+        <TextAreaField
+          label="Message"
+          rows={5}
+          value={form.message}
+          onChange={(e) => setForm({ ...form, message: e.target.value })}
+          error={fields.message}
+          hint="At least 20 characters."
+          required
+        />
       </div>
       {/* People never see or fill this field; automated senders do. */}
       <div className="absolute -left-[9999px]" aria-hidden="true">
         <label htmlFor="contact-website">Website</label>
-        <input id="contact-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+        <input
+          id="contact-website"
+          tabIndex={-1}
+          autoComplete="off"
+          value={form.website}
+          onChange={(e) => setForm({ ...form, website: e.target.value })}
+        />
       </div>
-      {send.isError && !Object.keys(fields).length && <ErrorNote>{send.error instanceof Error ? send.error.message : 'We could not send it.'}</ErrorNote>}
+      {send.isError && !Object.keys(fields).length && (
+        <ErrorNote>{send.error instanceof Error ? send.error.message : 'We could not send it.'}</ErrorNote>
+      )}
       <div className="sm:col-span-2">
         <Button type="submit" disabled={send.isPending}>
           {send.isPending ? 'Sending…' : 'Send message'}
@@ -146,7 +189,6 @@ function ContactForm() {
   );
 }
 
-
 // The muted inline film loads after the page's text.
 const StoryFilm = lazy(() => import('@/components/StoryFilm').then((m) => ({ default: m.StoryFilm })));
 
@@ -155,7 +197,10 @@ const HIRING = [
   ['Blind screening', 'Name, photo and other identity details stay hidden until the stage the job sets; the reveal is audited.'],
   ['Pipeline board', 'Drag a card or use Move to; every move asks “Are you sure?” and the server checks the order.'],
   ['Timed assignments', 'Single-use links, rule-based scoring and an analysis per question for the recruiter.'],
-  [`Interviews booked by ${assistant.name}`, 'Slots from the panel’s working hours, calendar invites, reschedules and scorecard reminders.'],
+  [
+    `Interviews booked by ${assistant.name}`,
+    'Slots from the panel’s working hours, calendar invites, reschedules and scorecard reminders.',
+  ],
   ['Offers with approvals', 'Drafted by HR, approved by the department manager and HR, accepted online with an acknowledgement.'],
 ] as const;
 
@@ -203,8 +248,8 @@ export function ForRecruitersPage() {
       <header className="mb-10">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">For recruiters</h1>
         <p className="mt-3 max-w-2xl text-lg text-ink-soft">
-          {brand.name} is an independent portfolio project by {author.name}. It follows one person from a job search to their first
-          payslip. All people, companies and data are synthetic.
+          {brand.name} is an independent portfolio project by {author.name}. It follows one person from a job search to their first payslip.
+          All people, companies and data are synthetic.
         </p>
         <div className="mt-6">
           <Suspense fallback={<div className="story-panel aspect-[4/5] rounded-xl2 sm:aspect-video" aria-hidden="true" />}>
@@ -226,11 +271,17 @@ export function ForRecruitersPage() {
           <Section
             id="overview"
             title="Overview"
-            media={<Shot name="home" alt="The career site home page with the climbing hero" caption="The career site: search, the climb and the latest roles." />}
+            media={
+              <Shot
+                name="home"
+                alt="The career site home page with the climbing hero"
+                caption="The career site: search, the climb and the latest roles."
+              />
+            }
           >
             <p className="max-w-2xl text-ink-soft">
-              One connected hiring-to-payroll flow, with every step enforced on the server, explained to the people it affects and
-              recorded in an audit log. Six roles share it:
+              One connected hiring-to-payroll flow, with every step enforced on the server, explained to the people it affects and recorded
+              in an audit log. Six roles share it:
             </p>
             <ul className="mt-4 grid gap-2">
               {ROLES.map(([role, text]) => (
@@ -246,8 +297,15 @@ export function ForRecruitersPage() {
             <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="The flow, step by step">
               {FLOW.map(([title, text], i) => (
                 // "Shortlist" is where the home page's "Explainable matching" link lands.
-                <li key={title} id={title === 'Shortlist' ? 'matching' : undefined} className="glass flex scroll-mt-28 gap-3 rounded-xl2 p-4">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-semibold text-midnight" aria-hidden="true">
+                <li
+                  key={title}
+                  id={title === 'Shortlist' ? 'matching' : undefined}
+                  className="glass flex section-anchor gap-3 rounded-xl2 p-4"
+                >
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-semibold text-midnight"
+                    aria-hidden="true"
+                  >
                     {i + 1}
                   </span>
                   <span>
@@ -289,7 +347,7 @@ export function ForRecruitersPage() {
                 </li>
               ))}
             </ul>
-            <h3 id="fair-screening" className="mt-6 scroll-mt-28 font-semibold text-ink">
+            <h3 id="fair-screening" className="mt-6 section-anchor font-semibold text-ink">
               Where people decide
             </h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
@@ -330,7 +388,10 @@ export function ForRecruitersPage() {
 
           <Section id="architecture" title="Architecture" media={<ArchitectureDiagram />}>
             <ul className="list-disc space-y-1 pl-5 text-ink-soft">
-              <li>React 18, Vite, TypeScript, Tailwind and TanStack Query on the front; Django 5.2 and Django REST framework on the back; PostgreSQL.</li>
+              <li>
+                React 18, Vite, TypeScript, Tailwind and TanStack Query on the front; Django 5.2 and Django REST framework on the back;
+                PostgreSQL.
+              </li>
               <li>
                 One permission file, deny by default: {num(facts.policy.actions)} actions across {facts.policy.roles.length} roles (
                 {facts.policy.roles.join(', ')}).
@@ -360,7 +421,9 @@ export function ForRecruitersPage() {
             </dl>
             <div className="mt-4 overflow-x-auto" role="region" aria-label="Measured evaluation results" tabIndex={0}>
               <table className="w-full text-left text-sm">
-                <caption className="mb-1 text-left text-sm font-semibold text-ink">Measured evaluation results (from the project docs)</caption>
+                <caption className="mb-1 text-left text-sm font-semibold text-ink">
+                  Measured evaluation results (from the project docs)
+                </caption>
                 <thead>
                   <tr className="border-b border-ink/10 text-muted">
                     <th scope="col" className="py-2 pr-3">
@@ -422,7 +485,9 @@ export function ForRecruitersPage() {
           <Section id="limits" title="Honest limits">
             <ul className="list-disc space-y-1 pl-5 text-ink-soft">
               <li>All data is synthetic: no real candidates, employees or companies.</li>
-              <li>Emails are simulated unless an email provider is configured; meeting links are placeholders until a real one is pasted.</li>
+              <li>
+                Emails are simulated unless an email provider is configured; meeting links are placeholders until a real one is pasted.
+              </li>
               <li>Payroll is a calculation only: nothing is paid, and there is no tax, provident fund or statutory deduction.</li>
               <li>No real calendar integration: interviewer free time comes from hours set in the app.</li>
               <li>It runs on free hosting, so the first request after a quiet spell can take a while to wake up.</li>

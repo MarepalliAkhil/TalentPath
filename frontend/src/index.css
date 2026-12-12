@@ -872,3 +872,55 @@ html.snap-sections .snap-section {
     scroll-snap-type: none;
   }
 }
+
+/*
+ * Phone navigation and sticky bars (D-171). One place for the floating bar's size: the For recruiters section
+ * bar sits right under it, the phone menu opens under it, and section jumps land below both.
+ */
+:root {
+  --nav-top: 0.75rem; /* the bars float 12 px below the top edge */
+  --nav-h: 3.5rem; /* phone bar: 56 px, one line at every width */
+  --nav-gap: 0.5rem;
+  --nav-offset: calc(var(--nav-top) + var(--nav-h) + var(--nav-gap));
+  --section-bar-h: 3.25rem; /* 44 px controls + 8 px padding */
+  --section-anchor: calc(var(--nav-offset) + var(--section-bar-h) + 0.75rem);
+  /* Room at the end of a page so the round HIRA button (64 px, 16 px from the edge) never covers content. */
+  --launcher-space: calc(4rem + 1.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  :root {
+    --nav-h: 3.75rem; /* the desktop bar as it was: 44 px controls and 8 px padding */
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --section-anchor: calc(var(--nav-offset) + 1rem); /* no section bar beside the side menu */
+  }
+}
+.menu-panel {
+  top: var(--nav-offset);
+  max-height: calc(100dvh - var(--nav-offset) - 0.75rem);
+}
+.section-sticky {
+  top: var(--nav-offset);
+}
+.section-anchor,
+html.snap-sections .snap-section {
+  scroll-margin-top: var(--section-anchor);
+}
+.launcher-room {
+  padding-bottom: var(--launcher-space);
+}
+/* The floating top bars and the section bar have page text scrolling under them: they keep their blur
+   (D-170 removed it from cards only). "Reduce transparency" still turns them solid. */
+:is(.site-bar, .section-bar):not(.no-blur) {
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
+  backdrop-filter: blur(var(--g-blur)) saturate(180%);
+}
+
+/* The section list opens inside the section bar: nearly solid and blurred like a dialog, not a nested tint. */
+.section-bar .section-list.glass-strong {
+  background-color: rgb(var(--g-bg) / var(--g-dialog));
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(180%);
+  backdrop-filter: blur(var(--g-blur)) saturate(180%);
+}

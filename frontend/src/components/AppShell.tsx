@@ -12,6 +12,8 @@ import { useOffscreenMotionPause } from '@/lib/offscreenMotion';
 import { BrandMark } from './BrandMark';
 import { HiraBriefing } from './HiraBriefing';
 import { Icon } from './Icon';
+import { useMobileMenu } from '@/lib/mobileMenu';
+import { MenuPanel, MenuToggle, PhoneMenuLinks } from './MobileMenu';
 import { ModalPanel, PageTransition } from './motion';
 import { NotificationBell } from './NotificationBell';
 import { ProfileMenu } from './ProfileMenu';
@@ -148,6 +150,9 @@ export function AppShell() {
   const { user, loading, signedOut, expired } = useAuth();
   useLiveInvalidation(Boolean(user));
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  // Phones (below 768 px): a one-line bar with the menu toggle on the right and a drop-down menu (D-171).
+  const isPhone = !useMediaQuery('(min-width: 768px)');
+  const menu = useMobileMenu();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
@@ -157,6 +162,9 @@ export function AppShell() {
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (isDesktop || isPhone) setOpen(false);
+  }, [isDesktop, isPhone]);
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
@@ -210,7 +218,7 @@ export function AppShell() {
           </div>
         </aside>
       )}
-      {!isDesktop && open && (
+      {!isDesktop && !isPhone && open && (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Main menu" id="mobile-nav">
           <div className="absolute inset-0 bg-night/60" aria-hidden="true" onClick={() => setOpen(false)} />
           <div className="relative h-full w-72 max-w-[85vw] p-3">
@@ -233,8 +241,18 @@ export function AppShell() {
       )}
       <div className={isDesktop ? (slim ? 'pl-[5.25rem]' : 'pl-[17.5rem]') : ''}>
         <div className="nav-veil" aria-hidden="true" data-testid="nav-veil" />
-        <header className="glass-panel sticky top-3 z-20 mx-3 mt-3 flex items-center gap-2 px-3 py-2 sm:px-4 lg:mr-3">
-          {!isDesktop && (
+        <header
+          className={`site-bar glass-panel sticky top-3 mx-3 mt-3 flex items-center gap-2 px-3 py-2 sm:px-4 lg:mr-3 max-md:h-[var(--nav-h)] max-md:gap-1 max-md:py-0 ${
+            menu.open ? 'z-[41]' : 'z-20'
+          }`}
+          data-testid="site-bar"
+        >
+          {isPhone && (
+            <Link to="/" className="min-w-0 shrink-0 rounded-lg" title="TalentPath home page">
+              <BrandMark />
+            </Link>
+          )}
+          {!isDesktop && !isPhone && (
             <>
               <button
                 ref={openRef}
@@ -265,11 +283,17 @@ export function AppShell() {
             <span data-tour="bell" className="inline-flex">
               <NotificationBell />
             </span>
-            <span data-tour="profile" className="inline-flex">
+            <span data-tour="profile" className="inline-flex max-[359px]:hidden">
               <ProfileMenu />
             </span>
+            {isPhone && <MenuToggle open={menu.open} onToggle={() => menu.setOpen((v) => !v)} toggleRef={menu.toggleRef} />}
           </div>
         </header>
+        {isPhone && (
+          <MenuPanel open={menu.open} label="Main menu" panelRef={menu.panelRef} onClose={menu.close}>
+            <PhoneMenuLinks site={false} onNavigate={() => menu.close(false)} />
+          </MenuPanel>
+        )}
         <main
           id="main"
           tabIndex={-1}

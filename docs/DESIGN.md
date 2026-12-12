@@ -236,7 +236,9 @@ The left-menu layout of the author's earlier Alankar recruiter page, in TalentPa
   features, HR onboarding and payroll, Architecture, Quality evidence, Security and privacy, Honest limits, Try it, About me,
   Contact.
 - Wide screens: a sticky glass menu on the left with a lime marker on the section in view (scroll-spy with
-  IntersectionObserver). Phones and tablets: a sticky bar under the header with "3 of 12", the section name, Previous and Next.
+  IntersectionObserver). Phones and tablets (D-171): a sticky bar right under the floating header (`top: var(--nav-offset)`), with
+  Previous and Next as icon buttons and a pill ("3 of 12 · Section name", chevron) that opens a glass list of all 12 sections;
+  every section and anchor has `scroll-margin-top: var(--section-anchor)`, so a jump lands below both bars.
 - The address bar's `#hash` follows the section with `history.replaceState` (never filling Back), only after the person
   scrolls or picks a section, so a link to `#security` is not rewritten before it lands.
 - Scroll snapping `y proximity` while the page is open (off with Reduce motion).
@@ -284,6 +286,19 @@ glass strip below stops page text showing above the navbar.
 - Collapsed strips show the icon and the whole name written bottom to top (no truncation); the open strip and the phone list write it horizontally.
 - After `npm run images`, the four newest photos (finance, marketing, platform, product) get sized copies; until then the original file is used.
 - Screenshots: `SCREENSHOTS=1 npx playwright test screenshots.spec.ts -g "department strips"` writes `screenshots/departments/`.
+
+## Phone navigation (D-171)
+
+Below 768 px every layout (public and signed-in) shows one floating glass bar of `--nav-h` (56 px): the logo and "TalentPath" on the
+left, a 44 x 44 menu toggle on the right (`Open menu`, `aria-expanded`, `aria-controls`; it turns into an X labelled `Close menu`).
+Public pages keep a small "Sign in" beside it; signed-in pages keep the bell, and the avatar from 360 px. The toggle opens a glass
+panel under the bar (`.menu-panel`, `top: var(--nav-offset)`) with every link: Jobs, For recruiters, Sign in and Create account
+(lime), or the role's pages, Profile and Log out. It closes on a link, the X, a tap outside, Escape, a route change and the
+768 px breakpoint; focus moves into it and back to the toggle; the page behind cannot scroll; reduced motion skips the slide.
+Only one overlay is open at a time (`lib/overlay.ts`): the menu and the For recruiters section list close each other. From
+768 px the header is unchanged. Shared sizes live in `index.css`: `--nav-top`, `--nav-h`, `--nav-offset`, `--section-anchor` and
+`--launcher-space` (public pages end with room for the round HIRA button and the safe area). The floating bars and the section
+bar keep their backdrop blur, because page text scrolls under them (D-170 removed it from cards only).
 
 ## Floating navbar strip
 
