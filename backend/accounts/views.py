@@ -410,8 +410,15 @@ class NotificationPrefsView(PolicyAPIView):
     def put(self, request):
         data = NotificationPrefsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        from notifications.quiet import validate
+
+        quiet = validate(request.data.get("quiet") or {})  # D-178: quiet hours and the Morning summary
         profile, _ = Profile.objects.get_or_create(user=request.user)
-        profile.notification_prefs = {**(profile.notification_prefs or {}), **data.validated_data["prefs"]}
+        profile.notification_prefs = {
+            **(profile.notification_prefs or {}),
+            **data.validated_data.get("prefs", {}),
+            **quiet,
+        }
         profile.save(update_fields=["notification_prefs", "updated_at"])
         audit(request, "profile.notifications", target=profile, prefs=profile.notification_prefs)
         return Response(people.profile_dict(request.user))

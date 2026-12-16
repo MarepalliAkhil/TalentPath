@@ -189,12 +189,16 @@ INSTALLED_APPS = [
     "performance",
     "analytics",
     "ai",
+    "extension",  # D-175 browser extension: pairing, device tokens, quick actions
+    "messaging",  # D-175 message threads and email replies
     "seeding",
 ]
 
 MIDDLEWARE = [
     # First: lets the platform's health check reach /api/ping whatever Host it sends (core/middleware.py).
     "core.middleware.HealthCheckMiddleware",
+    # D-175: CORS for the extension API only, and only for the extension's own origin.
+    "extension.middleware.ExtensionCorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -288,6 +292,8 @@ REST_FRAMEWORK = {
         "contact": env("THROTTLE_CONTACT", "5/hour"),
         "apply_code": env("THROTTLE_APPLY_CODE", "10/hour"),  # Apply with HIRA: codes, per IP (D-147)
         "apply_chat": env("THROTTLE_APPLY_CHAT", "60/min"),
+        "ext_pair": env("THROTTLE_EXT_PAIR", "10/hour"),  # D-175: pairing-code exchanges, per IP
+        "email_webhook": env("THROTTLE_EMAIL_WEBHOOK", "120/min"),
     },
     "NUM_PROXIES": env_int("NUM_PROXIES", 0),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
@@ -334,6 +340,22 @@ EMAIL_FROM_ADDRESS = env("EMAIL_FROM") or env("EMAIL_HOST_USER") or "no-reply@ta
 DEFAULT_FROM_EMAIL = f"{EMAIL_FROM_NAME} <{EMAIL_FROM_ADDRESS}>"
 # Where replies go. Empty: the author email in shared/brand.json.
 EMAIL_REPLY_TO = env("EMAIL_REPLY_TO", "")
+# D-175, D-178: replies to message-thread emails. With all three set, each thread email gets a
+# signed Reply-To reply+<token>@INBOUND_DOMAIN and the provider (INBOUND_PROVIDER, Brevo) posts
+# replies to /api/email/inbound with INBOUND_WEBHOOK_SECRET. Empty: the no-reply fallback.
+INBOUND_DOMAIN = env("INBOUND_DOMAIN", "")
+INBOUND_WEBHOOK_SECRET = env("INBOUND_WEBHOOK_SECRET", "")
+THREAD_TOKEN_SECRET = env("THREAD_TOKEN_SECRET", "")
+INBOUND_PROVIDER = (env("INBOUND_PROVIDER") or "brevo").strip().lower()
+# D-178: the provider's transactional events webhook (/api/email/events): delivered, opened, clicked,
+# bounces, spam and unsubscribes. Empty: the endpoint answers 404 and statuses stay Sent or Failed.
+EMAIL_EVENTS_SECRET = env("EMAIL_EVENTS_SECRET", "")
+# D-178: quiet hours hold non-essential bell notifications and emails (each person's own setting).
+QUIET_HOURS_ENABLED = env_bool("QUIET_HOURS_ENABLED", True) if env("QUIET_HOURS_ENABLED") else True
+# D-175: the browser extension's ID(s), comma-separated (Chrome and Edge can differ); only these
+# origins get CORS answers on the extension API.
+EXTENSION_ID = env("EXTENSION_ID", "")
+EXTENSION_DEV_ID = env("EXTENSION_DEV_ID", "")  # D-178: only honoured with DEBUG=true
 EMAIL_HOST = env("EMAIL_HOST") or "smtp.gmail.com"
 EMAIL_PORT = env_int("EMAIL_PORT", 587)
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True) if env("EMAIL_USE_TLS") else True

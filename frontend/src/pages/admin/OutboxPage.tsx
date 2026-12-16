@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, EmptyState, ErrorNote, PageHeader, PageLoader, Pager, SelectField, buttonClass } from '@/components/ui';
 import { api, qs } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
+import { errorText } from '@/lib/pipeline';
 import type { EmailItem, Paginated } from '@/lib/types';
+import { EmailTimeline } from '@/components/EmailActivity';
 
 interface EmailConfig {
   env_file_loaded: boolean;
@@ -182,6 +184,41 @@ const STATUS_STYLE: Record<string, string> = {
   failed: 'bg-danger-soft text-danger',
 };
 
+/** D-175: send a failed email again (asks first). */
+function RetryButton({ id }: { id: string }) {
+  const client = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const retry = useMutation({
+    mutationFn: () => api(`/outbox/${id}/retry`, { method: 'POST', body: { confirm: true } }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ['outbox'] }),
+  });
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {asking ? (
+        <>
+          <span className="text-sm text-ink">Send this email again now?</span>
+          <button
+            type="button"
+            className={buttonClass('primary', 'min-h-10 px-3')}
+            disabled={retry.isPending}
+            onClick={() => retry.mutate()}
+          >
+            Yes, retry
+          </button>
+          <button type="button" className={buttonClass('ghost', 'min-h-10 px-3')} onClick={() => setAsking(false)}>
+            No
+          </button>
+        </>
+      ) : (
+        <button type="button" className={buttonClass('secondary', 'min-h-10 px-3')} onClick={() => setAsking(true)}>
+          Retry
+        </button>
+      )}
+      {retry.isError && <ErrorNote>{errorText(retry.error)}</ErrorNote>}
+    </div>
+  );
+}
+
 /** The email log (D-86): every email, its delivery status and why anything was held or failed. */
 export function OutboxPage() {
   useDocumentTitle('Email log');
@@ -249,6 +286,9 @@ export function OutboxPage() {
               <p className="mt-1 text-sm text-ink-soft">{m.status === 'queued' ? m.hold_reason : `Held: ${m.hold_reason}`}</p>
             )}
             {m.last_error && <p className="mt-1 text-sm text-danger">Last error: {m.last_error}</p>}
+            {m.waiting_for_quiet_hours && <p className="mt-1 text-sm text-ink-soft">Waiting for the person&apos;s quiet hours to end.</p>}
+            {m.timeline && m.timeline.length > 1 && <EmailTimeline steps={m.timeline} />}
+            {m.status === 'failed' && <RetryButton id={m.id} />}
             <details className="mt-2 text-sm">
               <summary className="cursor-pointer font-semibold text-primary-strong">Show the text</summary>
               <p className="mt-2 whitespace-pre-wrap break-words text-ink-soft">{m.body}</p>

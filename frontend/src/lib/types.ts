@@ -300,6 +300,9 @@ export interface EmailItem {
   last_error?: string;
   hold_reason?: string;
   sent_at?: string | null;
+  /** D-178: Sent, Delivered, Opened (approximate), Clicked, Bounced, from the provider's events. */
+  timeline?: { event: string; label: string; at: string; note?: string }[];
+  waiting_for_quiet_hours?: boolean;
 }
 
 export interface AuditEntry {
@@ -384,6 +387,10 @@ export interface ProfileData extends User {
   locked: Record<'email' | 'full_name' | 'role' | 'date_of_birth' | 'employee_code' | 'joined_on', boolean>;
   notification_prefs: Record<string, boolean>;
   notification_categories: { key: string; label: string }[];
+  /** D-175: interview invitations and offers always go, whatever the switches say. */
+  notification_note?: string;
+  /** D-178: quiet hours and the Morning summary (also used by the website bell and the browser extension). */
+  quiet_hours?: QuietHours;
   resume_versions: { id: string; filename: string; uploaded_at: string; current: boolean }[];
 }
 
@@ -965,4 +972,16 @@ export interface PublicStats {
   median_days_to_hire: number | null;
   hires_counted: number;
   departments: { slug: string; name: string; open_roles: number }[];
+}
+
+/** D-178: the person's quiet hours, Morning summary time and desktop notification types. */
+export interface QuietHours {
+  quiet_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  digest_time: string;
+  time_zone: string;
+  desktop_types: Record<string, boolean>;
+  type_labels: Record<string, string>;
+  essential_note?: string;
 }

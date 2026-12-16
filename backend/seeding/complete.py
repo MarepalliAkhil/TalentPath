@@ -238,4 +238,19 @@ def complete_demo(now=None) -> dict:
         "hired": seed_hired(today),
         "payroll_flag": seed_payroll_flag(today),
         "ai_history": seed_ai_history(now),
+        # D-178: message threads (with an incoming email reply), email activity and sourcing leads
+        "messages": _messages(now),
+        "leads": _leads(now),
     }
+
+
+def _messages(now):
+    from .messaging import seed_messages
+
+    return seed_messages(now)
+
+
+def _leads(now):
+    from .messaging import seed_leads
+
+    return seed_leads(now)

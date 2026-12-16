@@ -44,6 +44,8 @@ export const NAV: NavItem[] = [
   { to: '/admin', label: 'Dashboard', route: '/admin', icon: 'home' },
   { to: '/hr/jobs', label: 'All jobs', route: '/hr/jobs', icon: 'briefcase' },
   { to: '/hr/pipeline', label: 'Hiring pipeline', route: '/hr/pipeline', icon: 'layers' },
+  // D-178: recruiters and HR (right after My jobs for recruiters, after Hiring pipeline for HR)
+  { to: '/recruiter/leads', label: 'Sourcing leads', route: '/recruiter/leads', icon: 'compass' },
   { to: '/career', label: 'Career map', route: '/career', icon: 'compass' },
   { to: '/practice', label: 'Practice interview', route: '/practice', icon: 'sparkle' },
   { to: '/offers', label: 'Offers', route: '/offers', icon: 'document' },
@@ -71,6 +73,7 @@ export const NAV: NavItem[] = [
   { to: '/admin/reports', label: 'Admin reports', route: '/admin/reports', icon: 'chart' },
   { to: '/hr/fairness', label: 'Fairness check', route: '/hr/fairness', icon: 'scale' },
   { to: '/hr/settings', label: 'HR settings', route: '/hr/settings', icon: 'building' },
+  { to: '/messages', label: 'Messages', route: '/messages', icon: 'mail' },
   { to: '/notifications', label: 'Notifications', route: '/notifications', icon: 'bell' },
   { to: '/profile', label: 'Profile', route: '/profile', icon: 'user' },
 ];

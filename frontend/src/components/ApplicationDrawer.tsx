@@ -13,6 +13,8 @@ import { InterviewPanel } from './InterviewPanel';
 import { errorText, STAGE_LABELS } from '@/lib/pipeline';
 import { StageActions } from './pipeline';
 import { Button, ErrorNote, PageLoader, StatusBadge, SuccessNote, TextAreaField } from './ui';
+import { ThreadsPanel } from '@/components/messages/Messages';
+import { EmailActivityPanel } from '@/components/EmailActivity';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -359,6 +361,26 @@ export function ApplicationDrawer({ id, onClose }: { id: string; jobId?: string;
             )}
             {app.cover_note && <p className="mt-3 text-sm text-ink-soft">Note from the candidate: {app.cover_note}</p>}
           </Section>
+
+          {user && ['recruiter', 'hr', 'manager'].includes(user.role) && (
+            <Section title="Messages with the candidate">
+              <ThreadsPanel
+                filter={{ application: app.id }}
+                recipient={
+                  user.role === 'manager'
+                    ? undefined
+                    : {
+                        key: `application:${app.id}`,
+                        label: app.blind ? app.candidate.code : (app.candidate.full_name ?? app.candidate.code),
+                      }
+                }
+              />
+              <p className="mt-2 text-xs text-muted">The candidate sees these messages. Notes below stay internal.</p>
+              <div className="mt-4">
+                <EmailActivityPanel application={app.id} />
+              </div>
+            </Section>
+          )}
 
           <Section title="Notes">
             <Notes app={app} canVote={canVote} />

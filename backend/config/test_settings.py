@@ -35,3 +35,6 @@ from .settings import *  # noqa: E402,F403
 # Argon2 is the production hasher (asserted in tests); MD5 keeps the suite fast.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 COOKIE_SECURE = False
+
+# D-178: quiet hours depend on the time of day; tests switch them on where they test them.
+QUIET_HOURS_ENABLED = False

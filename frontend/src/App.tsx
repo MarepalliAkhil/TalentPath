@@ -75,6 +75,8 @@ const ResetPasswordPage = lazyPage(() => import('@/pages/public/ResetPasswordPag
 const ScheduleLinkPage = lazyPage(() => import('@/pages/public/ScheduleLinkPage').then((m) => m.ScheduleLinkPage));
 const NotificationsPage = lazyPage(() => import('@/pages/shared/NotificationsPage').then((m) => m.NotificationsPage));
 const ProfilePage = lazyPage(() => import('@/pages/shared/ProfilePage').then((m) => m.ProfilePage));
+const MessagesPage = lazyPage(() => import('@/pages/messages/MessagesPage').then((m) => m.MessagesPage));
+const LeadsPage = lazyPage(() => import('@/pages/staff/LeadsPage').then((m) => m.LeadsPage));
 const EmployeeDashboard = lazyPage(() => import('@/pages/staff/EmployeeDashboard').then((m) => m.EmployeeDashboard));
 const InterviewPlanPage = lazyPage(() => import('@/pages/staff/InterviewPlanPage').then((m) => m.InterviewPlanPage));
 const JobApplicationsPage = lazyPage(() => import('@/pages/staff/JobApplicationsPage').then((m) => m.JobApplicationsPage));
@@ -182,6 +184,9 @@ export function AppRoutes() {
               <Route path="hr/fairness" element={guard('/hr/fairness', <FairnessPage />)} />
               <Route path="profile" element={guard('/profile', <ProfilePage />)} />
               <Route path="notifications" element={guard('/notifications', <NotificationsPage />)} />
+              <Route path="messages" element={guard('/messages', <MessagesPage />)} />
+              <Route path="messages/:id" element={guard('/messages/:id', <MessagesPage />)} />
+              <Route path="recruiter/leads" element={guard('/recruiter/leads', <LeadsPage />)} />
             </Route>
           </Routes>
         </Suspense>

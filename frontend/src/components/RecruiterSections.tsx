@@ -284,3 +284,70 @@ export function ArchitectureDiagram() {
     </figure>
   );
 }
+
+const EXTENSION_SHOTS = [
+  {
+    name: 'notifications',
+    alt: 'The TalentPath extension popup listing new notifications, three of them unread',
+    caption: 'Notifications, with the unread count on the toolbar badge.',
+  },
+  {
+    name: 'actions',
+    alt: 'The popup’s Actions tab: new applications with Shortlist and Reject, and a reject confirmation asking for a reason',
+    caption: 'Quick actions for your role; each one asks first, and a rejection needs a reason.',
+  },
+  {
+    name: 'messages',
+    alt: 'A conversation with a blind candidate in the popup, with a template list and Draft with HIRA',
+    caption: 'Messages with templates and Draft with HIRA; nothing is sent by itself.',
+  },
+] as const;
+
+/**
+ * D-175: the browser extension on the For recruiters page (inside Hiring features, so the page keeps
+ * its twelve sections). Screenshots of the real popup in light and dark, matching the site's theme.
+ */
+export function ExtensionShowcase() {
+  return (
+    <div className="section-anchor border-t border-ink/10 pt-10" id="extension" aria-labelledby="extension-heading">
+      <h3 id="extension-heading" className="font-display text-xl font-semibold text-ink sm:text-2xl">
+        TalentPath extension for Chrome and Edge
+      </h3>
+      <p className="mt-2 max-w-3xl text-ink-soft">
+        Pair it from your profile with a 6-digit code, and TalentPath sits in the toolbar: grouped notifications with quiet hours and a
+        Morning summary, your role’s quick actions with a confirmation step, your conversations, and for recruiters a right-click “Save page
+        to TalentPath” that keeps only the address, the title and your note. It can do only what your role can do on the website, never user
+        management, pay or permissions, and asks for four permissions plus this site.
+      </p>
+      <p className="mt-2 max-w-3xl text-sm text-muted">
+        For this demo the extension is not in the Chrome Web Store: it is installed by loading the extension folder from the project’s
+        repository (Load unpacked), as the setup guide describes.
+      </p>
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        {EXTENSION_SHOTS.map((shot) => (
+          <figure key={shot.name} className="glass rounded-xl2 p-2">
+            <img
+              src={`/extension/popup-${shot.name}-light.webp`}
+              alt={shot.alt}
+              loading="lazy"
+              decoding="async"
+              width={760}
+              height={1200}
+              className="block w-full rounded-xl border border-ink/10 dark:hidden"
+            />
+            <img
+              src={`/extension/popup-${shot.name}-dark.webp`}
+              alt={shot.alt}
+              loading="lazy"
+              decoding="async"
+              width={760}
+              height={1200}
+              className="hidden w-full rounded-xl border border-ink/10 dark:block"
+            />
+            <figcaption className="px-2 pb-1 pt-2 text-sm text-muted">{shot.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
+}

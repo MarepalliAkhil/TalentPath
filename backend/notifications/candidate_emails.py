@@ -65,6 +65,10 @@ class Content:
     link: str = ""
     notes: list[str] = field(default_factory=list)
     closing: str = "We appreciate your interest and wish you the very best."
+    # D-175: essential process emails (interview, HR round, offer) always go; the others carry a
+    # "choose which emails you get" link to the profile's email preferences.
+    essential: bool = False
+    preferences_link: str = ""
 
 
 # ---------------------------------------------------------------- company and helpers
@@ -146,6 +150,7 @@ def render(content: Content, company: Company) -> Email:
     button_text = on_color(color)
     link = _safe_url(content.link)
     privacy = site_link("/privacy")
+    prefs = _safe_url(content.preferences_link) or site_link("/profile#email-preferences")
     eeo = EEO.format(company=company.name)
 
     # Plain text (sent with every email; some people read only this part).
@@ -172,6 +177,7 @@ def render(content: Content, company: Company) -> Email:
         f"contact you about it. Privacy notice: {privacy}",
         eeo,
         AUTOMATED,
+        *([] if content.essential else [f"Choose which emails you get: {prefs}"]),
         f"{company.name} · fictional company for demonstration · sent by {brand['name']}, a portfolio demo",
     ]
     text = "\n".join(lines).rstrip() + "\n"
@@ -253,7 +259,7 @@ def render(content: Content, company: Company) -> Email:
 <tr><td class="tp-pad tp-muted tp-line" style="padding:18px 32px 24px;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.55;color:#52606d">
 <p style="margin:0 0 8px"><strong>How we use your data.</strong> We use the details in your application only to assess it and to contact you about it. Read our <a class="tp-link" href="{e(privacy, quote=True)}" style="color:{e(color)};text-decoration:underline">privacy notice</a>.</p>
 <p style="margin:0 0 8px">{e(eeo)}</p>
-<p style="margin:0 0 8px">{e(AUTOMATED)}</p>
+<p style="margin:0 0 8px">{e(AUTOMATED)}</p>{"" if content.essential else f'<p style="margin:0 0 8px"><a class="tp-link" href="{e(prefs, quote=True)}" style="color:{e(color)};text-decoration:underline">Choose which emails you get</a></p>'}
 <p style="margin:0">{e(company.name)} · fictional company for demonstration · sent by {e(brand["name"])}, a portfolio demo</p>
 </td></tr>
 </table></td></tr></table></body></html>"""
@@ -404,6 +410,7 @@ def interview_invitation(
     return render(
         Content(
             template="hr_round" if hr_round else "interview",
+            essential=True,
             subject=subject,
             preheader=f"{what} on {when} IST. A calendar invite is attached.",
             first_name=first_name(application.candidate),
@@ -428,6 +435,7 @@ def offer_letter(offer) -> Email:
     return render(
         Content(
             template="offer",
+            essential=True,
             subject=f"Offer of employment: {job.title} (Ref {ref})",
             preheader=f"Congratulations from {company.name}. Your offer is ready to review.",
             first_name=first_name(application.candidate),
@@ -548,6 +556,32 @@ def status_update(application, label: str) -> Email:
     )
 
 
+def sample_message(application, company: Company) -> Email:
+    """A message-thread email (D-175) with sample text, for the admin preview."""
+    return render(
+        Content(
+            template="message",
+            subject=f"New message about your application for {application.job.title.lower()}",
+            preheader="Thank you for your time on the call today.",
+            first_name=first_name(application.candidate),
+            intro=[
+                "Thank you for your time on the call today. Could you share two times that suit you next "
+                "week for a short follow-up?",
+            ],
+            summary=[
+                ("From", "Meera Iyer, Talent Acquisition Team"),
+                ("Position", application.job.title),
+                ("Reference", application.reference),
+            ],
+            button="Reply in TalentPath",
+            link=site_link("/messages/sample"),
+            notes=["Reply to this email, or use the button to answer in TalentPath."],
+            closing="Thank you.",
+        ),
+        company,
+    )
+
+
 # ---------------------------------------------------------------- admin previews
 LABELS = {
     "application_received": "Application received",
@@ -558,6 +592,7 @@ LABELS = {
     "onboarding_welcome": "Onboarding welcome",
     "rejection": "Not selected (kind rejection)",
     "status_update": "Stage update",
+    "message": "Message from the hiring team",
 }
 
 
@@ -663,6 +698,7 @@ def previews() -> list[dict]:
         (onboarding_welcome(employee), None),
         (rejection(application, similar), None),
         (status_update(application, "Technical interview"), None),
+        (sample_message(application, company), None),
     ]
     return [
         {

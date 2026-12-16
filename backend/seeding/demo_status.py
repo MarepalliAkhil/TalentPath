@@ -35,6 +35,10 @@ PLAN = [
     ("ai_history", "AI and assistant history rows", 1),
     ("notifications", "Notifications", 1),
     ("emails", "Emails in the outbox", 1),
+    ("threads", "Message threads (D-178)", 3),
+    ("incoming_replies", "Incoming replies in threads", 1),
+    ("email_events", "Email activity events", 3),
+    ("leads", "Sourcing leads", 2),
 ]
 
 
@@ -42,10 +46,12 @@ def demo_counts() -> dict:
     from accounts.models import Role
     from ai.models import AICall
     from applications.models import Application, ApplicationStatus
+    from extension.models import SourcingLead
     from hira.models import HiraActivity
     from hr.models import AttendanceRecord, Employee, LeaveRequest
     from jobs.models import Audience, Job, JobStatus
-    from notifications.models import EmailOutbox, Notification
+    from messaging.models import Message, Thread
+    from notifications.models import EmailEvent, EmailOutbox, Notification
     from org.models import Company
     from payroll.models import AnomalyFlag, PayrollLine, PayrollRun, RunStatus
     from performance.models import Goal, Review
@@ -94,6 +100,10 @@ def demo_counts() -> dict:
         "ai_history": AICall.objects.filter(user__in=users).count(),
         "notifications": Notification.objects.filter(user__in=users).count(),
         "emails": EmailOutbox.objects.filter(to_email__iendswith=DEMO_SUFFIX).count(),
+        "threads": Thread.objects.filter(person__in=users).count(),
+        "incoming_replies": Message.objects.filter(thread__person__in=users, direction="incoming").count(),
+        "email_events": EmailEvent.objects.filter(email__to_email__iendswith=DEMO_SUFFIX).count(),
+        "leads": SourcingLead.objects.filter(created_by__in=users).count(),
         "recent_emails": EmailOutbox.objects.filter(
             to_email__iendswith=DEMO_SUFFIX, created_at__gte=timezone.now() - timedelta(days=7)
         ).count(),

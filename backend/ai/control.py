@@ -131,6 +131,9 @@ def configured_secrets() -> list[str]:
             settings.OPENAI_COMPAT_API_KEY,
             getattr(settings, "EMAIL_HOST_PASSWORD", ""),
             getattr(settings, "EMAIL_API_KEY", ""),
+            getattr(settings, "INBOUND_WEBHOOK_SECRET", ""),
+            getattr(settings, "EMAIL_EVENTS_SECRET", ""),
+            getattr(settings, "THREAD_TOKEN_SECRET", ""),
             settings.SECRET_KEY,
         )
         if v

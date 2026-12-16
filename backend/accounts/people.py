@@ -63,9 +63,22 @@ def employee_dict(emp) -> dict | None:
     }
 
 
+def _quiet(prefs: dict) -> dict:
+    from notifications.quiet import DESKTOP_TYPES, from_prefs
+
+    conf = from_prefs(prefs)
+    return {
+        **{k: conf[k] for k in ("quiet_enabled", "quiet_start", "quiet_end", "digest_time", "time_zone")},
+        "desktop_types": conf["desktop_types"],
+        "type_labels": DESKTOP_TYPES,
+        "essential_note": "Interviews within 24 hours, interview invitations, offers and offer deadlines "
+        "are never held back.",
+    }
+
+
 def profile_dict(user: User) -> dict:
     from growth.models import ResumeVersion
-    from notifications.templates import CATEGORIES
+    from notifications.templates import ALWAYS_SENT_NOTE, CATEGORIES
 
     from .serializers import user_dict
 
@@ -99,6 +112,8 @@ def profile_dict(user: User) -> dict:
         },
         "notification_prefs": {key: prefs.get(key, True) is not False for key in CATEGORIES},
         "notification_categories": [{"key": k, "label": v} for k, v in CATEGORIES.items()],
+        "notification_note": ALWAYS_SENT_NOTE,  # D-175: interview invitations and offers always go
+        "quiet_hours": _quiet(prefs),  # D-178
         "resume_versions": [
             {
                 "id": str(v.id),

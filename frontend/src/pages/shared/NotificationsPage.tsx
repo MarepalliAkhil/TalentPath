@@ -12,9 +12,11 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const list = useQuery({
     queryKey: ['notifications', 'list'],
-    queryFn: () => api<Paginated<NotificationItem> & { unread_count: number }>('/notifications?page_size=50'),
+    queryFn: () => api<Paginated<NotificationItem> & { unread_count: number; held_count?: number }>('/notifications?page_size=50'),
   });
   const refresh = () => client.invalidateQueries({ queryKey: ['notifications'] });
+  // D-178: notifications that arrived during quiet hours wait until they end (or "Show now").
+  const release = useMutation({ mutationFn: () => api('/notifications/release', { method: 'POST' }), onSuccess: refresh });
   const readAll = useMutation({ mutationFn: () => api('/notifications/read-all', { method: 'POST' }), onSuccess: refresh });
   const open = async (n: NotificationItem) => {
     if (!n.read) await api(`/notifications/${n.id}/read`, { method: 'POST' });
@@ -33,6 +35,17 @@ export function NotificationsPage() {
           </Button>
         }
       />
+      {Boolean(list.data?.held_count) && (
+        <div className="glass mb-4 flex flex-col gap-2 rounded-xl2 p-4 sm:flex-row sm:items-center" role="status">
+          <p className="mr-auto text-sm text-ink">
+            {list.data?.held_count} {list.data?.held_count === 1 ? 'notification is' : 'notifications are'} waiting for your quiet hours to
+            end. Interviews and offers are never held.
+          </p>
+          <Button variant="secondary" disabled={release.isPending} onClick={() => release.mutate()}>
+            Show now
+          </Button>
+        </div>
+      )}
       {list.isPending && <PageLoader />}
       {list.isError && <ErrorNote onRetry={() => void list.refetch()}>We could not load your notifications.</ErrorNote>}
       {list.data?.results.length === 0 && <EmptyState title="You are all caught up" />}

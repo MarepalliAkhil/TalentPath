@@ -127,6 +127,29 @@ All demo accounts share the password in `docs/START_HERE.md` (section 6). Main o
 `recruiter@`, `manager@`, `employee@`, `hr@`, `admin@` on `demo.example`; also `rohini.shetty@demo.example`
 (second HR), `joiner@demo.example`, `tara.bhatt@demo.example`, and the candidates at `@candidates.example`.
 
+## Messages, email activity and the browser extension (D-175, D-178)
+
+`seed_demo` adds conversations for every role: the recruiter with two candidates (one answered in
+TalentPath, one by email, with the original email kept), HR with a candidate in the HR round, the
+demo manager with a report, and the admin with the recruiter. Their emails carry provider events, so
+the timelines are not empty; the recruiter and HR have sourcing leads.
+
+- **Messages:** sign in as `recruiter@demo.example` and open **Messages**, or a candidate card on a
+  job's board (**Messages with the candidate** and **Email activity**: Sent, Delivered, Opened
+  (approximate), Clicked). **New message**, pick a template or **Draft with HIRA**, edit, **Send**.
+  Sign in as that candidate to see it under **Messages**. As `admin@demo.example`, **Messages → Audit
+  view** lists every conversation, read only. Demo addresses never leave the outbox, so the emails are
+  in the admin **Email log**, with the same timelines.
+- **Quiet hours:** **Profile → Quiet hours** (21:00 to 08:00 by default). Notifications that arrive then
+  wait under the bell (**Show now** releases them) and a **Morning summary** comes at 08:30.
+- **Sourcing leads:** as the recruiter or HR, **Sourcing leads** in the sidebar: change a status, or
+  **Invite to apply** with any `@example.com` address (it stays in the outbox).
+- **Browser extension:** build and load it (`docs/EXTENSION.md`), sign in as any demo staff account,
+  **Profile → Connected devices → Connect browser extension**, and type the code into the extension.
+  The recruiter's Actions tab lists new applications and upcoming interviews; HR's lists documents and
+  HR rounds today; the manager's lists leave waiting for them; the employee can check in. Right-click a
+  page as the recruiter or HR to save a sourcing lead.
+
 ## Try it buttons (one-click demo sign-in)
 
 The six "Try as" buttons on `/for-recruiters` sign in to `candidate@`, `recruiter@`, `manager@`, `employee@`, `hr@` and

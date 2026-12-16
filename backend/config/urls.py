@@ -23,4 +23,6 @@ urlpatterns = [
     path("api/", include("performance.urls")),
     path("api/", include("analytics.urls")),
     path("api/", include("ai.urls")),
+    path("api/", include("extension.urls")),
+    path("api/", include("messaging.urls")),
 ]

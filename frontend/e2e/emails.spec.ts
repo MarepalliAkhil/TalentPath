@@ -22,6 +22,7 @@ test('admin previews every candidate email template on the email log', async ({ 
     'Onboarding welcome',
     'Not selected (kind rejection)',
     'Stage update',
+    'Message from the hiring team',
   ]);
   // With the preview closed the whole page is scanned, as e2e/allPages.spec.ts does for every page.
   const closed = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

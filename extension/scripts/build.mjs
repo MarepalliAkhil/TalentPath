@@ -1,0 +1,86 @@
+/**
+ * D-175, D-178: build the TalentPath extension.
+ *
+ *   node scripts/build.mjs [--site https://your-site.example] [--out dist] [--no-zip]
+ *
+ * 1. Vite builds the popup, the lead page and the background service worker into the out folder.
+ * 2. manifest.json is written with the site's origin as the only host permission.
+ * 3. A zip of the folder is written to release/talentpath-extension-<version>.zip (a gitignored
+ *    folder) for Edge Add-ons or the Chrome Web Store. The version comes from package.json.
+ *
+ * The site URL comes from --site, else VITE_SITE_URL, else http://localhost:5173.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { zipSync } from 'fflate';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const site = (flag('--site') || process.env.VITE_SITE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+const outDir = resolve(root, flag('--out') || 'dist');
+const zip = !args.includes('--no-zip');
+
+let origin;
+try {
+  const url = new URL(site);
+  if (!['https:', 'http:'].includes(url.protocol)) throw new Error('protocol');
+  if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    throw new Error('Use https for anything but localhost.');
+  }
+  origin = url.origin;
+} catch (error) {
+  console.error(`The site URL ${JSON.stringify(site)} is not valid: ${error.message}`);
+  process.exit(1);
+}
+
+process.env.VITE_SITE_URL = origin;
+process.env.EXT_OUT_DIR = outDir;
+await build({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'warn' });
+
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const manifest = {
+  manifest_version: 3,
+  name: 'TalentPath',
+  short_name: 'TalentPath',
+  version: pkg.version,
+  description: 'TalentPath notifications, quick actions, messages and sourcing leads for recruiters, HR, managers, employees and admins.',
+  icons: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' },
+  action: {
+    default_title: 'TalentPath',
+    default_popup: 'popup.html',
+    default_icon: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
+  },
+  background: { service_worker: 'background.js', type: 'module' },
+  // Minimal on purpose (docs/EXTENSION.md says why each is needed).
+  permissions: ['storage', 'alarms', 'notifications', 'contextMenus'],
+  host_permissions: [`${origin}/*`],
+  // Only asked for (one exact site) if you point Settings at a different TalentPath address.
+  optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
+  content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
+  minimum_chrome_version: '116',
+};
+writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+
+if (zip) {
+  const files = {};
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else files[relative(outDir, full).split('\\').join('/')] = readFileSync(full);
+    }
+  };
+  walk(outDir);
+  const zipPath = resolve(root, 'release', `talentpath-extension-${pkg.version}.zip`);
+  if (!existsSync(dirname(zipPath))) mkdirSync(dirname(zipPath), { recursive: true });
+  writeFileSync(zipPath, zipSync(files, { level: 9 }));
+  console.log(`Built ${relative(root, outDir)} for ${origin} and ${relative(root, zipPath)}`);
+} else {
+  console.log(`Built ${relative(root, outDir)} for ${origin}`);
+}

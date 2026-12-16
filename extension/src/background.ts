@@ -1,0 +1,187 @@
+/**
+ * D-175, D-178: the background service worker.
+ *
+ * - Fetches the small GET /api/ext/summary every minute while the browser is in use (a window has
+ *   focus), every 5 minutes when it is idle or the server cannot be reached, and stops when signed
+ *   out. A WebSocket is not used: Manifest V3 workers are stopped when idle.
+ * - Shows the unread count on the toolbar badge (also during quiet hours).
+ * - Shows desktop notifications for new items, grouped by type ("3 new applications"), each opening
+ *   the right page; quiet hours, the Morning summary and the notification types come from the
+ *   person's settings on the server.
+ * - Renews its device token in the token's last 14 days (POST /api/ext/renew).
+ * - Adds "Save page to TalentPath as a sourcing lead" to the right-click menu for recruiters and HR.
+ *   Only the address and the title are taken; the page is never read.
+ */
+import { call } from './lib/api';
+import { badgeCount, badgeLabel, badgeText, type Counts } from './lib/badge';
+import { BRAND } from './lib/config';
+import { newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
+import type { Prefs } from './lib/prefs';
+import { getSettings, getState, saveState } from './lib/storage';
+
+interface Summary {
+  user: { name: string; role: string; role_label: string };
+  counts: Counts;
+  badge: number;
+  notifications: Item[];
+  scopes: string[];
+  preferences: Prefs;
+  device?: { renew_due: boolean };
+}
+
+const ALARM = 'talentpath-poll';
+const MENU = 'talentpath-save-lead';
+
+/** The browser is "in use" while one of its windows has focus (no extra permission needed). */
+export async function browserActive(): Promise<boolean> {
+  try {
+    const win = await chrome.windows.getLastFocused();
+    return Boolean(win?.focused);
+  } catch {
+    return false;
+  }
+}
+
+async function schedule(minutes: number) {
+  const current = await chrome.alarms.get(ALARM);
+  if (!current || current.periodInMinutes !== minutes) {
+    await chrome.alarms.clear(ALARM);
+    await chrome.alarms.create(ALARM, { delayInMinutes: minutes, periodInMinutes: minutes });
+  }
+}
+
+async function setBadge(text: string, color: string, title: string) {
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setTitle({ title });
+}
+
+async function show(notices: Notice[], links: Record<string, string>) {
+  for (const n of notices) {
+    links[n.id] = n.link;
+    const options: chrome.notifications.NotificationOptions<true> = n.items?.length
+      ? { type: 'list', iconUrl: 'icons/icon-128.png', title: n.title, message: n.message, items: n.items, priority: 0 }
+      : { type: 'basic', iconUrl: 'icons/icon-128.png', title: n.title, message: n.message, priority: 0 };
+    await chrome.notifications.create(n.id, options);
+  }
+}
+
+async function renewIfDue(summary: Summary) {
+  if (!summary.device?.renew_due) return;
+  try {
+    const answer = await call<{ renewed: boolean; token?: string }>('/ext/renew', { method: 'POST' });
+    if (answer.renewed && answer.token) await saveState({ token: answer.token });
+  } catch {
+    // Try again on the next poll; the old token keeps working until it expires.
+  }
+}
+
+export async function poll(): Promise<void> {
+  const state = await getState();
+  if (!state.token) {
+    await setBadge(state.lastError ? '!' : '', BRAND.danger, 'TalentPath: open to connect this browser');
+    await chrome.alarms.clear(ALARM); // signed out: stop polling
+    await updateMenu([]);
+    return;
+  }
+  let summary: Summary;
+  try {
+    summary = await call<Summary>('/ext/summary');
+  } catch {
+    const after = await getState();
+    if (!after.token) {
+      await setBadge('!', BRAND.danger, 'TalentPath: this browser was disconnected. Open to pair again.');
+      await chrome.alarms.clear(ALARM);
+      await updateMenu([]);
+      return;
+    }
+    // Offline or the server is waking up: try again in 5 minutes.
+    await saveState({ failures: state.failures + 1 });
+    await schedule(nextInterval(false, state.failures + 1));
+    return;
+  }
+  const prefs = summary.preferences ?? state.prefs;
+  const fresh = newItems(summary.notifications, state.seen);
+  const decided = plan(fresh, new Date(), prefs, state);
+  const links = { ...state.links };
+  await show(decided.show, links);
+  await saveState({
+    user: summary.user,
+    scopes: summary.scopes,
+    prefs,
+    seen: remember(state.seen, summary.notifications),
+    pending: decided.pending,
+    digestDay: decided.digestDay,
+    links: Object.fromEntries(Object.entries(links).slice(-50)),
+    failures: 0,
+    lastError: '',
+  });
+  const count = badgeCount(summary.counts);
+  await setBadge(badgeText(count), BRAND.primary, badgeLabel(summary.counts));
+  await renewIfDue(summary);
+  await schedule(nextInterval(await browserActive()));
+  await updateMenu(summary.scopes);
+}
+
+/** The context menu exists only while a recruiter or HR is connected (their token has "leads"). */
+export async function updateMenu(scopes: string[]): Promise<void> {
+  await chrome.contextMenus.removeAll();
+  if (scopes.includes('leads')) {
+    chrome.contextMenus.create({
+      id: MENU,
+      title: 'Save page to TalentPath as a sourcing lead',
+      contexts: ['page', 'link'],
+    });
+  }
+}
+
+async function openSite(path: string) {
+  const settings = await getSettings();
+  const url = new URL(path.startsWith('/') ? path : '/', settings.siteUrl).toString();
+  await chrome.tabs.create({ url });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  void getState().then((s) => updateMenu(s.scopes));
+  void poll();
+});
+
+chrome.runtime.onStartup.addListener(() => void poll());
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) void poll();
+});
+
+// Back to every minute as soon as the browser is used again.
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  void getState().then(async (s) => {
+    if (!s.token) return;
+    const current = await chrome.alarms.get(ALARM);
+    if (current && current.periodInMinutes !== 1) await poll();
+  });
+});
+
+chrome.notifications.onClicked.addListener((id) => {
+  void getState().then(async (s) => {
+    await openSite(s.links[id] ?? '/notifications');
+    await chrome.notifications.clear(id);
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== MENU) return;
+  // Only the address (and the title when the browser gives it) is kept; the page is never read.
+  const url = info.linkUrl || info.pageUrl || '';
+  void saveState({ pendingLead: { url, title: info.linkUrl ? '' : (tab?.title ?? '') } }).then(() =>
+    chrome.windows.create({ url: chrome.runtime.getURL('lead.html'), type: 'popup', width: 420, height: 620 }),
+  );
+});
+
+chrome.runtime.onMessage.addListener((message: { type?: string }, _sender, reply) => {
+  if (message?.type === 'refresh' || message?.type === 'paired' || message?.type === 'signed-out') {
+    void poll().then(() => reply({ ok: true }));
+    return true;
+  }
+  return false;
+});

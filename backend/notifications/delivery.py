@@ -83,7 +83,13 @@ def mask(address: str) -> str:
 
 
 def _secrets() -> list[str]:
-    values = [getattr(settings, "EMAIL_HOST_PASSWORD", ""), getattr(settings, "EMAIL_API_KEY", "")]
+    values = [
+        getattr(settings, "EMAIL_HOST_PASSWORD", ""),
+        getattr(settings, "EMAIL_API_KEY", ""),
+        getattr(settings, "INBOUND_WEBHOOK_SECRET", ""),
+        getattr(settings, "EMAIL_EVENTS_SECRET", ""),
+        getattr(settings, "THREAD_TOKEN_SECRET", ""),
+    ]
     return [v for v in values if v and len(v) >= 4]
 
 
@@ -122,6 +128,12 @@ def hold_reason(email: EmailOutbox, now=None) -> str:
     and the allowlist keep it in the outbox for good; the limits in LIMIT_WAIT only delay it."""
     now = now or timezone.now()
     address = email.to_email.lower()
+    from .models import EmailSuppression, SuppressionReason
+
+    if EmailSuppression.objects.filter(
+        address__iexact=address, reason=SuppressionReason.HARD_BOUNCE
+    ).exists():
+        return "Address bounced: undeliverable"  # D-178: the provider reported a hard bounce
     if is_reserved(address):
         return "Reserved demo address: never sent"
     if not _allowed(address):
@@ -172,7 +184,7 @@ def send_smtp(email: EmailOutbox) -> None:
         body=email.body,
         from_email=f"{name} <{address}>",
         to=[email.to_email],
-        reply_to=[reply_to()],
+        reply_to=[email.reply_to_address or reply_to()],
         connection=conn,
     )
     if email.html_body:
@@ -187,7 +199,7 @@ def _api_payload(email: EmailOutbox, api: str) -> dict:
     if api == "brevo":
         payload = {
             "sender": {"name": name, "email": address},
-            "replyTo": {"email": reply_to()},
+            "replyTo": {"email": email.reply_to_address or reply_to()},
             "to": [{"email": email.to_email}],
             "subject": email.subject,
             "textContent": email.body,
@@ -205,7 +217,7 @@ def _api_payload(email: EmailOutbox, api: str) -> dict:
         return {k: v for k, v in payload.items() if v is not None}
     payload = {
         "from": f"{name} <{address}>",
-        "reply_to": reply_to(),
+        "reply_to": email.reply_to_address or reply_to(),
         "to": [email.to_email],
         "subject": email.subject,
         "text": email.body,
@@ -223,7 +235,8 @@ def _api_payload(email: EmailOutbox, api: str) -> dict:
     return {k: v for k, v in payload.items() if v is not None}
 
 
-def send_api(email: EmailOutbox) -> None:
+def send_api(email: EmailOutbox) -> str:
+    """Send through the API; returns the provider's message id ("" if it gave none)."""
     api = (settings.EMAIL_API_PROVIDER or "").strip().lower()
     if api not in API_PROVIDERS or not settings.EMAIL_API_KEY:
         raise EmailConfigError(
@@ -241,6 +254,15 @@ def send_api(email: EmailOutbox) -> None:
         with urllib.request.urlopen(request, timeout=settings.EMAIL_TIMEOUT) as response:  # noqa: S310 - fixed https URL
             if response.status >= 300:
                 raise RuntimeError(f"Email API answered {response.status}")
+            # The provider's message id is optional (it only links later delivery events).
+            try:
+                read = getattr(response, "read", None)
+                answer = json.loads((read() if read else b"") or b"{}")
+            except (ValueError, TypeError):
+                answer = {}
+            if not isinstance(answer, dict):
+                answer = {}
+            return str(answer.get("messageId") or answer.get("id") or "")[:200]
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"Email API answered {exc.code}") from None
 
@@ -297,7 +319,7 @@ def deliver(email_id, *, from_tick: bool = False, now=None) -> str:
         _finish(email, EmailStatus.HELD, provider=name, hold_reason=reason)
         return EmailStatus.HELD
     try:
-        _sender(name)(email)
+        message_id = _sender(name)(email)
     except Exception as exc:  # any provider error: record it (scrubbed) and back off
         attempts = email.attempts + 1
         error = scrub(f"{type(exc).__name__}: {exc}")
@@ -324,8 +346,20 @@ def deliver(email_id, *, from_tick: bool = False, now=None) -> str:
         sent_at=now,
         last_error="",
         hold_reason="",
+        provider_message_id=message_id if isinstance(message_id, str) else "",
     )
     return EmailStatus.SENT
+
+
+def retry_failed(email: EmailOutbox) -> str:
+    """Admin "Retry" on a failed email (D-175): queue it again with a fresh set of attempts and send
+    it now. Held emails (demo addresses, allowlist) stay held; only failed ones can be retried."""
+    if email.status != EmailStatus.FAILED:
+        raise ValueError("Only failed emails can be retried.")
+    EmailOutbox.objects.filter(pk=email.pk, status=EmailStatus.FAILED).update(
+        status=EmailStatus.QUEUED, attempts=0, last_error="", next_attempt_at=None
+    )
+    return deliver(email.pk)
 
 
 def _finish(email: EmailOutbox, status: str, **fields) -> None:

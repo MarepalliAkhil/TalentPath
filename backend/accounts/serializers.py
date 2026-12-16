@@ -151,7 +151,7 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 
 class NotificationPrefsSerializer(serializers.Serializer):
-    prefs = serializers.DictField(child=serializers.BooleanField())
+    prefs = serializers.DictField(child=serializers.BooleanField(), required=False)
 
     def validate_prefs(self, value):
         from notifications.templates import CATEGORIES

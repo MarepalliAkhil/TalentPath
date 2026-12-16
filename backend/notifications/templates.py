@@ -29,13 +29,19 @@ CATEGORIES = {
     "leave": "Leave and attendance",
     "payroll": "Payslips",
     "team": "Team and hiring updates (staff)",
+    "messages": "Messages from recruiters, HR and your manager",  # D-175
 }
+
+# D-175: shown next to the switches on the profile. Interview invitations and offers always go
+# (notifications.services.ESSENTIAL_KINDS), whatever these say.
+ALWAYS_SENT_NOTE = "Interview invitations and offers are always sent, even if their category is off."
 
 TEMPLATES: dict[str, Template] = {
     # Account
     "registration": Template("account", "Review your profile"),
     "staff_invite": Template("account", "Set your password"),
     "password_reset": Template("account", "Choose a new password"),
+    "extension_connected": Template("account", "Review connected devices"),  # D-178
     "password_changed": Template("account", "Open your profile"),
     "account_updated": Template("account", "Open your profile"),
     "reporting_manager": Template("account", "Open your profile"),  # D-165
@@ -48,6 +54,7 @@ TEMPLATES: dict[str, Template] = {
     "apply_later": Template("applications", "Continue your application"),
     "new_application": Template("team", "Review the application"),
     "candidate_message": Template("team", "Read the message"),
+    "thread_message": Template("messages", "Reply in TalentPath"),  # D-175 message threads
     "recruiter_message": Template("applications", "See your application"),
     "sent_to_hr": Template("team", "Open the HR queue"),
     # Assignment, interviews and the HR round (Prompt 2)

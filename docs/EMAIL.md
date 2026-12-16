@@ -145,6 +145,108 @@ It is only a label: opening an application still needs sign-in and the usual che
 fictional data (`GET /api/outbox/previews`, admin only), at email width or phone width, with the
 plain text and the .ics attachment.
 
+## Message threads and replies (D-175, D-178)
+
+Staff can write to a candidate (about one job) or an employee from **Messages**, the candidate card,
+the employee's onboarding page or the browser extension. Who may contact whom: recruiters their jobs'
+candidates; HR candidates in the HR stages (selected, HR round, offer, onboarding) and employees;
+managers their team; employees their manager and HR contact; admin any user (admin can also read
+every thread in the audit view, read only). Candidates reply in their own threads. Internal notes are
+a different thing and never appear in a thread.
+
+Each message is emailed (category `messages`, which people can switch off on their profile; the bell
+always shows it) in the company layout above, with a **Reply in TalentPath** button. Each message
+records its direction (outgoing or incoming) and its delivery status.
+
+### Mode 1: replies by email (inbound parsing)
+
+Set all three on Render (and `INBOUND_PROVIDER=brevo`, the default):
+
+| Variable | Value |
+| --- | --- |
+| `INBOUND_DOMAIN` | A subdomain that only receives replies, for example `reply.yourdomain.com`. |
+| `INBOUND_WEBHOOK_SECRET` | 32 or more random characters. Brevo sends it with every inbound webhook. Secret. |
+| `THREAD_TOKEN_SECRET` | 32 or more random characters. Signs the reply addresses. Secret; changing it makes old reply addresses stop working. |
+
+Make each value with `python -c "import secrets;print(secrets.token_urlsafe(32))"`.
+
+Every thread email then gets a Reply-To like `reply+<token>@reply.yourdomain.com`. The token is a
+random key kept on that thread member followed by an HMAC-SHA256 signature (`THREAD_TOKEN_SECRET`).
+It names no thread, person or ID, cannot be guessed, and an edited one fails the signature. A reply is
+accepted only from the member's own address. `POST /api/email/inbound`:
+
+- checks the secret (`X-Webhook-Secret` header, `Authorization: Bearer <secret>`, HTTP Basic
+  password, `?key=<secret>` in the URL, or an `X-TalentPath-Signature: sha256=<HMAC of the body>`);
+- reads the provider's format through an adapter (`messaging/inbound.py`: Brevo built in; another
+  provider is one more class);
+- strips quoted history ("On ... wrote:", "Original Message", "From:" blocks, lines starting with
+  ">") and signatures ("-- ", "Sent from my ..."), and keeps the original text for reference (staff see
+  **Show the original email**);
+- accepts at most 3 attachments of PDF, PNG, JPEG, text or Word under 5 MB each, fetches them from
+  Brevo with `EMAIL_API_KEY` and stores them like every other upload (encrypted in the database);
+  others are listed with the reason they were not accepted;
+- adds the reply to the thread and tells the right staff: the bell, the extension and an email
+  (held until their quiet hours end, like any non-essential email);
+- drops unknown or tampered addresses and wrong senders, and logs only which rule dropped them.
+
+**Brevo setup:** **Settings → Inbound parsing** (or Transactional → Inbound): add the subdomain, then
+at your DNS host add the MX record Brevo shows for it (for example `reply.yourdomain.com MX 10
+inbound1.sendinblue.com` and the second one it lists). Webhook URL:
+`https://<your-site>.vercel.app/api/email/inbound` (Vercel passes `/api` to Render) or the Render URL
+directly, with the secret as a header, Basic auth (`https://brevo:<INBOUND_WEBHOOK_SECRET>@...`) or
+`?key=<INBOUND_WEBHOOK_SECRET>`.
+
+### Mode 2: the fallback (no inbound parsing)
+
+With `INBOUND_DOMAIN` (or either secret) empty, thread emails come from the no-reply sender, say
+"Please do not reply to this email", and carry the **Reply in TalentPath** button: it opens the thread
+in the candidate's or employee's own account, and the website shows the same thread. `/api/email/inbound`
+answers 404. Nothing else changes.
+
+## Email activity (D-178)
+
+`POST /api/email/events` takes Brevo's transactional events webhook: sent (`request`), delivered,
+opened (`opened`, `unique_opened`, `proxy_open`), clicked, soft bounce, hard bounce, blocked, spam
+complaint and unsubscribed. It needs `EMAIL_EVENTS_SECRET` (same ways of sending it as above), is
+idempotent (each event is stored once, by the provider's event ID when it sends one, else by message,
+event, time and link), and matches the email by the provider's message ID that the send recorded.
+
+- The **candidate card** and the **employee's onboarding page** show an Email activity timeline per
+  email: Sent, Delivered, Opened (approximate), Clicked, Bounced, with times. Only the email's type is
+  shown (never its text), so blind screening holds. The admin **Email log** shows the same timeline.
+- **"Opened (approximate)":** some mail apps open every email automatically (privacy proxies) and
+  others block tracking, so an open does not mean the person read it. The label has a tooltip that
+  says so, and TalentPath never decides anything from opens.
+- **Hard bounce:** the address is marked undeliverable; every later email to it is held ("Address
+  bounced: undeliverable"), the person who wrote the message gets a bell warning, and the thread and
+  card show it.
+- **Spam complaint or unsubscribe:** non-essential emails to that person stop; interview invitations,
+  offers and account emails still go.
+- **Without the webhook** (`EMAIL_EVENTS_SECRET` empty) the endpoint answers 404 and emails stay at
+  Sent or Failed. Nothing breaks.
+
+**Brevo setup:** **Transactional → Settings → Webhooks → Add a webhook**: URL
+`https://<your-site>.vercel.app/api/email/events`, authentication "Token" or Basic with
+`EMAIL_EVENTS_SECRET` (or `?key=<EMAIL_EVENTS_SECRET>` in the URL), events: Sent, Delivered, Opened,
+Clicked, Soft bounce, Hard bounce, Blocked, Spam, Unsubscribed.
+
+## Quiet hours (D-178)
+
+Each person's quiet hours (default 21:00 to 08:00, Asia/Kolkata, editable on the profile and in the
+extension) hold non-essential bell notifications and emails until they end; the outbox shows such an
+email as waiting. Interview invitations and reminders (an interview within 24 hours), offers, offer
+deadlines and account emails are never held. At the Morning summary time (default 08:30) the tick
+adds one **Morning summary** to the bell with the counts per type. `QUIET_HOURS_ENABLED=false` turns
+holding off for everyone (the automated tests use it).
+
+**Essential emails always go.** Interview invitations (slots, confirmations, links, moves, reminders),
+the HR round and offers (sent, revoked, expired) are sent whatever the preferences say
+(`notifications.services.ESSENTIAL_KINDS`); every other candidate email has a "Choose which emails
+you get" link to the profile's email preferences.
+
+**Retry.** A failed email has a **Retry** button on the admin Email log (and in the extension), which
+sends it again after a confirmation (`POST /api/outbox/<id>/retry`, audited).
+
 ## Contact form (Prompt 4)
 
 The contact form on `/for-recruiters` sends through this same service to `author.email` in

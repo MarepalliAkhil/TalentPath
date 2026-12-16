@@ -7,7 +7,7 @@ import { demoLoginOn } from '@/lib/growth';
 import { HiraAvatar, type HiraPose } from '@/components/HiraAvatar';
 import { Icon } from '@/components/Icon';
 import { AboutMe } from '@/components/AboutMe';
-import { ArchitectureDiagram, Section, SectionBar, SectionMenu, Shot } from '@/components/RecruiterSections';
+import { ArchitectureDiagram, ExtensionShowcase, Section, SectionBar, SectionMenu, Shot } from '@/components/RecruiterSections';
 import { useActiveSection, useScrollToHash, useSnapSections } from '@/lib/sectionSpy';
 import { Button, ErrorNote, SuccessNote, TextAreaField, TextField, buttonClass } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -370,6 +370,8 @@ export function ForRecruitersPage() {
           >
             <FeatureList items={HIRING} />
           </Section>
+
+          <ExtensionShowcase />
 
           <Section
             id="people"

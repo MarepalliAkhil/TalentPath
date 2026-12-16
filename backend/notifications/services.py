@@ -22,6 +22,8 @@ def queue_email(
     bell: bool = True,
     schedule_send: bool = True,
     rendered: tuple[str, str] | None = None,
+    reply_to_address: str = "",
+    send_after=None,
 ) -> EmailOutbox:
     """Write an email to the outbox (branded HTML plus plain text) and hand it to the
     delivery service (D-86), which sends it after the transaction commits.
@@ -30,6 +32,7 @@ def queue_email(
     `bell`: also show it under the person's bell (without any link, which may be single-use).
     `schedule_send`: False leaves the sending to the caller (`send_test_email` sends at once).
     `rendered`: (plain text, html) already built, e.g. an official candidate email (D-172).
+    `send_after`: D-178 quiet hours; the email waits in the outbox until then (the tick sends it).
     """
     from .delivery import SAFETY_NET, schedule
     from .templates import render
@@ -46,24 +49,55 @@ def queue_email(
         attachment_name=name[:120],
         attachment_type=ctype[:60],
         attachment=content,
-        next_attempt_at=timezone.now() + SAFETY_NET,
+        reply_to_address=reply_to_address[:254],
+        next_attempt_at=send_after or timezone.now() + SAFETY_NET,
     )
     if bell and user is not None:
         Notification.objects.create(
             user=user, kind=kind, title=subject[:160], body=f"We emailed {to_email} about this."
         )
-    if schedule_send:
+    if schedule_send and send_after is None:
         schedule(email)
     return email
 
 
+# D-175: process emails a candidate or employee must get whatever their preferences say
+# (interview invitations and offers). Every other category can be switched off on the profile.
+ESSENTIAL_KINDS = frozenset(
+    {
+        "interview_slots",
+        "interview_scheduled",
+        "interview_link",
+        "interview_moved",
+        "hr_round_link",
+        "offer_sent",
+        "offer_revoked",
+        # D-178: never held by quiet hours either: an interview within 24 hours, an offer deadline
+        "interview_reminder",
+        "offer_expired",
+    }
+)
+
+
+def suppression(address: str):
+    """D-178: the provider told us this address bounced, complained or unsubscribed (or None)."""
+    from .models import EmailSuppression
+
+    if not address:
+        return None
+    return EmailSuppression.objects.filter(address__iexact=address.strip()).first()
+
+
 def wants_email(user, kind: str) -> bool:
-    """Notification preferences: account emails always go; other categories can be switched off."""
+    """Notification preferences: account emails always go; other categories can be switched off.
+    D-178: after a spam complaint or an unsubscribe only essential and account emails go."""
     from .templates import category_for
 
     category = category_for(kind)
-    if category == "account":
+    if category == "account" or kind in ESSENTIAL_KINDS:
         return True
+    if suppression(getattr(user, "email", "")) is not None:
+        return False
     from accounts.models import Profile
 
     prefs = Profile.objects.filter(user_id=user.pk).values_list("notification_prefs", flat=True).first() or {}
@@ -104,7 +138,10 @@ def notify(
     `email_content`: a `candidate_emails.Email` (D-172); the email then uses its subject, text and
     HTML instead of the title and body, which stay in the bell.
     """
-    note = Notification.objects.create(user=user, kind=kind, title=title[:160], body=body, link=link[:200])
+    from .quiet import hold_until
+
+    held = hold_until(user, kind)
+    note = bell(user, kind=kind, title=title, body=body, link=link, held_until=held)
     if email and wants_email(user, kind):
         if email_content is not None:
             queue_email(
@@ -116,6 +153,7 @@ def notify(
                 attachment=attachment,
                 bell=False,
                 rendered=(email_content.text, email_content.html),
+                send_after=held,
             )
         else:
             queue_email(
@@ -126,9 +164,35 @@ def notify(
                 body=f"Hi {user.full_name},\n\n{body}\n\n{settings.SITE_URL}{email_link or link}",
                 attachment=attachment,
                 bell=False,
+                send_after=held,
             )
-    push_realtime(user.pk, {"id": str(note.id), "title": note.title, "kind": kind})
     return note
+
+
+_UNSET = object()
+
+
+def bell(user, *, kind: str, title: str, body: str = "", link: str = "", held_until=_UNSET, now=None):
+    """A bell notification (D-178): during the person's quiet hours a non-essential one is held until
+    they end (no realtime pop-up), then it appears with the Morning summary."""
+    if held_until is _UNSET:
+        from .quiet import hold_until
+
+        held_until = hold_until(user, kind, now)
+    note = Notification.objects.create(
+        user=user, kind=kind, title=title[:160], body=body, link=link[:200], held_until=held_until
+    )
+    if held_until is None:
+        push_realtime(user.pk, {"id": str(note.id), "title": note.title, "kind": kind})
+    return note
+
+
+def visible_notifications(user, now=None):
+    """The bell: everything not held for quiet hours (held items appear once quiet hours end)."""
+    from django.db.models import Q
+
+    now = now or timezone.now()
+    return Notification.objects.filter(user=user).filter(Q(held_until__isnull=True) | Q(held_until__lte=now))
 
 
 def issue_ws_ticket(user) -> str:

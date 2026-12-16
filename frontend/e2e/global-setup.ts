@@ -46,6 +46,8 @@ function backendEnv(databaseUrl: string): NodeJS.ProcessEnv {
     CSRF_TRUSTED_ORIGINS: `http://localhost:${E2E_WEB_PORT}`,
     WS_ALLOWED_ORIGINS: `http://localhost:${E2E_WEB_PORT}`,
     PYTHONUNBUFFERED: '1',
+    // Quiet hours (D-178) hold notifications at night; the tests must not depend on the time of day.
+    QUIET_HOURS_ENABLED: 'false',
   };
 }
 

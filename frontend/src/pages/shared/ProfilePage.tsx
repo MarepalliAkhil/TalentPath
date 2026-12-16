@@ -4,10 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { WorkloadCard } from '@/components/WorkloadCard';
 import { useAuth } from '@/auth/AuthContext';
 import { AppearanceCard } from '@/components/AppearanceCard';
+import { ConnectedDevices } from '@/components/ConnectedDevices';
 import { ResumeCard } from '@/components/growth';
 import { ProfileHero } from '@/components/RoleSections';
 import { Icon } from '@/components/Icon';
-import { Button, Card, ErrorNote, PageHeader, PageLoader, SuccessNote, TextAreaField, TextField } from '@/components/ui';
+import { Button, Card, ErrorNote, PageHeader, PageLoader, SelectField, SuccessNote, TextAreaField, TextField } from '@/components/ui';
 import type { AiConsent, AiStatus } from '@/lib/ai';
 import { api, ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -375,27 +376,123 @@ function NotificationsCard({ p, onSaved }: { p: ProfileData; onSaved: (data: Pro
     onSuccess: onSaved,
   });
   return (
+    <div id="email-preferences" className="section-anchor">
+      <Card>
+        <h2 className="font-display text-lg font-semibold text-ink">Email notifications</h2>
+        <p className="mt-1 text-sm text-muted">
+          Everything still appears under the bell. Account emails (password and invitations) always go.
+          {p.notification_note && ` ${p.notification_note}`}
+        </p>
+        <fieldset className="mt-3 flex flex-col gap-2">
+          <legend className="sr-only">Email categories</legend>
+          {p.notification_categories.map((c) => (
+            <label key={c.key} className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={p.notification_prefs[c.key] !== false}
+                disabled={save.isPending}
+                onChange={(e) => save.mutate({ [c.key]: e.target.checked })}
+              />
+              {c.label}
+            </label>
+          ))}
+        </fieldset>
+        {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
+      </Card>
+    </div>
+  );
+}
+
+const TIME_ZONES = [
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Europe/London',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Chicago',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+  'UTC',
+];
+
+/** D-178: quiet hours. Non-essential bell notifications and emails wait until they end; one Morning summary
+ * lists what arrived. The browser extension uses the same settings. */
+function QuietHoursCard({ p, onSaved }: { p: ProfileData; onSaved: (data: ProfileData) => void }) {
+  const q = p.quiet_hours;
+  const [values, setValues] = useState(() => ({
+    quiet_enabled: q?.quiet_enabled ?? true,
+    quiet_start: q?.quiet_start ?? '21:00',
+    quiet_end: q?.quiet_end ?? '08:00',
+    digest_time: q?.digest_time ?? '08:30',
+    time_zone: q?.time_zone ?? 'Asia/Kolkata',
+  }));
+  const save = useMutation({
+    mutationFn: () => api<ProfileData>('/profile/notifications', { method: 'PUT', body: { quiet: values } }),
+    onSuccess: onSaved,
+  });
+  if (!q) return null;
+  const zones = TIME_ZONES.includes(values.time_zone) ? TIME_ZONES : [values.time_zone, ...TIME_ZONES];
+  return (
     <Card>
-      <h2 className="font-display text-lg font-semibold text-ink">Email notifications</h2>
+      <h2 id="quiet-hours" className="font-display text-lg font-semibold text-ink">
+        Quiet hours
+      </h2>
       <p className="mt-1 text-sm text-muted">
-        Everything still appears under the bell. Account emails (password and invitations) always go.
+        During quiet hours, non-essential notifications wait under the bell and non-essential emails wait in the queue. At the summary time
+        you get one Morning summary of what arrived. The browser extension follows the same settings. {q.essential_note}
       </p>
-      <fieldset className="mt-3 flex flex-col gap-2">
-        <legend className="sr-only">Email categories</legend>
-        {p.notification_categories.map((c) => (
-          <label key={c.key} className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              className="h-4 w-4"
-              checked={p.notification_prefs[c.key] !== false}
-              disabled={save.isPending}
-              onChange={(e) => save.mutate({ [c.key]: e.target.checked })}
-            />
-            {c.label}
-          </label>
-        ))}
-      </fieldset>
-      {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
+      <form
+        className="mt-3 grid gap-3 sm:grid-cols-2"
+        aria-labelledby="quiet-hours"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={values.quiet_enabled}
+            onChange={(e) => setValues({ ...values, quiet_enabled: e.target.checked })}
+          />
+          Use quiet hours
+        </label>
+        <TextField
+          label="Quiet from"
+          type="time"
+          value={values.quiet_start}
+          onChange={(e) => setValues({ ...values, quiet_start: e.target.value })}
+        />
+        <TextField
+          label="Until"
+          type="time"
+          value={values.quiet_end}
+          onChange={(e) => setValues({ ...values, quiet_end: e.target.value })}
+        />
+        <TextField
+          label="Morning summary at"
+          type="time"
+          value={values.digest_time}
+          onChange={(e) => setValues({ ...values, digest_time: e.target.value })}
+        />
+        <SelectField label="Time zone" value={values.time_zone} onChange={(e) => setValues({ ...values, time_zone: e.target.value })}>
+          {zones.map((z) => (
+            <option key={z} value={z}>
+              {z.replace('_', ' ')}
+            </option>
+          ))}
+        </SelectField>
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <Button type="submit" className="self-start" disabled={save.isPending}>
+            Save quiet hours
+          </Button>
+          {save.isSuccess && <SuccessNote>Saved. The extension picks this up on its next check.</SuccessNote>}
+          {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
+        </div>
+      </form>
     </Card>
   );
 }
@@ -498,7 +595,9 @@ export function ProfilePage() {
         )}
         {user && ['recruiter', 'manager', 'employee', 'hr'].includes(user.role) && <WorkloadCard />}
         <PasswordCard />
+        {user && user.role !== 'candidate' && <ConnectedDevices />}
         <NotificationsCard p={p} onSaved={store} />
+        <QuietHoursCard p={p} onSaved={store} />
         <AiPrivacyCard />
         <AppearanceCard />
       </div>

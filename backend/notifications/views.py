@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -9,7 +11,7 @@ from core.utils import paginate
 from core.views import PolicyAPIView
 
 from .models import EmailOutbox, Notification
-from .services import issue_ws_ticket
+from .services import issue_ws_ticket, visible_notifications
 
 
 def notification_dict(n: Notification) -> dict:
@@ -21,6 +23,7 @@ def notification_dict(n: Notification) -> dict:
         "link": n.link,
         "read": n.read_at is not None,
         "created_at": n.created_at.isoformat(),
+        "held": bool(n.held_until),  # D-178: arrived during quiet hours
     }
 
 
@@ -51,6 +54,22 @@ def email_log_dict(e: EmailOutbox) -> dict:
         "last_error": e.last_error,
         "hold_reason": e.hold_reason,
         "sent_at": e.sent_at.isoformat() if e.sent_at else None,
+        **activity_dict(e),
+    }
+
+
+def activity_dict(e: EmailOutbox) -> dict:
+    """D-178: the email's timeline (Sent, Delivered, Opened (approximate), Clicked, Bounced) from the
+    provider's events. Without the events webhook it stays at Sent or Failed."""
+    from .activity import timeline
+
+    return {
+        "timeline": timeline(e),
+        "waiting_for_quiet_hours": bool(
+            e.status == "queued"
+            and e.next_attempt_at
+            and e.next_attempt_at > timezone.now() + timedelta(minutes=5)
+        ),
     }
 
 
@@ -58,14 +77,30 @@ class NotificationListView(PolicyAPIView):
     policy_action = "notifications.list"
 
     def get(self, request):
-        qs = Notification.objects.filter(user=request.user)
+        now = timezone.now()
+        qs = visible_notifications(request.user, now)
         if request.query_params.get("unread") == "1":
             qs = qs.filter(read_at__isnull=True)
         response = paginate(self, request, qs, notification_dict)
-        response.data["unread_count"] = Notification.objects.filter(
-            user=request.user, read_at__isnull=True
+        response.data["unread_count"] = (
+            visible_notifications(request.user, now).filter(read_at__isnull=True).count()
+        )
+        # D-178: held for quiet hours; the bell offers "Show now"
+        response.data["held_count"] = Notification.objects.filter(
+            user=request.user, held_until__gt=now
         ).count()
         return response
+
+
+class NotificationReleaseView(PolicyAPIView):
+    """POST /api/notifications/release: show the notifications held for quiet hours now."""
+
+    policy_action = "notifications.list"
+
+    def post(self, request):
+        now = timezone.now()
+        released = Notification.objects.filter(user=request.user, held_until__gt=now).update(held_until=now)
+        return Response({"released": released})
 
 
 class NotificationReadView(PolicyAPIView):
@@ -83,8 +118,8 @@ class NotificationReadAllView(PolicyAPIView):
     policy_action = "notifications.read_all"
 
     def post(self, request):
-        updated = Notification.objects.filter(user=request.user, read_at__isnull=True).update(
-            read_at=timezone.now()
+        updated = (
+            visible_notifications(request.user).filter(read_at__isnull=True).update(read_at=timezone.now())
         )
         return Response({"updated": updated})
 
@@ -143,3 +178,96 @@ class DemoInboxView(PolicyAPIView):
             raise Http404
         emails = EmailOutbox.objects.filter(to_email__iexact=email)[:10]
         return Response({"results": [email_dict(e) for e in emails]})
+
+
+# ---------------------------------------------------------------- D-178: email activity
+KIND_LABELS = {
+    "thread_message": "Message",
+    "application_received": "Application received",
+    "application_status": "Stage update",
+    "interview_slots": "Interview slots",
+    "interview_scheduled": "Interview invitation",
+    "interview_reminder": "Interview reminder",
+    "hr_round_link": "HR round invitation",
+    "offer_sent": "Offer",
+    "lead_invite": "Invitation to apply",
+}
+
+
+def kind_label(kind: str) -> str:
+    return KIND_LABELS.get(kind) or kind.replace("_", " ").capitalize()
+
+
+def activity_row(e: EmailOutbox) -> dict:
+    """One email on a candidate card or an employee profile: its type and timeline only (no subject
+    or text, so nothing hidden by blind screening can show here)."""
+    from .activity import status_label, timeline
+
+    return {
+        "id": str(e.id),
+        "kind": e.kind,
+        "label": kind_label(e.kind),
+        "created_at": e.created_at.isoformat(),
+        "status": e.provider_event or e.status,
+        "status_label": status_label(e),
+        "timeline": timeline(e),
+    }
+
+
+class EmailActivityView(PolicyAPIView):
+    """GET /api/email/activity?application=<id> (candidate card) or ?employee=<id> (employee profile).
+    The same scope as the page it sits on: the application must be one this person can see; an
+    employee's emails are for HR, admin and the employee's own manager."""
+
+    policy_action = "email.activity"
+
+    def get(self, request):
+        import uuid
+
+        from rest_framework.exceptions import NotFound
+
+        from .activity import OPENED_NOTE, suppressed
+
+        def _id(value):
+            try:
+                return uuid.UUID(str(value))
+            except ValueError:
+                raise NotFound() from None
+
+        user = request.user
+        if request.query_params.get("application"):
+            from applications.services import visible_applications
+
+            app = visible_applications(user).filter(pk=_id(request.query_params["application"])).first()
+            if app is None:
+                raise NotFound()
+            person = app.candidate
+            # Emails about this application carry its reference (every candidate email does).
+            qs = EmailOutbox.objects.filter(user=person, body__contains=app.reference)
+        elif request.query_params.get("employee"):
+            from accounts.models import Role
+            from hr.models import Employee
+
+            emp = (
+                Employee.objects.select_related("user", "manager")
+                .filter(pk=_id(request.query_params["employee"]))
+                .first()
+            )
+            allowed = emp is not None and (
+                user.role in (Role.HR, Role.ADMIN)
+                or (emp.manager_id is not None and emp.manager.user_id == user.pk)
+            )
+            if not allowed:
+                raise NotFound()
+            person = emp.user
+            qs = EmailOutbox.objects.filter(user=person)
+        else:
+            raise NotFound()
+        rows = list(qs.prefetch_related("events").order_by("-created_at")[:30])
+        return Response(
+            {
+                "results": [activity_row(e) for e in rows],
+                "undeliverable": suppressed(person.email),
+                "opened_note": OPENED_NOTE,
+            }
+        )

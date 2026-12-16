@@ -99,9 +99,17 @@ Values in `render.yaml` are set for you; the rest Render asks for. Example value
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | `` / `TalentPath` | A sender address the provider has verified. |
 | `EMAIL_ALLOWLIST` | `` | Optional. Comma-separated addresses or `@domains`; anything else is held, not sent. |
 | `EMAIL_MAX_PER_RECIPIENT_PER_HOUR`, `EMAIL_MAX_PER_HOUR`, `EMAIL_DAILY_CAP` | `10`, `60`, `250` | Optional limits. |
+| `EXTENSION_ID` | `` | Optional (D-175). The browser extension's ID from `chrome://extensions` / `edge://extensions`, comma-separated for both. Only these get CORS answers on the extension API. Not a secret. See `docs/EXTENSION.md`. |
+| `EXTENSION_DEV_ID` | `` | Optional (D-178). Your unpacked development build's ID; honoured only with `DEBUG=true`. Leave empty on Render. |
+| `INBOUND_DOMAIN` | `` | Optional (D-178). The subdomain that receives email replies to message threads, e.g. `reply.yourdomain.com`. Needs both secrets below; empty = the no-reply fallback with a "Reply in TalentPath" button. |
+| `INBOUND_WEBHOOK_SECRET` | `` | Optional (D-178). 32+ random characters; Brevo's inbound parsing webhook sends it. Secret. See `docs/EMAIL.md`. |
+| `THREAD_TOKEN_SECRET` | `` | Optional (D-178). 32+ random characters; signs the `reply+<token>` addresses. Secret; changing it invalidates old reply addresses. |
+| `INBOUND_PROVIDER` | `brevo` | Optional (D-178). The inbound email adapter. |
+| `EMAIL_EVENTS_SECRET` | `` | Optional (D-178). 32+ random characters; Brevo's transactional events webhook sends it (email activity timeline, bounces, unsubscribes). Secret. Empty = statuses stay Sent or Failed. |
+| `QUIET_HOURS_ENABLED` | `true` | Optional (D-178). `false` turns quiet hours off for everyone (each person can also switch theirs off on the profile). |
 | `RENDER_EXTERNAL_HOSTNAME` | (set by Render) | Added to `ALLOWED_HOSTS` automatically. |
 
-Optional overrides (normally leave unset): `SITE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `WS_ALLOWED_ORIGINS` (extra values, comma separated, added to the ones built from `FRONTEND_DOMAIN`), `SECURE_HSTS_SECONDS` (default one year in production), `THROTTLE_LOGIN`, `THROTTLE_REGISTER`, `THROTTLE_PASSWORD_RESET`, `THROTTLE_UPLOAD`, `THROTTLE_HIRA`, `THROTTLE_SCHEDULE_LINK`.
+Optional overrides (normally leave unset): `SITE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `WS_ALLOWED_ORIGINS` (extra values, comma separated, added to the ones built from `FRONTEND_DOMAIN`), `SECURE_HSTS_SECONDS` (default one year in production), `THROTTLE_LOGIN`, `THROTTLE_REGISTER`, `THROTTLE_PASSWORD_RESET`, `THROTTLE_UPLOAD`, `THROTTLE_HIRA`, `THROTTLE_SCHEDULE_LINK`, `THROTTLE_EXT_PAIR` (pairing-code exchanges per address, default 10/hour), `THROTTLE_EMAIL_WEBHOOK` (default 120/min).
 
 What production mode enforces (`backend/config/settings.py`, tested in `tests/test_ops.py`):
 

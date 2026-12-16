@@ -162,6 +162,15 @@ def _delete_demo_rows(keep_users: set, keep_jobs: set) -> None:
     users = demo_users().exclude(pk__in=keep_users)
     jobs = Job.objects.filter(created_by__in=users).exclude(pk__in=keep_jobs)
     hiring.reset_hiring(users, jobs)
+    # D-178: demo conversations (messages keep their author protected) and sourcing leads.
+    from extension.models import SourcingLead
+    from messaging.models import Message, Thread
+
+    Thread.objects.filter(person__in=users).delete()
+    # Messages the removed demo accounts wrote in a kept demo person's thread (for example the demo admin
+    # to a demo recruiter that a real application keeps). Threads about real people are never touched.
+    Message.objects.filter(author__in=users, thread__person__in=demo_users()).delete()
+    SourcingLead.objects.filter(created_by__in=users).delete()
     # Only applications made by demo candidates: a real person's application is real data.
     Application.objects.filter(candidate__in=users).delete()
     jobs.delete()

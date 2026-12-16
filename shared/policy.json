@@ -79,7 +79,10 @@
     "/jobs/:slug/apply-chat": ["any"],
     "/worktime": ["recruiter", "manager", "employee", "hr", "admin"],
     "/payroll": ["recruiter", "manager", "employee", "hr", "admin"],
-    "/payroll/payslips/:id": ["recruiter", "manager", "employee", "hr", "admin"]
+    "/payroll/payslips/:id": ["recruiter", "manager", "employee", "hr", "admin"],
+    "/messages": ["candidate", "recruiter", "manager", "employee", "hr", "admin"],
+    "/messages/:id": ["candidate", "recruiter", "manager", "employee", "hr", "admin"],
+    "/recruiter/leads": ["recruiter", "hr"]
   },
   "actions": {
     "system.ping": {"roles": ["any"], "description": "Health check with zero database queries"},
@@ -304,6 +307,27 @@
     "admin.demo_reset": {"roles": ["admin"], "description": "Demo data prompt: rebuild the demo data (demo rows only; needs DEMO_MODE and a real, non-demo admin)"},
     "people.exit": {"roles": ["hr"], "description": "Record an employee's exit with a date and reason (audited)"},
     "people.hiring_record": {"roles": ["authenticated"], "description": "A person's hiring record: themself, their manager or HR; the recruiter-only part for HR and grantees"},
-    "people.hiring_record_grant": {"roles": ["hr"], "description": "Grant, list or revoke access to the recruiter-only part of a hiring record (audited)"}
+    "people.hiring_record_grant": {"roles": ["hr"], "description": "Grant, list or revoke access to the recruiter-only part of a hiring record (audited)"},
+    "ext.devices": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: Connected devices on my profile: make a 6-digit pairing code (5 minutes, single use, rate-limited), list and revoke my browser extension tokens (website only)"},
+    "ext.pair": {"roles": ["any"], "description": "D-175: the browser extension exchanges a pairing code for a device token (the code is the credential; candidates cannot pair; throttled per IP and paused after many wrong codes)"},
+    "ext.summary": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: the extension's badge and notification poll: unread count, latest notifications, action and message counts (device token scope: notifications)"},
+    "ext.notifications": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: mark my notifications read from the extension (scope: notifications)"},
+    "ext.actions": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: my role's quick actions in the extension; each also needs its own website action (for example applications.status) and confirm=true (scope: actions)"},
+    "ext.leads": {"roles": ["recruiter", "hr"], "description": "D-175, D-178: save a page as a sourcing lead (URL, title, a note and an optional job only; never the page contents); one lead per URL and job"},
+    "ext.preferences": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-178: quiet hours, Morning summary time, time zone and desktop notification types (the same settings as the profile)"},
+    "ext.renew": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-178: the extension renews its own device token in its last 14 days (another 90 days; audited)"},
+    "leads.list": {"roles": ["recruiter", "hr"], "description": "D-178: sourcing leads (recruiter: saved by me or linked to my jobs; HR: all)"},
+    "leads.update": {"roles": ["recruiter", "hr"], "description": "D-178: change a lead's status (new, contacted, applied, not a fit) or note"},
+    "leads.invite": {"roles": ["recruiter", "hr"], "description": "D-178: Invite to apply: a company-style invitation email with the job link, with confirm=true (audited, address masked)"},
+    "email.activity": {"roles": ["recruiter", "manager", "hr", "admin"], "description": "D-178: email activity timeline on the candidate card (applications I can see) and the employee profile (HR, admin, their manager); opens are approximate"},
+    "ext.signout": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: the extension's Sign out revokes its own device token"},
+    "messages.list": {"roles": ["candidate", "recruiter", "manager", "employee", "hr", "admin"], "description": "D-175, D-178: message threads I may see (candidates: only their own; staff: threads on applications they can see and their own conversations; admin: their own, or every thread read-only with ?audit=1)"},
+    "messages.read": {"roles": ["candidate", "recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: read one thread (marks it read) and its emailed attachments"},
+    "messages.send": {"roles": ["candidate", "recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: write in a thread; staff may start one with a person they may contact (candidates reply only; admin only in their own conversations)"},
+    "messages.recipients": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-178: people I may contact (recruiter: candidates on my jobs; HR: candidates in HR stages and employees; manager: my team, my manager and HR contact; employee: my manager and HR contact; admin: any user)"},
+    "messages.draft": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175, D-178: templates and Draft with HIRA from the thread and job (a draft to edit, never sent automatically; templates work with the AI off)"},
+    "email.inbound": {"roles": ["any"], "description": "D-175, D-178: the email provider posts replies to thread emails (INBOUND_WEBHOOK_SECRET required; signed reply+<token> addresses)"},
+    "email.events": {"roles": ["any"], "description": "D-178: the email provider posts transactional events (EMAIL_EVENTS_SECRET required; idempotent by event id)"},
+    "outbox.retry": {"roles": ["admin"], "description": "D-175: send a failed email again from the email log or the extension, with confirm=true (audited)"}
   }
 }
