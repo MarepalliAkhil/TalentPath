@@ -250,6 +250,11 @@ export function ApplicationDrawer({ id, onClose }: { id: string; jobId?: string;
             <StatusBadge status={app.status} label={app.status_label} />
             <FitBadge fit={app.fit} />
           </div>
+          {app.reference && (
+            <p className="mt-1 text-xs text-muted">
+              Reference <span className="font-mono tabular-nums text-ink-soft">{app.reference}</span>
+            </p>
+          )}
           {app.blind ? (
             <p className="mt-2 rounded-xl bg-primary-soft px-3 py-2 text-sm text-primary-strong">
               Blind screening: name, contact details, address and education institutions are hidden until the{' '}

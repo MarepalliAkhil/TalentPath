@@ -85,7 +85,7 @@ function ProjectCard({ project: p }: { project: AboutMeContent['projects'][numbe
               href={site}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Visit ${p.name} site (opens in a new tab)`}
+              aria-label={`Visit site: ${p.name} (opens in a new tab)`}
               className={buttonClass('primary', 'min-h-10 px-4')}
             >
               Visit site <Icon name="arrow" className="h-4 w-4" />
@@ -96,7 +96,7 @@ function ProjectCard({ project: p }: { project: AboutMeContent['projects'][numbe
               href={code}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`View ${p.name} code (opens in a new tab)`}
+              aria-label={`View code: ${p.name} (opens in a new tab)`}
               className={buttonClass('secondary', 'min-h-10 px-4')}
             >
               View code <Icon name="code" className="h-4 w-4" />

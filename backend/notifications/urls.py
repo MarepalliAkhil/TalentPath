@@ -16,5 +16,6 @@ urlpatterns = [
     ),
     path("realtime/ticket", views.RealtimeTicketView.as_view(), name="realtime-ticket"),
     path("outbox", views.OutboxView.as_view(), name="outbox"),
+    path("outbox/previews", views.OutboxPreviewView.as_view(), name="outbox-previews"),
     path("demo/inbox", views.DemoInboxView.as_view(), name="demo-inbox"),
 ]

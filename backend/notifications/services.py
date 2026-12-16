@@ -21,6 +21,7 @@ def queue_email(
     attachment: tuple | None = None,
     bell: bool = True,
     schedule_send: bool = True,
+    rendered: tuple[str, str] | None = None,
 ) -> EmailOutbox:
     """Write an email to the outbox (branded HTML plus plain text) and hand it to the
     delivery service (D-86), which sends it after the transaction commits.
@@ -28,12 +29,13 @@ def queue_email(
     `attachment` is an optional (filename, content_type, text) tuple, e.g. an .ics invite.
     `bell`: also show it under the person's bell (without any link, which may be single-use).
     `schedule_send`: False leaves the sending to the caller (`send_test_email` sends at once).
+    `rendered`: (plain text, html) already built, e.g. an official candidate email (D-172).
     """
     from .delivery import SAFETY_NET, schedule
     from .templates import render
 
     name, ctype, content = attachment or ("", "", "")
-    plain, html_body = render(kind=kind, subject=subject, body=body)
+    plain, html_body = rendered or render(kind=kind, subject=subject, body=body)
     email = EmailOutbox.objects.create(
         user=user,
         to_email=to_email,
@@ -93,23 +95,38 @@ def notify(
     email: bool = True,
     email_link: str = "",
     attachment: tuple | None = None,
+    email_content=None,
 ):
     """Bell notification plus (by default) a simulated email.
 
     `email_link` overrides the link in the email only (for example a single-use
     scheduling link that must not be stored in the in-app notification).
+    `email_content`: a `candidate_emails.Email` (D-172); the email then uses its subject, text and
+    HTML instead of the title and body, which stay in the bell.
     """
     note = Notification.objects.create(user=user, kind=kind, title=title[:160], body=body, link=link[:200])
     if email and wants_email(user, kind):
-        queue_email(
-            to_email=user.email,
-            user=user,
-            kind=kind,
-            subject=title,
-            body=f"Hi {user.full_name},\n\n{body}\n\n{settings.SITE_URL}{email_link or link}",
-            attachment=attachment,
-            bell=False,
-        )
+        if email_content is not None:
+            queue_email(
+                to_email=user.email,
+                user=user,
+                kind=kind,
+                subject=email_content.subject,
+                body=email_content.text,
+                attachment=attachment,
+                bell=False,
+                rendered=(email_content.text, email_content.html),
+            )
+        else:
+            queue_email(
+                to_email=user.email,
+                user=user,
+                kind=kind,
+                subject=title,
+                body=f"Hi {user.full_name},\n\n{body}\n\n{settings.SITE_URL}{email_link or link}",
+                attachment=attachment,
+                bell=False,
+            )
     push_realtime(user.pk, {"id": str(note.id), "title": note.title, "kind": kind})
     return note
 

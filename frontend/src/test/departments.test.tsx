@@ -172,13 +172,13 @@ describe('About me projects', () => {
     ).toEqual(['TalentPath', 'Alankar']);
     expect(box).not.toHaveTextContent('PulseLens');
     expect(box).not.toHaveTextContent('BI semantic layer');
-    const visit = within(box).getByRole('link', { name: 'Visit TalentPath site (opens in a new tab)' });
+    const visit = within(box).getByRole('link', { name: 'Visit site: TalentPath (opens in a new tab)' });
     expect(visit).toHaveAttribute('href', window.location.origin);
     expect(visit).toHaveAttribute('target', '_blank');
     expect(visit).toHaveAttribute('rel', 'noopener noreferrer');
-    const code = within(box).getByRole('link', { name: 'View TalentPath code (opens in a new tab)' });
+    const code = within(box).getByRole('link', { name: 'View code: TalentPath (opens in a new tab)' });
     expect(code).toHaveAttribute('href', 'https://github.com/MarepalliAkhil/TalentPath');
-    expect(within(box).getByRole('link', { name: 'View Alankar code (opens in a new tab)' })).toHaveAttribute(
+    expect(within(box).getByRole('link', { name: 'View code: Alankar (opens in a new tab)' })).toHaveAttribute(
       'href',
       'https://github.com/MarepalliAkhil/Alankar',
     );
@@ -187,7 +187,7 @@ describe('About me projects', () => {
   it('hides Visit site while the Alankar link is empty or still the placeholder', () => {
     expect(aboutJson.projects.find((p) => p.name === 'Alankar')?.siteUrl).toBe('');
     renderWith(<AboutMe />);
-    expect(screen.queryByRole('link', { name: /Visit Alankar site/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Visit site: Alankar/ })).not.toBeInTheDocument();
     expect(projectUrl('')).toBe('');
     expect(projectUrl('PASTE_LINK_OR_LEAVE_EMPTY')).toBe('');
     expect(projectUrl('https://alankar.example.org')).toBe('https://alankar.example.org');
@@ -200,7 +200,7 @@ describe('About me projects', () => {
     await userEvent.click(screen.getByRole('heading', { level: 4, name: 'Alankar' }));
     expect(window.open).toHaveBeenLastCalledWith('https://github.com/MarepalliAkhil/Alankar', '_blank', 'noopener,noreferrer');
     const calls = vi.mocked(window.open).mock.calls.length;
-    await userEvent.click(screen.getByRole('link', { name: /View Alankar code/ }));
+    await userEvent.click(screen.getByRole('link', { name: /View code: Alankar/ }));
     expect(vi.mocked(window.open).mock.calls.length).toBe(calls); // the link itself opens, the card does not double up
   });
 });

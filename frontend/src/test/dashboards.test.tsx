@@ -347,6 +347,23 @@ describe('dashboard states', () => {
     expect(within(quick).getByRole('link', { name: /Approvals/ })).toHaveAttribute('href', '/leave/approvals');
     expect(within(quick).queryByRole('link', { name: /Users and roles/ })).not.toBeInTheDocument();
   });
+
+  it("a hiring manager reaches each assigned job's board and candidates from the dashboard (D-172)", async () => {
+    const job = { id: 'j1', title: 'Platform Engineer', status: 'open', status_label: 'Open', applications: 3, new: 1 };
+    mockFetch(baseApi('manager', { extra: { jobs: [job] } }));
+    renderApp('/manager', 'manager');
+    const table = await screen.findByRole('region', { name: 'Jobs assigned to you table' });
+    expect(within(table).getByRole('link', { name: 'Board for Platform Engineer' })).toHaveAttribute('href', '/recruiter/jobs/j1/board');
+    expect(within(table).getByRole('link', { name: 'Candidates for Platform Engineer' })).toBeInTheDocument();
+    expect(within(table).queryByRole('link', { name: /Edit with JD writer/ })).not.toBeInTheDocument(); // recruiters edit
+    expect(within(table).getByText('Open · 3 applicants · 1 new')).toBeInTheDocument(); // the phone summary line
+  });
+
+  it('a hiring manager with no assigned jobs is told how one appears', async () => {
+    mockFetch(baseApi('manager', { extra: { jobs: [] } }));
+    renderApp('/manager', 'manager');
+    expect(await screen.findByText(/No published jobs are assigned to you yet/)).toBeInTheDocument();
+  });
 });
 
 describe('accessibility', () => {

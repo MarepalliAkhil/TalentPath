@@ -488,22 +488,27 @@ function CandidateChat({ slug, title }: { slug: string; title: string }) {
   });
 
   if (chat.isPending) return <PageLoader label="Opening the chat" />;
+  // Same frame (and page heading) as every other state of this page (D-174 follow-up).
   if (chat.error instanceof ApiError && chat.error.status === 409)
     return (
-      <div className="p-4">
-        <SuccessNote>
-          You have already applied for this job.{' '}
-          <Link to="/candidate" className="font-semibold underline">
-            See my applications
-          </Link>
-        </SuccessNote>
-      </div>
+      <Shell title={title} slug={slug}>
+        <div className="p-4">
+          <SuccessNote>
+            You have already applied for this job.{' '}
+            <Link to="/candidate" className="font-semibold underline">
+              See my applications
+            </Link>
+          </SuccessNote>
+        </div>
+      </Shell>
     );
   if (chat.isError || !state)
     return (
-      <div className="p-4">
-        <ErrorNote onRetry={() => void chat.refetch()}>{chat.error ? errorText(chat.error) : 'We could not open the chat.'}</ErrorNote>
-      </div>
+      <Shell title={title} slug={slug}>
+        <div className="p-4">
+          <ErrorNote onRetry={() => void chat.refetch()}>{chat.error ? errorText(chat.error) : 'We could not open the chat.'}</ErrorNote>
+        </div>
+      </Shell>
     );
 
   const busy = send.isPending || upload.isPending;

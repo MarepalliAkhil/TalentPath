@@ -136,10 +136,17 @@ test('board: identity is revealed from the Technical interview stage', async ({ 
 
 test('hiring manager adds a note at Shortlisted', async ({ page }) => {
   await signIn(page, 'manager@demo.example');
-  await page
-    .getByRole('link', { name: /^Board for / })
-    .first()
-    .click();
+  // D-172: the dashboard lists the jobs assigned to this hiring manager, with a Board link that is
+  // on screen on a phone too (no menu needed).
+  const board = page.getByRole('link', { name: /^Board for / }).first();
+  await board.scrollIntoViewIfNeeded();
+  const box = await board.boundingBox();
+  expect(box && box.x + box.width, 'the Board link is not cut off at the right edge').toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 1280,
+  );
+  await board.click();
+  // Count the cards only once the board has loaded; counting earlier skipped the test by mistake.
+  await expect(page.getByRole('region', { name: 'Pipeline columns, scroll sideways for more' })).toBeVisible();
   const shortlisted = page.getByRole('region', { name: /^Shortlisted/ });
   const details = shortlisted.getByRole('button', { name: /^Details and notes for / }).first();
   test.skip((await details.count()) === 0, 'No candidates in Shortlisted for this manager');

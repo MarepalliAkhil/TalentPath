@@ -111,3 +111,48 @@ describe('admin email log', () => {
     expect(screen.getByText('No emails yet')).toBeInTheDocument();
   });
 });
+
+describe('candidate email template previews (D-172)', () => {
+  beforeEach(() => setViewport(1280));
+
+  it('shows each template in a sandboxed frame with its subject, plain text and .ics attachment', async () => {
+    const results = [
+      {
+        template: 'application_received',
+        label: 'Application received',
+        subject: 'Application received: Backend Engineer (Ref APP-2026-48213)',
+        text: 'Dear Priya,\n\nThank you for applying.',
+        html: '<!DOCTYPE html><p>Dear Priya</p>',
+        attachment: null,
+      },
+      {
+        template: 'interview',
+        label: 'Interview invitation (with .ics)',
+        subject: 'Interview invitation: Backend Engineer, Sat 19 Dec 2026, 10:30 (Ref APP-2026-48213)',
+        text: 'Dear Priya,',
+        html: '<!DOCTYPE html><p>Interview</p>',
+        attachment: { name: 'interview.ics', content: 'BEGIN:VCALENDAR' },
+      },
+    ];
+    mockApi({
+      ...signedInApi,
+      '/api/outbox': { ...page([]), provider: 'console', counts: {} },
+      '/api/outbox/previews': { results },
+    });
+    renderApp('/admin/outbox', 'admin');
+    const box = await screen.findByRole('region', { name: 'Candidate email templates' });
+    expect(await within(box).findByTestId('preview-subject')).toHaveTextContent(results[0].subject);
+    expect(within(box).queryByTitle('Preview: Application received')).not.toBeInTheDocument(); // drawn on request
+    expect(await axeViolations()).toEqual([]); // the page with the frame closed, fully scanned
+    await userEvent.click(within(box).getByRole('button', { name: 'Show preview' }));
+    const frame = within(box).getByTitle('Preview: Application received');
+    expect(frame).toHaveAttribute('sandbox', ''); // no scripts, no access to the admin page
+    expect(frame).toHaveAttribute('srcdoc', results[0].html);
+    await userEvent.selectOptions(within(box).getByLabelText('Template'), 'interview');
+    expect(within(box).getByTestId('preview-subject')).toHaveTextContent(results[1].subject);
+    expect(within(box).getByText('Attachment: interview.ics')).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('button', { name: 'Phone width' }));
+    expect(within(box).getByTitle('Preview: Interview invitation (with .ics)')).toHaveStyle({ width: '390px' });
+    expect(await axeViolations(document.body, { iframes: false })).toEqual([]); // the frame itself: Playwright
+  });
+});

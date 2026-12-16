@@ -82,40 +82,63 @@ function TodayInterviews({ items }: { items: TimelineItem[] }) {
   );
 }
 
-function MyJobsTable({ jobs }: { jobs: JobRow[] }) {
+/**
+ * Jobs with links to their board and candidates (D-172). Recruiters see the jobs they posted;
+ * hiring managers see the published jobs assigned to them, so the board is one tap away on any
+ * screen. Below `sm` the status and counts fold into a line under the title so the links stay on
+ * screen without sideways scrolling; wider screens keep the full table.
+ */
+function JobsTable({ jobs, variant }: { jobs: JobRow[]; variant: 'recruiter' | 'manager' }) {
+  const recruiter = variant === 'recruiter';
+  const headingId = recruiter ? 'my-jobs-heading' : 'assigned-jobs-heading';
+  const heading = recruiter ? 'My jobs' : 'Jobs assigned to you';
   return (
-    <section aria-labelledby="my-jobs-heading" className="mb-8">
+    <section aria-labelledby={headingId} className="mb-8">
       <div className="mb-3 flex items-end justify-between">
-        <h2 id="my-jobs-heading" className="font-display text-xl font-semibold text-ink">
-          My jobs
+        <h2 id={headingId} className="font-display text-xl font-semibold text-ink">
+          {heading}
         </h2>
-        <Link to="/recruiter/jobs" className="text-sm font-semibold text-primary-strong hover:underline">
-          See all
-        </Link>
+        {recruiter && (
+          <Link to="/recruiter/jobs" className="text-sm font-semibold text-primary-strong hover:underline">
+            See all
+          </Link>
+        )}
       </div>
       {jobs.length === 0 ? (
-        <p className="glass rounded-xl2 p-4 text-sm text-muted">
-          No jobs yet.{' '}
-          <Link to="/recruiter/jobs/new" className="font-semibold text-primary-strong underline">
-            Post your first job
-          </Link>{' '}
-          with the JD writer.
-        </p>
+        recruiter ? (
+          <p className="glass rounded-xl2 p-4 text-sm text-muted">
+            No jobs yet.{' '}
+            <Link to="/recruiter/jobs/new" className="font-semibold text-primary-strong underline">
+              Post your first job
+            </Link>{' '}
+            with the JD writer.
+          </p>
+        ) : (
+          <p className="glass rounded-xl2 p-4 text-sm text-muted">
+            No published jobs are assigned to you yet. When a recruiter names you as the hiring manager, the job appears here with its
+            board.
+          </p>
+        )
       ) : (
-        <div className="glass-strong overflow-x-auto rounded-xl2" role="region" aria-label="My jobs table" tabIndex={0}>
+        <div
+          className="glass-strong overflow-x-auto rounded-xl2"
+          role="region"
+          aria-label={recruiter ? 'My jobs table' : 'Jobs assigned to you table'}
+          tabIndex={0}
+        >
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-ink/10 text-muted">
                 <th scope="col" className="px-4 py-2 font-semibold">
                   Job
                 </th>
-                <th scope="col" className="px-4 py-2 font-semibold">
+                <th scope="col" className="hidden px-4 py-2 font-semibold sm:table-cell">
                   Status
                 </th>
-                <th scope="col" className="px-4 py-2 font-semibold">
+                <th scope="col" className="hidden px-4 py-2 font-semibold sm:table-cell">
                   Applicants
                 </th>
-                <th scope="col" className="px-4 py-2 font-semibold">
+                <th scope="col" className="hidden px-4 py-2 font-semibold sm:table-cell">
                   New
                 </th>
                 <th scope="col" className="px-4 py-2 font-semibold">
@@ -128,23 +151,28 @@ function MyJobsTable({ jobs }: { jobs: JobRow[] }) {
                 <tr key={j.id} className="border-b border-ink/5">
                   <th scope="row" className="px-4 py-2 font-medium text-ink">
                     {j.title}
+                    <span className="mt-1 block text-xs font-normal text-ink-soft sm:hidden">
+                      {j.status_label} · {j.applications} applicant{j.applications === 1 ? '' : 's'} · {j.new} new
+                    </span>
                   </th>
-                  <td className="px-4 py-2">
+                  <td className="hidden px-4 py-2 sm:table-cell">
                     <StatusBadge status={j.status} label={j.status_label} />
                   </td>
-                  <td className="px-4 py-2 tabular-nums">{j.applications}</td>
-                  <td className="px-4 py-2 tabular-nums">{j.new}</td>
+                  <td className="hidden px-4 py-2 tabular-nums sm:table-cell">{j.applications}</td>
+                  <td className="hidden px-4 py-2 tabular-nums sm:table-cell">{j.new}</td>
                   <td className="px-4 py-2">
-                    <span className="flex flex-wrap gap-3 whitespace-nowrap">
+                    <span className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-3 sm:whitespace-nowrap">
                       <Link to={`/recruiter/jobs/${j.id}/board`} className="font-semibold text-primary-strong underline">
                         Board<span className="sr-only"> for {j.title}</span>
                       </Link>
                       <Link to={`/recruiter/jobs/${j.id}/applications`} className="font-semibold text-primary-strong underline">
                         Candidates<span className="sr-only"> for {j.title}</span>
                       </Link>
-                      <Link to={`/recruiter/jobs/${j.id}/edit`} className="font-semibold text-primary-strong underline">
-                        Edit with JD writer<span className="sr-only">: {j.title}</span>
-                      </Link>
+                      {recruiter && (
+                        <Link to={`/recruiter/jobs/${j.id}/edit`} className="font-semibold text-primary-strong underline">
+                          Edit with JD writer<span className="sr-only">: {j.title}</span>
+                        </Link>
+                      )}
                     </span>
                   </td>
                 </tr>
@@ -177,7 +205,7 @@ export function RecruiterDashboard() {
           quick={RECRUITER_QUICK}
           needsEmpty="New applicants, assignments to mark and interviews to schedule appear here."
           between={<TodayInterviews items={(d.extra.today as TimelineItem[]) ?? []} />}
-          after={<MyJobsTable jobs={(d.extra.jobs as JobRow[]) ?? []} />}
+          after={<JobsTable variant="recruiter" jobs={(d.extra.jobs as JobRow[]) ?? []} />}
         />
       )}
     </DashboardFrame>
@@ -390,6 +418,7 @@ export function ManagerDashboard() {
               <Workload />
             </>
           }
+          after={<JobsTable variant="manager" jobs={(d.extra.jobs as JobRow[]) ?? []} />}
         />
       )}
     </DashboardFrame>

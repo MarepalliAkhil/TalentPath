@@ -207,7 +207,9 @@ def _ics(interview, audience: str) -> tuple:
     job = interview.application.job
     location, note = meeting_details(interview)
     if audience == "candidate":
-        summary = f"Interview: {job.title} ({interview.round.name})"
+        from notifications.candidate_emails import company_for
+
+        summary = f"{interview.round.name} with {company_for(job).name}: {job.title}"
     else:
         summary = f"Interview {who(interview.application)}: {job.title} ({interview.round.name})"
     description = f"{note} Scheduled by HIRA, {get_brand()['assistant']['display']}."
@@ -259,6 +261,8 @@ def _announce_booking(interview, *, rescheduled: bool, silent: bool, link_update
     when = fmt(interview.starts_at)
     location, note = meeting_details(interview)
     verb = "link added" if link_update else "rescheduled" if rescheduled else "confirmed"
+    from notifications import candidate_emails
+
     notify(
         interview.application.candidate,
         kind="interview_scheduled",
@@ -269,6 +273,14 @@ def _announce_booking(interview, *, rescheduled: bool, silent: bool, link_update
         ),
         link="/candidate",
         attachment=_ics(interview, "candidate"),
+        # D-172: the official invitation; the HR round gets its own wording.
+        email_content=candidate_emails.interview_invitation(
+            interview,
+            location=location,
+            note=note,
+            verb=verb,
+            hr_round=interview.round.stage == RoundStage.HR,
+        ),
     )
     for person in interviewers_of(interview):
         notify(

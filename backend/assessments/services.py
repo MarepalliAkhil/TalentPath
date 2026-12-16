@@ -281,7 +281,10 @@ def send(application, actor, payload: dict, *, request=None, now=None, silent=Fa
         after={"window_start": start.isoformat(), "window_end": end.isoformat()},
     )
     if not silent:
+        from notifications import candidate_emails
+
         local_start, local_end = start.astimezone(IST), end.astimezone(IST)
+        token_link = f"/assignment/{issue_link(attempt)}"
         notify(
             application.candidate,
             kind="assignment_link",
@@ -293,7 +296,15 @@ def send(application, actor, payload: dict, *, request=None, now=None, silent=Fa
                 "go and is submitted automatically when the time is up. One attempt only. Link:"
             ),
             link="/candidate",
-            email_link=f"/assignment/{issue_link(attempt)}",
+            email_link=token_link,
+            # D-172: the official "you are shortlisted" layout with the window and the deadline.
+            email_content=candidate_emails.assignment_invitation(
+                application,
+                opens=start,
+                closes=end,
+                minutes=config.duration_minutes,
+                link=candidate_emails.site_link(token_link),
+            ),
         )
     return attempt
 

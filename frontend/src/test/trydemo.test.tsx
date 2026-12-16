@@ -127,7 +127,7 @@ describe('About me', () => {
     }
     expect(box).toHaveTextContent(aboutJson.certifications);
     expect(box).toHaveTextContent(aboutJson.lookingFor);
-    expect(within(box).getByRole('link', { name: 'View TalentPath code (opens in a new tab)' })).toHaveAttribute(
+    expect(within(box).getByRole('link', { name: 'View code: TalentPath (opens in a new tab)' })).toHaveAttribute(
       'href',
       'https://github.com/MarepalliAkhil/TalentPath',
     );

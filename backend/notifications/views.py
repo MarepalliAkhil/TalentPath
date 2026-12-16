@@ -118,6 +118,17 @@ class OutboxView(PolicyAPIView):
         return response
 
 
+class OutboxPreviewView(PolicyAPIView):
+    """D-172: every candidate email template rendered with sample, fictional data (admin only)."""
+
+    policy_action = "outbox.list"
+
+    def get(self, request):
+        from .candidate_emails import previews
+
+        return Response({"results": previews()})
+
+
 class DemoInboxView(PolicyAPIView):
     """Lets visitors of the demo read simulated emails sent to *.example addresses."""
 

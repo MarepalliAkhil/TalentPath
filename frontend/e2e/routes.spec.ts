@@ -56,6 +56,9 @@ const patternRegex = (route: string) => new RegExp(`^${route.replace(/:[a-z]+/g,
 function expected(url: string, status: number, role: Role): boolean {
   const path = new URL(url).pathname;
   if (path.startsWith('/hira/') && status === 404) return true;
+  // Apply with HIRA answers 409 "You have already applied" for a job the demo candidate applied to;
+  // the page shows that note under its own heading (D-147).
+  if (role === 'candidate' && status === 409 && path.startsWith('/api/apply-chat/jobs/')) return true;
   return role === 'anonymous' && status === 401 && path.startsWith('/api/auth/');
 }
 
@@ -104,7 +107,7 @@ async function settle(page: Page) {
   }
 }
 
-async function visit(page: Page, path: string, signedIn = true): Promise<{ title: string; links: string[] }> {
+async function visit(page: Page, path: string, signedIn = true): Promise<{ title: string; links: string[]; landed: string }> {
   await page.goto(path);
   await settle(page);
   await expect(page.locator('h1').first(), `${path} shows a page heading`).toBeVisible();
@@ -114,7 +117,7 @@ async function visit(page: Page, path: string, signedIn = true): Promise<{ title
     expect(await img.getAttribute('alt'), `every image on ${path} has an alt attribute`).not.toBeNull();
   }
   const links = await page.locator('a[href^="/"]').evaluateAll((els) => els.map((a) => a.getAttribute('href') ?? ''));
-  return { title: await page.title(), links };
+  return { title: await page.title(), links, landed: new URL(page.url()).pathname };
 }
 
 function annotate(testInfo: TestInfo, text: string) {
@@ -137,8 +140,10 @@ for (const role of ROLES) {
 
     for (const route of routes.filter((r) => !isPattern(r))) {
       watcher.at(route);
-      const { title, links } = await visit(page, route, role !== 'anonymous');
-      titles.set(route, title);
+      const { title, links, landed } = await visit(page, route, role !== 'anonymous');
+      // A route that only redirects (/dashboard opens the role's dashboard, D-164) shows the page it
+      // lands on, so it has no title of its own to compare.
+      if (landed === route) titles.set(route, title);
       links.forEach((link) => found.add(link.split(/[?#]/)[0]));
     }
 

@@ -112,6 +112,39 @@ day (about 500), so the default cap of 250 leaves room. Credentials are read fro
 
 `backend/notifications/templates.py` maps every operation email (registration, interview links, offers, onboarding, leave, payslips…) to a category and a button. Each email has a plain-text part and a branded HTML part built from `shared/brand.json`; the last link in the text becomes the button. On **Profile → Notifications** people switch categories off (applications, interviews, offers, onboarding, leave, payroll, team). Account emails (registration, password, account changes) cannot be switched off.
 
+## Candidate emails (D-172)
+
+The emails a candidate gets about an application are written in a large-company style by
+`backend/notifications/candidate_emails.py`, in the job's **fictional** company name and colour
+(never a real company):
+
+| Template | Sent as kind | Subject |
+| --- | --- | --- |
+| Application received | `application_received` | `Application received: {Job title} (Ref APP-YYYY-NNNNN)` |
+| Shortlisted: online assignment (opens, deadline, time allowed) | `assignment_link` | `You are shortlisted: online assignment for {Job title} (Ref …)` |
+| Interview invitation (date, time, time zone, mode, .ics attached) | `interview_scheduled` | `Interview invitation: {Job title}, {date and time} (Ref …)`; `rescheduled` / `link added` variants |
+| HR round invitation (.ics attached) | `interview_scheduled` | `HR round invitation: {Job title}, {date and time} (Ref …)` |
+| Offer | `offer_sent` | `Offer of employment: {Job title} (Ref …)`; the salary stays in the letter |
+| Onboarding welcome | `welcome` | `Welcome to {Company}: your first day is {date}` |
+| Not selected (kind, with similar jobs) | `application_status` | `Your application for {Job title} (Ref …)` |
+| Other stage updates | `application_status` | `Update on your application: {Job title} (Ref …)` |
+
+Each has a plain-text part and an HTML part: tables with inline styles, 600 px wide, a dark-mode
+block, the greeting by first name, a summary table, "What happens next", one button with the link
+written out, the Talent Acquisition Team signature, a privacy line linking to `/privacy`, an
+equal-opportunity statement, "This is an automated message; to reply, use the link above." and
+"{Company} · fictional company for demonstration". Every value is escaped and only http(s) links
+are used. The builders read only what a candidate may see, so notes, scores, fit bands, rejection
+reasons and other candidates never reach an email.
+
+**Reference numbers.** Every application has a reference such as `APP-2026-48213` (random digits,
+unique). It appears in the emails, on the candidate's dashboard and in the staff application drawer.
+It is only a label: opening an application still needs sign-in and the usual checks.
+
+**Previews.** **Admin → Email log → Candidate email templates** shows every template with sample,
+fictional data (`GET /api/outbox/previews`, admin only), at email width or phone width, with the
+plain text and the .ics attachment.
+
 ## Contact form (Prompt 4)
 
 The contact form on `/for-recruiters` sends through this same service to `author.email` in
@@ -129,7 +162,7 @@ Notifications**; account emails always go.
 | Operation | Kind | Who gets it |
 | --- | --- | --- |
 | Registration welcome | `registration` | The new candidate |
-| Application received | `application_received` / `new_application` | The candidate / the recruiter |
+| Application received (official layout, D-172) | `application_received` / `new_application` | The candidate / the recruiter |
 | Shortlisted and every other stage change | `application_status` | The candidate |
 | Assignment link | `assignment_link` | The candidate |
 | Assignment submitted or not taken | `assignment_received` / `assignment_submitted` | The candidate / the recruiter |

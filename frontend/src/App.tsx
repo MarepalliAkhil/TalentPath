@@ -14,6 +14,7 @@ import { lazyPage } from '@/lib/lazyPage';
 import { HomePage } from '@/pages/public/HomePage';
 import { LoginPage } from '@/pages/public/LoginPage';
 import { NotFoundPage } from '@/pages/public/NotFoundPage';
+import { useRouteScroll } from '@/lib/routeScroll';
 
 // Pages load on demand (D-170): each page is its own file, fetched the first time it is opened.
 const AdminOverview = lazyPage(() => import('@/pages/admin/AdminOverview').then((m) => m.AdminOverview));
@@ -89,6 +90,8 @@ export function AppRoutes() {
   const { user } = useAuth();
   // Theme, "Reduce transparency" and "Reduce motion" for this person (Prompt 6, src/lib/appearance.ts).
   useAppearanceSync(user?.id);
+  // New pages open at the top (or their #hash); Back returns to where you were (D-172).
+  useRouteScroll();
   return (
     <MotionRoot>
       <WakeNotice />

@@ -116,6 +116,8 @@ export interface AppEvent {
 
 export interface CandidateApplication {
   id: string;
+  /** Readable reference such as APP-2026-48213 (D-172); never used to look an application up. */
+  reference?: string;
   status: string;
   status_label: string;
   created_at: string;
@@ -180,6 +182,8 @@ export interface NoteItem {
 
 export interface StaffApplication {
   id: string;
+  /** Readable reference such as APP-2026-48213 (D-172); never used to look an application up. */
+  reference?: string;
   status: string;
   status_label: string;
   created_at: string;

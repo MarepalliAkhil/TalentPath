@@ -302,8 +302,16 @@ def send(offer, actor, request=None) -> Offer:
             f"{offer.expires_on:%d %b %Y}."
         ),
         link=f"/candidate/offers/{offer.id}",
+        email_content=_offer_email(offer),
     )
     return offer
+
+
+def _offer_email(offer):
+    """D-172: the official offer email. Salary and terms stay in the letter, never in the email."""
+    from notifications import candidate_emails
+
+    return candidate_emails.offer_letter(offer)
 
 
 def normalise_name(value: str) -> str:

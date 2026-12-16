@@ -88,7 +88,7 @@ function ApplicationRow({ app }: { app: CandidateApplication }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['my-applications'] }),
   });
   return (
-    <li className="glass rounded-xl2 p-5">
+    <li id={`application-${app.id}`} className="glass section-anchor rounded-xl2 p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 className="font-display text-lg font-semibold text-ink">
@@ -103,6 +103,11 @@ function ApplicationRow({ app }: { app: CandidateApplication }) {
           <p className="text-sm text-muted">
             {app.job.department} · {app.job.location} · Applied {formatDate(app.created_at)}
           </p>
+          {app.reference && (
+            <p className="mt-1 text-xs text-muted">
+              Reference <span className="font-mono tabular-nums text-ink-soft">{app.reference}</span>
+            </p>
+          )}
         </div>
         <StatusBadge status={app.status} label={app.status_label} />
       </div>

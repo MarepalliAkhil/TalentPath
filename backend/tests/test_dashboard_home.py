@@ -219,3 +219,18 @@ def test_change_versus_last_week(users, make_user, open_job, pdf_bytes):
     ApplicationEvent.objects.create(application=app, from_status=S.TECHNICAL, to_status=S.SELECTED)
     kpi = _kpi(_get(users["recruiter"]), "sent_to_hr")
     assert (kpi["value"], kpi["previous"]) == (1, 1)
+
+
+@pytest.mark.django_db
+def test_manager_dashboard_lists_assigned_jobs_with_counts(users, make_user, make_job, application):
+    """D-172: the hiring manager's dashboard lists the published jobs assigned to them, so the
+    board is reachable from the page they land on. Drafts and other managers' jobs stay out."""
+    from jobs.models import JobStatus
+
+    make_job(title="Draft role", status=JobStatus.DRAFT)
+    make_job(title="Someone else's role", manager=make_user(Role.MANAGER))
+    rows = _get(users["manager"])["extra"]["jobs"]
+    assert [r["title"] for r in rows] == [application.job.title]
+    assert rows[0]["id"] == str(application.job.id)
+    assert rows[0]["applications"] == 1 and rows[0]["new"] == 1
+    assert set(rows[0]) == {"id", "title", "status", "status_label", "applications", "new"}

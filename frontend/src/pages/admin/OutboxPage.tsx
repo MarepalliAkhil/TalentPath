@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Card, EmptyState, ErrorNote, PageHeader, PageLoader, Pager, SelectField } from '@/components/ui';
+import { Card, EmptyState, ErrorNote, PageHeader, PageLoader, Pager, SelectField, buttonClass } from '@/components/ui';
 import { api, qs } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/hooks';
 import type { EmailItem, Paginated } from '@/lib/types';
@@ -60,6 +60,121 @@ const PROVIDERS: Record<string, string> = {
   api: 'Email API (Brevo or Resend): real emails, within the allowlist and limits.',
 };
 
+interface TemplatePreview {
+  template: string;
+  label: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachment: { name: string; content: string } | null;
+}
+
+/**
+ * D-172: every candidate email template, rendered by the server with sample, fictional data. The
+ * HTML is shown in a sandboxed frame (no scripts, no access to this page), at email width or phone width.
+ */
+function TemplatePreviews() {
+  const [chosen, setChosen] = useState('');
+  const [phone, setPhone] = useState(false);
+  // The frame is drawn only on request: it is large, and tools that scan the page cannot enter it.
+  const [open, setOpen] = useState(false);
+  const previews = useQuery({
+    queryKey: ['outbox-previews'],
+    queryFn: () => api<{ results: TemplatePreview[] }>('/outbox/previews'),
+    staleTime: 60_000,
+  });
+  const list = previews.data?.results ?? [];
+  const current = list.find((p) => p.template === chosen) ?? list[0];
+  return (
+    <section aria-labelledby="email-previews" className="glass mb-6 rounded-xl2 p-4">
+      <h2 id="email-previews" className="font-semibold text-ink">
+        Candidate email templates
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        How each candidate email looks, in the job&apos;s fictional company name and colour. Sample data only.
+      </p>
+      {previews.isPending && <PageLoader />}
+      {previews.isError && <ErrorNote onRetry={() => void previews.refetch()}>We could not load the template previews.</ErrorNote>}
+      {current && (
+        <>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="max-w-sm flex-1">
+              <SelectField label="Template" value={current.template} onChange={(e) => setChosen(e.target.value)}>
+                {list.map((p) => (
+                  <option key={p.template} value={p.template}>
+                    {p.label}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+            <div className="flex gap-2" role="group" aria-label="Preview width">
+              <button
+                type="button"
+                aria-pressed={!phone}
+                onClick={() => setPhone(false)}
+                className={buttonClass(phone ? 'ghost' : 'secondary', 'min-h-10 px-3')}
+              >
+                Email width
+              </button>
+              <button
+                type="button"
+                aria-pressed={phone}
+                onClick={() => setPhone(true)}
+                className={buttonClass(phone ? 'secondary' : 'ghost', 'min-h-10 px-3')}
+              >
+                Phone width
+              </button>
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-ink">
+            <span className="text-muted">Subject: </span>
+            <span className="font-semibold" data-testid="preview-subject">
+              {current.subject}
+            </span>
+          </p>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="email-preview-frame"
+            onClick={() => setOpen((v) => !v)}
+            className={buttonClass('secondary', 'mt-2 min-h-10 px-4')}
+          >
+            {open ? 'Hide preview' : 'Show preview'}
+          </button>
+          <div id="email-preview-frame">
+            {open && (
+              <div className="mt-2 overflow-x-auto rounded-xl bg-canvas p-2">
+                <iframe
+                  title={`Preview: ${current.label}`}
+                  sandbox=""
+                  srcDoc={current.html}
+                  className="mx-auto block h-[42rem] rounded-lg border-0 bg-white"
+                  style={{ width: phone ? 390 : 640, maxWidth: '100%' }}
+                />
+              </div>
+            )}
+          </div>
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer font-semibold text-primary-strong">Show the plain text</summary>
+            <p className="mt-2 whitespace-pre-wrap break-words text-ink-soft">{current.text}</p>
+          </details>
+          {current.attachment && (
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer font-semibold text-primary-strong">Attachment: {current.attachment.name}</summary>
+              <pre
+                tabIndex={0}
+                className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-canvas p-2 text-xs text-ink-soft"
+              >
+                {current.attachment.content}
+              </pre>
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 const STATUS_STYLE: Record<string, string> = {
   sent: 'bg-success-soft text-success',
   queued: 'bg-warning-soft text-warning',
@@ -84,6 +199,7 @@ export function OutboxPage() {
         intro={data ? (PROVIDERS[data.provider] ?? data.provider) : 'Every email the platform writes, and what happened to it.'}
       />
       {data?.config && <SetupSummary config={data.config} />}
+      <TemplatePreviews />
       {data && (
         <p className="mb-3 text-sm text-muted">
           {['sent', 'queued', 'held', 'failed'].map((key) => `${data.counts[key] ?? 0} ${key}`).join(' · ')}

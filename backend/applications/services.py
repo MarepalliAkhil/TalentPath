@@ -83,12 +83,15 @@ def apply_to_job(
     process_application(application)
     broadcast_board(application, event="new")
     if not silent:
+        from notifications import candidate_emails
+
         notify(
             candidate,
             kind="application_received",
             title=f"Application received: {job.title}",
             body=f"Thanks for applying to {job.title}. We will update you here as it moves forward.",
             link="/candidate",
+            email_content=candidate_emails.application_received(application),
         )
         notify(
             job.created_by,
@@ -234,17 +237,27 @@ def move_application(
     if new_status == S.SELECTED:
         _tell_hr(application, silent)
     if not silent:
+        from notifications import candidate_emails
+
         label = CANDIDATE_STATUS_WORDS.get(new_status, S(new_status).label)
+        rejected = new_status == S.REJECTED
         body = (
             rejection_message(application)
-            if new_status == S.REJECTED
+            if rejected
             else f"Your application for {application.job.title} has moved to: {label}."
+        )
+        # D-172: the official layout. A rejection never carries the reason or the recruiter's note.
+        email = (
+            candidate_emails.rejection(application, suggested_jobs(application))
+            if rejected
+            else candidate_emails.status_update(application, label)
         )
         notify(
             application.candidate,
             kind="application_status",
-            title=f"Update on {application.job.title}: {label}",
+            title=email.subject if rejected else f"Update on {application.job.title}: {label}",
             body=body,
+            email_content=email,
             link="/internal-jobs"
             if application.source == "internal"
             else "/jobs"

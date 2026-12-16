@@ -75,8 +75,10 @@ export function setViewport(width: number) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
 }
 
-export async function axeViolations(node: Element = document.body) {
+export async function axeViolations(node: Element = document.body, { iframes = true }: { iframes?: boolean } = {}) {
   const result = await axe.run(node, {
+    // jsdom cannot message into a frame; pages with a sandboxed preview frame pass iframes: false.
+    iframes,
     rules: {
       // jsdom has no layout engine, so contrast is checked in Playwright instead.
       'color-contrast': { enabled: false },

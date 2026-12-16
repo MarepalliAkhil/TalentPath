@@ -84,6 +84,7 @@ def candidate_application_dict(app: Application, detail: bool = False) -> dict:
     job = app.job
     data = {
         "id": str(app.id),
+        "reference": app.reference,
         "status": app.status,
         "status_label": CANDIDATE_STATUS_WORDS.get(app.status, app.get_status_display()),
         "created_at": app.created_at.isoformat(),
@@ -143,6 +144,7 @@ def staff_application_dict(app: Application, viewer: User, detail: bool = False)
     blind = is_blind(app)
     data = {
         "id": str(app.id),
+        "reference": app.reference,
         "status": app.status,
         "status_label": app.get_status_display(),
         "source": app.source,

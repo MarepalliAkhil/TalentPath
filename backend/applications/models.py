@@ -1,7 +1,10 @@
+import re
+import secrets
 import uuid
 
 from django.conf import settings
-from django.db import models
+from django.db import IntegrityError, models, transaction
+from django.utils import timezone
 
 from core.fields import EncryptedTextField
 
@@ -48,6 +51,19 @@ class Source(models.TextChoices):
     HIRA_CHAT = "hira_chat", "Applied via HIRA chat"  # D-144: the conversational application
 
 
+REFERENCE_RE = re.compile(r"^APP-\d{4}-\d{5}$")
+
+
+def new_reference(year: int) -> str:
+    """A readable application reference such as APP-2026-48213 (D-172).
+
+    The five digits are random, not a counter, so a reference says nothing about how many people
+    applied and cannot be walked through. It is a label for emails and phone calls only: every page
+    and API still finds an application by its id and checks the signed-in person may see it.
+    """
+    return f"APP-{year:04d}-{secrets.randbelow(90000) + 10000:05d}"
+
+
 class Application(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="applications")
@@ -88,6 +104,8 @@ class Application(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     hr_outcome_at = models.DateTimeField(null=True, blank=True)
+    # D-172: shown to the candidate and staff and in every candidate email; never used for access.
+    reference = models.CharField(max_length=16, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -99,6 +117,24 @@ class Application(models.Model):
 
     def __str__(self) -> str:
         return f"{self.candidate_id} -> {self.job_id}"
+
+    def save(self, *args, **kwargs):
+        if self.reference:
+            return super().save(*args, **kwargs)
+        year = timezone.localtime(self.created_at or timezone.now()).year
+        for _ in range(12):
+            self.reference = new_reference(year)
+            if Application.objects.filter(reference=self.reference).exists():
+                continue
+            try:
+                # A savepoint, so losing a race for the same reference can be retried in place.
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                if not Application.objects.filter(reference=self.reference).exists():
+                    raise  # another constraint (one application per job and candidate): not ours to retry
+        self.reference = ""
+        raise IntegrityError("Could not find a free application reference; try again.")
 
     @property
     def candidate_code(self) -> str:

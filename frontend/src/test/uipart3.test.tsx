@@ -65,12 +65,33 @@ function fakeObserver() {
   };
 }
 
+/**
+ * Puts the window at a scroll position where section `id` sits just under the sticky bars and
+ * fires a scroll event, as a reader scrolling there would (D-172: the scroll-spy reads real
+ * positions). Earlier sections are above the reading line, later ones below the fold.
+ */
+function scrollToSection(id: string) {
+  const order = Array.from(document.querySelectorAll('section[id]')).map((el) => el.id);
+  const at = order.indexOf(id);
+  expect(at).toBeGreaterThan(0);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 1200 + at * 600 });
+  order.forEach((sid, i) => {
+    const el = document.getElementById(sid)!;
+    const top = i < at ? -400 - (at - i) * 600 : i === at ? 40 : 900 + (i - at) * 600;
+    el.getBoundingClientRect = () => ({ top, bottom: top + 560, left: 0, right: 800, width: 800, height: 560, x: 0, y: top }) as DOMRect;
+  });
+  act(() => {
+    window.dispatchEvent(new Event('scroll'));
+  });
+}
+
 const STORY = `The ${brand.name} story`;
 
 beforeEach(() => setViewport(1280));
 afterEach(() => {
   window.matchMedia = realMatchMedia;
   vi.unstubAllGlobals();
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
 });
 
 // ---------------------------------------------------------------- the film
@@ -172,12 +193,11 @@ describe('story film', () => {
 // ---------------------------------------------------------------- For recruiters
 describe('For recruiters page', () => {
   it('highlights the section in view in the menu and the phone bar, and moves with the bar', async () => {
-    const show = fakeObserver();
     mockApi({ ...publicApi });
     renderApp('/for-recruiters');
     const menu = screen.getByRole('navigation', { name: 'On this page' });
     expect(within(menu).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'location');
-    show((el) => el.id === 'security', true);
+    scrollToSection('security');
     await waitFor(() =>
       expect(within(menu).getByRole('link', { name: 'Security and privacy' })).toHaveAttribute('aria-current', 'location'),
     );
@@ -187,6 +207,15 @@ describe('For recruiters page', () => {
     expect(bar).toHaveTextContent('9 of 12');
     expect(within(menu).getByRole('link', { name: 'Honest limits' })).toHaveAttribute('aria-current', 'location');
     expect(window.location.hash).toBe('#limits'); // replaceState keeps the address in step
+  });
+
+  it('opens at section 1 without a hash and at the named section with one (D-172)', async () => {
+    mockApi({ ...publicApi });
+    const first = renderApp('/for-recruiters');
+    expect(screen.getByTestId('section-bar')).toHaveTextContent('1 of 12');
+    first.unmount();
+    renderApp('/for-recruiters#security');
+    expect(screen.getByTestId('section-bar')).toHaveTextContent('8 of 12');
   });
 
   it('names no real company anywhere, including the story and the tours', async () => {

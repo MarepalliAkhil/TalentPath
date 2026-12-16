@@ -754,8 +754,37 @@ def manager(user, now) -> dict:
         "needs": needs[:NEEDS_LIMIT],
         "charts": [heat_section, hours_section, usage_section],
         "recent": _recent_notifications(user),
-        "extra": {"presence": presence, "week": calendar},
+        "extra": {"presence": presence, "week": calendar, "jobs": _assigned_jobs(user)},
     }
+
+
+def _assigned_jobs(user) -> list[dict]:
+    """Published jobs this hiring manager is assigned to, newest first, so the dashboard can link
+    straight to each job's board and candidates (D-172). Scoping comes from `visible_jobs`."""
+    from django.db.models import Q
+
+    from applications.models import ApplicationStatus as S
+    from jobs.services import visible_jobs
+
+    jobs = (
+        visible_jobs(user, with_counts=False)
+        .annotate(
+            n=Count("applications", distinct=True),
+            fresh=Count("applications", filter=Q(applications__status=S.APPLIED), distinct=True),
+        )
+        .order_by("-created_at")[:8]
+    )
+    return [
+        {
+            "id": str(j.id),
+            "title": j.title,
+            "status": j.status,
+            "status_label": j.get_status_display(),
+            "applications": j.n,
+            "new": j.fresh,
+        }
+        for j in jobs
+    ]
 
 
 # ---------------------------------------------------------------- employee

@@ -450,9 +450,11 @@ def _move_messages(employee_id) -> None:
 
 
 def _welcome_messages(employee_id) -> None:
-    employee = Employee.objects.select_related("user", "manager__user", "buddy__user", "department").get(
-        pk=employee_id
-    )
+    from notifications import candidate_emails
+
+    employee = Employee.objects.select_related(
+        "user", "manager__user", "buddy__user", "department", "company", "hired_from__application"
+    ).get(pk=employee_id)
     start = employee.joined_on.strftime("%a %d %b %Y").replace(" 0", " ")
     notify(
         employee.user,
@@ -462,6 +464,7 @@ def _welcome_messages(employee_id) -> None:
         body=f"Your employee ID is {employee.code} and your first day is {start}. "
         "Sign in to see your checklist, your buddy and your first-week plan.",
         link="/welcome",
+        email_content=candidate_emails.onboarding_welcome(employee),  # D-172
     )
     if employee.manager:
         notify(
