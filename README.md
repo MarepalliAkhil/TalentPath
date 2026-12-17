@@ -4,13 +4,17 @@
 
 **One platform from job post to an employee's first payslip.** A candidate finds a job, applies with a resume, is shortlisted with an explainable score, takes a timed assignment, is interviewed on a slot the assistant HIRA booked, passes an HR round, accepts an offer, uploads joining documents and becomes an employee with one confirmed action, then checks in, applies for leave and gets a payslip like any employee. Built alone as a portfolio project by Akhil Marepalli. Every person, company and job in it is fictional.
 
-**Live demo:** `https://<your-app>.vercel.app` (placeholder until deployed; see [docs/DEPLOY.md](docs/DEPLOY.md)) · **For recruiters:** `/for-recruiters` on the live site
+**Live demo:** [talentpath-akhil.vercel.app](https://talentpath-akhil.vercel.app) · **Try any role in one click:** [For recruiters](https://talentpath-akhil.vercel.app/for-recruiters) · **Video walkthrough:** [YouTube](https://youtu.be/NDoIyr249Pk) · **Browser extension:** [download the zip](https://talentpath-akhil.vercel.app/downloads/talentpath-extension.zip) ([how to install](docs/EXTENSION.md))
+
+[![Watch the TalentPath demo on YouTube](https://img.youtube.com/vi/NDoIyr249Pk/maxresdefault.jpg)](https://youtu.be/NDoIyr249Pk)
+
+*Click the image to watch the full walkthrough: one candidate's journey from job search to first payslip, through all six roles.*
 
 > The first request after a quiet spell can take up to a minute: the backend runs on a free plan that sleeps. The app shows "Waking up the server" and retries by itself.
 
 ## Try it
 
-Use the **Try as** buttons on the For recruiters page (when demo mode is on), or sign in with any of these (password `Demo@Pass2026` for all). On a first sign-in HIRA offers a short tour of the screens for that role; **Take the tour again** is in the profile menu.
+Use the **Try as** cards on the [For recruiters](https://talentpath-akhil.vercel.app/for-recruiters) page or the [sign-in page](https://talentpath-akhil.vercel.app/login) (when demo mode is on), or sign in with any of these (password `Demo@Pass2026` for all). On a first sign-in HIRA offers a short tour of the screens for that role; **Take the tour again** is in the profile menu.
 
 | Role | Email | Start here |
 | --- | --- | --- |
@@ -167,15 +171,15 @@ Step by step, with every environment variable: **[docs/DEPLOY.md](docs/DEPLOY.md
 ## Honest limits
 
 - All data is synthetic. Emails and meeting links are simulated; nothing reaches a real inbox or calendar.
-- No payroll or payments. No real calendar integration.
+- Payroll is calculation only: no money is moved. No real calendar integration.
 - The assistants are rule based: predictable and testable, but narrower than a chatbot.
 - One free backend instance: the in-memory channel layer and cache would need Redis for more instances.
 - Free hosting sleeps; the first request after 15 quiet minutes waits for the server to wake.
 
 ## Documentation
 
-[START_HERE](docs/START_HERE.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [PROGRESS](docs/PROGRESS.md) · [DEPLOY](docs/DEPLOY.md) · [MATCHING](docs/MATCHING.md) · [ASK_HIRA](docs/ASK_HIRA.md) · [HIRA](docs/HIRA.md) · [HR](docs/HR.md) · [ANALYTICS](docs/ANALYTICS.md)
+[START_HERE](docs/START_HERE.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [PROGRESS](docs/PROGRESS.md) · [DEPLOY](docs/DEPLOY.md) · [MATCHING](docs/MATCHING.md) · [ASK_HIRA](docs/ASK_HIRA.md) · [HIRA](docs/HIRA.md) · [HR](docs/HR.md) · [ANALYTICS](docs/ANALYTICS.md) · [EXTENSION](docs/EXTENSION.md) · [DEMO_GUIDE](docs/DEMO_GUIDE.md) · [AI_EVALS](docs/AI_EVALS.md)
 
 ## Author
 
-Akhil Marepalli, B.Tech Computer Science, KL University · [GitHub](https://github.com/MarepalliAkhil) · [LinkedIn](https://www.linkedin.com/in/akhil-marepalli-56694532b)
+Akhil Marepalli, B.Tech Computer Science, KL University · [GitHub](https://github.com/MarepalliAkhil) · [LinkedIn](https://www.linkedin.com/in/akhil-marepalli-56694532b) · [Portfolio](https://port-folio-r894.vercel.app) · [Demo video](https://youtu.be/NDoIyr249Pk) · akhimarepalli666@gmail.com
