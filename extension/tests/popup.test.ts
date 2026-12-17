@@ -294,7 +294,7 @@ describe('notifications, tabs, messages and settings', () => {
     root.dispatchEvent(new Event('submit', { cancelable: true }));
     await flush();
     expect(onSave).toHaveBeenCalledWith({
-      quiet_enabled: true,
+      quiet_enabled: false, // D-182: off until switched on
       quiet_start: '21:00',
       quiet_end: '07:30',
       digest_time: '08:30',

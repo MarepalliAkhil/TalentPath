@@ -11,11 +11,16 @@
  * - Renews its device token in the token's last 14 days (POST /api/ext/renew).
  * - Adds "Save page to TalentPath as a sourcing lead" to the right-click menu for recruiters and HR.
  *   Only the address and the title are taken; the page is never read.
+ *
+ * D-182 (notifications that did not appear): quiet hours were on by default (21:00 to 08:00 India
+ * time), so every evening item was held; they are now off until switched on. The first check after
+ * pairing no longer floods old items (a "since" time), icons use absolute extension URLs, and each
+ * check records a diagnostics line (time, result) for the Settings tab.
  */
 import { call } from './lib/api';
 import { badgeCount, badgeLabel, badgeText, type Counts } from './lib/badge';
 import { BRAND } from './lib/config';
-import { newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
+import { baseline, newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
 import type { Prefs } from './lib/prefs';
 import { getSettings, getState, saveState } from './lib/storage';
 
@@ -56,14 +61,22 @@ async function setBadge(text: string, color: string, title: string) {
   await chrome.action.setTitle({ title });
 }
 
-async function show(notices: Notice[], links: Record<string, string>) {
+export async function show(notices: Notice[], links: Record<string, string>): Promise<number> {
+  const iconUrl = chrome.runtime.getURL('icons/icon-128.png');
+  let shown = 0;
   for (const n of notices) {
     links[n.id] = n.link;
     const options: chrome.notifications.NotificationOptions<true> = n.items?.length
-      ? { type: 'list', iconUrl: 'icons/icon-128.png', title: n.title, message: n.message, items: n.items, priority: 0 }
-      : { type: 'basic', iconUrl: 'icons/icon-128.png', title: n.title, message: n.message, priority: 0 };
-    await chrome.notifications.create(n.id, options);
+      ? { type: 'list', iconUrl, title: n.title, message: n.message, items: n.items, priority: 1 }
+      : { type: 'basic', iconUrl, title: n.title, message: n.message, priority: 1 };
+    try {
+      await chrome.notifications.create(n.id, options);
+      shown += 1;
+    } catch {
+      // The browser refused (for example notifications blocked); the diagnostics line says so.
+    }
   }
+  return shown;
 }
 
 async function renewIfDue(summary: Summary) {
@@ -78,7 +91,9 @@ async function renewIfDue(summary: Summary) {
 
 export async function poll(): Promise<void> {
   const state = await getState();
+  const checked = new Date().toISOString();
   if (!state.token) {
+    await saveState({ lastCheck: checked, lastResult: 'Not connected' });
     await setBadge(state.lastError ? '!' : '', BRAND.danger, 'TalentPath: open to connect this browser');
     await chrome.alarms.clear(ALARM); // signed out: stop polling
     await updateMenu([]);
@@ -96,16 +111,21 @@ export async function poll(): Promise<void> {
       return;
     }
     // Offline or the server is waking up: try again in 5 minutes.
-    await saveState({ failures: state.failures + 1 });
+    await saveState({ failures: state.failures + 1, lastCheck: checked, lastResult: 'Could not reach TalentPath; trying again in 5 minutes' });
     await schedule(nextInterval(false, state.failures + 1));
     return;
   }
   const prefs = summary.preferences ?? state.prefs;
-  const fresh = newItems(summary.notifications, state.seen);
+  const since = state.since ?? baseline(summary.notifications, new Date());
+  const fresh = state.since ? newItems(summary.notifications, state.seen, since) : [];
   const decided = plan(fresh, new Date(), prefs, state);
   const links = { ...state.links };
-  await show(decided.show, links);
+  const shown = await show(decided.show, links);
+  const held = fresh.length - decided.show.length;
   await saveState({
+    since,
+    lastCheck: checked,
+    lastResult: `OK: ${fresh.length} new, ${shown} shown${held > 0 ? `, ${held} held or grouped` : ''}`,
     user: summary.user,
     scopes: summary.scopes,
     prefs,

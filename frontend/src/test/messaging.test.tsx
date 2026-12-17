@@ -51,9 +51,11 @@ describe('Connected devices', () => {
       'POST /api/ext/devices/d1/revoke': { ...device, active: false, revoked_at: '2026-12-16T10:01:00Z' },
     });
     renderWith(
-      <main>
-        <ConnectedDevices />
-      </main>,
+      <MemoryRouter>
+        <main>
+          <ConnectedDevices />
+        </main>
+      </MemoryRouter>,
     );
     const list = await screen.findByRole('list', { name: 'Connected devices' });
     expect(within(list).getByText("Chrome on Akhil's laptop")).toBeInTheDocument();

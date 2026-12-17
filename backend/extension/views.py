@@ -316,3 +316,59 @@ class SignOutView(ExtensionAccess, PolicyAPIView):
             raise ValidationError({"detail": "Sign out of the extension from the extension."})
         tokens.revoke(request.auth, request.user, request, via="extension")
         return Response({"detail": "Signed out. This device is no longer connected."})
+
+
+class TestNotificationView(ExtensionAccess, PolicyAPIView):
+    """POST /api/ext/test-notification (D-182): the extension's "Send a test notification"."""
+
+    policy_action = "notifications.test"
+    device_scope = "notifications"
+
+    def post(self, request):
+        from notifications.services import send_test_notification
+
+        note = send_test_notification(request.user, "browser extension")
+        return Response({**notification_dict(note), "group": "system", "essential": True}, status=201)
+
+
+class DashboardCardView(PolicyAPIView):
+    """GET/PUT /api/ext/card (D-182): the dashboard's "TalentPath for your browser" card: the
+    person's connected browsers (name, approximate browser, last use) and whether they dismissed it
+    (kept on the server, so it stays dismissed on every computer). Website only."""
+
+    policy_actions = {"GET": "ext.dashboard_card", "PUT": "ext.dashboard_card"}
+
+    def get(self, request):
+        return Response(_card(request.user))
+
+    def put(self, request):
+        from accounts.models import Profile
+
+        dismissed = request.data.get("dismissed")
+        if not isinstance(dismissed, bool):
+            raise ValidationError({"dismissed": "Send true or false."})
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        profile.ui_state = {**(profile.ui_state or {}), "extension_card_dismissed": dismissed}
+        profile.save(update_fields=["ui_state", "updated_at"])
+        return Response(_card(request.user))
+
+
+def _card(user) -> dict:
+    from accounts.models import Profile
+
+    now = timezone.now()
+    state = Profile.objects.filter(user=user).values_list("ui_state", flat=True).first() or {}
+    devices = DeviceToken.objects.filter(user=user, revoked_at__isnull=True, expires_at__gt=now).order_by(
+        "-last_used_at", "-created_at"
+    )
+    return {
+        "dismissed": bool(state.get("extension_card_dismissed")),
+        "devices": [
+            {
+                "name": d.name,
+                "browser": d.browser,
+                "last_used_at": d.last_used_at.isoformat() if d.last_used_at else None,
+            }
+            for d in devices[:5]
+        ],
+    }

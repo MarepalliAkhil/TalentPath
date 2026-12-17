@@ -232,8 +232,8 @@ Clicked, Soft bounce, Hard bounce, Blocked, Spam, Unsubscribed.
 
 ## Quiet hours (D-178)
 
-Each person's quiet hours (default 21:00 to 08:00, Asia/Kolkata, editable on the profile and in the
-extension) hold non-essential bell notifications and emails until they end; the outbox shows such an
+Quiet hours are **off until the person switches them on** (D-182). When on, the window (default
+21:00 to 08:00, Asia/Kolkata, editable on the profile and in the extension) holds non-essential bell notifications and emails until they end; the outbox shows such an
 email as waiting. Interview invitations and reminders (an interview within 24 hours), offers, offer
 deadlines and account emails are never held. At the Morning summary time (default 08:30) the tick
 adds one **Morning summary** to the bell with the counts per type. `QUIET_HOURS_ENABLED=false` turns

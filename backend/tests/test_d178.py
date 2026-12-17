@@ -172,7 +172,7 @@ def _quiet_now(zone="Asia/Kolkata"):
     ],
 )
 def test_quiet_hours_cross_midnight_in_the_persons_time_zone(zone, local_time, expected):
-    conf = quiet.from_prefs({"time_zone": zone})
+    conf = quiet.from_prefs({"time_zone": zone, "quiet_enabled": True})  # switched on (D-182: off by default)
     h, m = map(int, local_time.split(":"))
     now = datetime(2026, 12, 16, h, m, tzinfo=ZoneInfo(zone))
     assert quiet.in_quiet_hours(conf, now) is expected
@@ -181,7 +181,7 @@ def test_quiet_hours_cross_midnight_in_the_persons_time_zone(zone, local_time, e
         assert ends.strftime("%H:%M") == "08:00" and ends > now
 
 
-def test_defaults_are_9pm_to_8am_india_with_a_830_summary():
+def test_defaults_are_9pm_to_8am_india_with_a_830_summary_switched_off():
     conf = quiet.from_prefs({})
     assert (conf["quiet_start"], conf["quiet_end"], conf["digest_time"], conf["time_zone"]) == (
         "21:00",
@@ -189,7 +189,8 @@ def test_defaults_are_9pm_to_8am_india_with_a_830_summary():
         "08:30",
         "Asia/Kolkata",
     )
-    assert conf["quiet_enabled"] is True and all(conf["desktop_types"].values())
+    # D-182: the window is ready but off until the person switches it on.
+    assert conf["quiet_enabled"] is False and all(conf["desktop_types"].values())
 
 
 def test_quiet_hours_hold_bell_and_non_essential_email_but_not_essential_ones(users, settings, client_for):
@@ -466,8 +467,8 @@ def test_draft_with_hira_replies_from_the_thread_with_ai_off(users, client_for, 
     thread = Thread.objects.get()
     client_for("candidate").post(f"/api/messages/threads/{thread.id}", {"body": "Can we move it to Friday?"})
     draft = client_for("recruiter").post("/api/messages/draft", {"thread": str(thread.id)}).data
-    assert draft["template"] == "reply" and draft["ai_generated"] is False and draft["sent"] is False
-    assert "Thank you for your message" in draft["body"]
+    assert draft["template"] == "general_reply" and draft["ai_generated"] is False and draft["sent"] is False
+    assert draft["intent"] == "reschedule" and "different time" in draft["body"]
     assert thread.messages.count() == 2  # nothing sent
 
 

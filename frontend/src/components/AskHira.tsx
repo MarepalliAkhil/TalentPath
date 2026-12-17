@@ -10,6 +10,7 @@ import { HrCardView } from './hr';
 import { HiraAvatar } from './HiraAvatar';
 import { AiConsentNotice, AiLabel, ProposalCard } from './HiraAi';
 import { Icon } from './Icon';
+import { VoiceButton } from './VoiceButton';
 import { errorText } from '@/lib/pipeline';
 import { Button } from './ui';
 
@@ -369,6 +370,7 @@ export function AskHira() {
               placeholder="Type your question"
               className="min-h-11 flex-1 rounded-xl border border-ink/15 bg-white px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
+            <VoiceButton target={input} value={text} onChange={setText} compact />
             <button
               type="submit"
               aria-label="Send"

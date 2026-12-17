@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TalentPath: not seeing notifications?</title>
+    <link rel="stylesheet" href="./src/popup/popup.css" />
+  </head>
+  <body class="page">
+    <main class="stack help">
+      <header class="header"><img src="logo.png" alt="" class="logo" /><h1>Not seeing TalentPath notifications?</h1></header>
+      <p>Open the extension's <strong>Settings</strong> tab and press <strong>Send a test notification</strong>. The
+        diagnostics line there shows the last check, its result, whether the browser allows notifications and whether
+        your quiet hours are on now. If the test does not pop up, check these in order:</p>
+      <ol>
+        <li><strong>Quiet hours.</strong> If they are on, only interviews within 24 hours and offer deadlines pop up
+          then. Change them in the Settings tab or on your TalentPath profile.</li>
+        <li><strong>Windows notifications for the browser.</strong> Windows Settings, System, Notifications: turn
+          Notifications on, then turn on <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> in the list
+          of apps, with banners allowed.</li>
+        <li><strong>Do not disturb (Focus).</strong> Windows Settings, System, Notifications: turn Do not disturb off,
+          or allow the browser under "Set priority notifications". Focus sessions also hide banners.</li>
+        <li><strong>Notification centre.</strong> Missed banners wait in the Windows notification centre (the bell or
+          date at the right of the taskbar).</li>
+        <li><strong>The browser is running.</strong> The extension checks only while Chrome or Edge is open (every
+          minute while you use it, every 5 minutes otherwise). In Chrome, Settings, System, "Continue running
+          background apps when Google Chrome is closed" keeps it checking after the last window closes; Edge has
+          "Continue running background extensions and apps when Microsoft Edge is closed".</li>
+        <li><strong>Still nothing?</strong> Disconnect the browser (Settings, Sign out) and pair it again from your
+          TalentPath profile.</li>
+      </ol>
+      <p class="muted">macOS: System Settings, Notifications, Google Chrome or Microsoft Edge: Allow notifications.</p>
+    </main>
+  </body>
+</html>

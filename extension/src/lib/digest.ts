@@ -49,9 +49,20 @@ export interface Notice {
 export const MAX_SEEN = 200;
 const SUMMARY_KIND = 'morning_summary';
 
-export function newItems(items: Item[], seen: string[]): Item[] {
+/**
+ * Unread items not shown before. `since` (D-182) is the newest item's time when this browser was
+ * paired: older items are history, not news, so the first check does not flood the screen.
+ */
+export function newItems(items: Item[], seen: string[], since: string | null = null): Item[] {
   const known = new Set(seen);
-  return items.filter((n) => !n.read && !known.has(n.id));
+  const after = since ? Date.parse(since) : Number.NEGATIVE_INFINITY;
+  return items.filter((n) => !n.read && !known.has(n.id) && Date.parse(n.created_at) > after);
+}
+
+/** The time to start from on the first check after pairing (the newest item, or now). */
+export function baseline(items: Item[], now: Date): string {
+  const newest = items.reduce((max, n) => Math.max(max, Date.parse(n.created_at) || 0), 0);
+  return new Date(Math.max(newest, 0) || now.getTime()).toISOString();
 }
 
 export function remember(seen: string[], items: Item[]): string[] {

@@ -22,7 +22,8 @@ export const TYPE_LABELS: Record<string, string> = {
 };
 
 export const DEFAULT_PREFS: Prefs = {
-  quiet_enabled: true,
+  // D-182: off until the person switches it on (on by default it hid every evening notification).
+  quiet_enabled: false,
   quiet_start: '21:00',
   quiet_end: '08:00',
   digest_time: '08:30',

@@ -3,3 +3,7 @@ dist/
 dist-e2e/
 *.zip
 release/
+dist-dev/
+# D-182: the private key is only for store publishing; never commit it
+keys/
+*.pem

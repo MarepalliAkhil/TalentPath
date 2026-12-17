@@ -78,6 +78,13 @@ class ThreadsView(ExtensionAccess, PolicyAPIView):
         if request.user.role not in rules.STARTERS:
             raise PermissionDenied("Candidates reply in their own conversations.")
         thread = services.get_or_start(request.user, str(request.data.get("to") or ""))
+        subject = " ".join(str(request.data.get("subject") or "").split())[:160]
+        if subject and not thread.messages.exists():
+            # D-183: a new conversation takes the chosen template's subject (the email's subject too).
+            from .models import Thread
+
+            Thread.objects.filter(pk=thread.pk).update(subject=subject)
+            thread.subject = subject
         services.send(
             thread,
             request.user,
@@ -143,7 +150,12 @@ class TemplatesView(ExtensionAccess, PolicyAPIView):
         if kind not in ThreadKind.values:
             kind, *_ = _context(request, request.query_params)
         return Response(
-            {"results": [{"key": t["key"], "label": t["label"]} for t in drafts.template_list(kind)]}
+            {
+                "results": [
+                    {"key": t["key"], "label": t["label"], "purpose": t["purpose"]}
+                    for t in drafts.template_list(kind)
+                ]
+            }
         )
 
 
@@ -174,8 +186,101 @@ class DraftView(ExtensionAccess, PolicyAPIView):
             known=known,
             blind=blind,
             thread=thread,
+            application=application,
         )
         result["sent"] = False
+        return Response(result)
+
+
+class RewriteView(ExtensionAccess, PolicyAPIView):
+    """POST /api/messages/rewrite {text, style: shorter | formal | friendly, thread | to}: a quick
+    rewrite of the writer's own draft (D-183). Never sent by itself."""
+
+    policy_action = "messages.draft"
+    device_scope = "messages"
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "hira"
+
+    def post(self, request):
+        kind = request.data.get("kind") or request.query_params.get("kind") or ""
+        application = None
+        if kind not in ThreadKind.values or request.data.get("thread") or request.data.get("to"):
+            kind, _person, _job, _company, application = _context(request, request.data)
+        known = ()
+        if application is not None:
+            from ai.copilot import _known
+
+            known = _known(application)
+        result = drafts.rewrite(
+            request.user,
+            text=str(request.data.get("text") or ""),
+            style=str(request.data.get("style") or ""),
+            kind=kind,
+            known=known,
+        )
+        result["sent"] = False
+        return Response(result)
+
+
+class TranslateView(ExtensionAccess, PolicyAPIView):
+    """D-185: GET whether translation is offered (the AI provider must be on); POST
+    {text, target: en | hi | te, thread | to} translates a draft, or {message, target} an incoming
+    message for reading. Names are replaced by "[first name]" before the model sees the text and put
+    back after; numbers, dates, links and placeholders must come back unchanged. Logged in the AI usage
+    log; the AI caps apply."""
+
+    policy_actions = {"GET": "messages.read", "POST": "messages.read"}
+    device_scope = "messages"
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "hira"
+
+    def get(self, request):
+        from .translate import LANGUAGES, available
+
+        ok, why = available(request.user)
+        return Response(
+            {
+                "available": ok,
+                "reason": why,
+                "languages": [{"code": k, "label": v} for k, v in LANGUAGES.items()],
+            }
+        )
+
+    def post(self, request):
+        from .drafts import PLACEHOLDER, _scrub
+        from .translate import translate
+
+        target = str(request.data.get("target") or "")
+        blind = False
+        if not (request.data.get("message") or request.data.get("to") or request.data.get("thread")):
+            raise ValidationError(
+                {"detail": "Choose a message to translate, or a conversation for the draft."}
+            )
+        if request.data.get("message"):
+            from .models import Message
+
+            message = (
+                Message.objects.select_related("thread", "thread__person")
+                .filter(pk=_uuid(request.data["message"]))
+                .first()
+            )
+            if message is None or not rules.can_see(request.user, message.thread):
+                raise NotFound()
+            person, text = message.thread.person, services.body_for(message, request.user)
+            blind = PLACEHOLDER in text
+        else:
+            if request.user.role not in rules.STARTERS:
+                raise PermissionDenied("Candidates translate the messages they receive.")
+            _kind, person, _job, _company, application = _context(request, request.data)
+            text = str(request.data.get("text") or "")
+            if application is not None:
+                from applications.blind import is_blind
+
+                blind = is_blind(application)
+        result = translate(request.user, _scrub(text, person), target)
+        if not blind:
+            parts = (person.full_name or "").split()
+            result["text"] = result["text"].replace(PLACEHOLDER, parts[0] if parts else "there")
         return Response(result)
 
 

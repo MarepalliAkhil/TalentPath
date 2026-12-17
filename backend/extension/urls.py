@@ -15,6 +15,8 @@ urlpatterns = [
     path("ext/leads/<uuid:pk>", views.LeadView.as_view(), name="ext-lead"),
     path("ext/leads/<uuid:pk>/invite", views.LeadInviteView.as_view(), name="ext-lead-invite"),
     path("ext/preferences", views.PreferencesView.as_view(), name="ext-preferences"),
+    path("ext/test-notification", views.TestNotificationView.as_view(), name="ext-test-notification"),
+    path("ext/card", views.DashboardCardView.as_view(), name="ext-card"),
     path("ext/renew", views.RenewView.as_view(), name="ext-renew"),
     path("ext/signout", views.SignOutView.as_view(), name="ext-signout"),
 ]

@@ -62,6 +62,30 @@ export interface MessageDraft {
   ai_generated: boolean;
   template: string;
   sent: false;
+  /** D-183: the template's subject (a new conversation uses it). */
+  subject?: string;
+  /** D-183: what the last incoming message asked for (reschedule, salary, document, ...). */
+  intent?: string;
+  /** D-183: facts to fill before sending, such as "[confirm interview time]". */
+  placeholders?: string[];
+}
+
+/** D-183: "[confirm interview time]"-style gaps (not "[first name]", filled in when sent). */
+export const FILL_RE = /\[(?!first name\])[^[\]\n]{2,60}\]/g;
+
+export function gaps(text: string): string[] {
+  return Array.from(new Set(text.match(FILL_RE) ?? []));
+}
+
+/** D-185: Devanagari or Telugu script: offer "Translate to English" for reading. */
+export function looksNonEnglish(text: string): boolean {
+  return /\p{Script=Devanagari}|\p{Script=Telugu}/u.test(text);
+}
+
+export interface TranslationInfo {
+  available: boolean;
+  reason: string;
+  languages: { code: 'en' | 'hi' | 'te'; label: string }[];
 }
 
 export function threadsUrl(filter?: { application?: string; employee?: string; audit?: boolean }): string {

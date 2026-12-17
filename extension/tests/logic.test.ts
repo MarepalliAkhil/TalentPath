@@ -16,7 +16,9 @@ const item = (id: string, extra: Partial<Item> = {}): Item => ({
   group: 'applications',
   ...extra,
 });
-const prefs: Prefs = { ...DEFAULT_PREFS }; // 21:00 to 08:00 India time, summary at 08:30
+// D-182: quiet hours are off by default; these tests are for a person who switched them on
+// (21:00 to 08:00 India time, summary at 08:30).
+const prefs: Prefs = { ...DEFAULT_PREFS, quiet_enabled: true };
 const empty = { pending: emptyPending(), digestDay: null };
 
 describe('badge', () => {
@@ -131,5 +133,21 @@ describe('new items, grouping and the Morning summary', () => {
     expect(nextInterval(true)).toBe(1);
     expect(nextInterval(false)).toBe(5);
     expect(nextInterval(true, 2)).toBe(5);
+  });
+});
+
+describe('D-182: the first check after pairing', () => {
+  it('starts from the newest item, so older ones are not shown as new', async () => {
+    const { baseline } = await import('../src/lib/digest');
+    const items = [item('a', { created_at: '2026-12-16T09:00:00Z' }), item('b', { created_at: '2026-12-16T10:00:00Z' })];
+    const since = baseline(items, new Date('2026-12-17T00:00:00Z'));
+    expect(since).toBe('2026-12-16T10:00:00.000Z');
+    expect(newItems(items, [], since)).toEqual([]);
+    expect(newItems([...items, item('c', { created_at: '2026-12-16T10:05:00Z' })], [], since).map((n) => n.id)).toEqual(['c']);
+    expect(baseline([], new Date('2026-12-17T00:00:00Z'))).toBe('2026-12-17T00:00:00.000Z');
+  });
+  it('has quiet hours off unless the person switches them on', () => {
+    expect(DEFAULT_PREFS.quiet_enabled).toBe(false);
+    expect(plan([item('a')], ist(23), DEFAULT_PREFS, empty).show).toHaveLength(1);
   });
 });

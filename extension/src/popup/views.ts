@@ -4,6 +4,7 @@
  */
 import type { Item } from '../lib/digest';
 import { TIME_ZONES, type Prefs } from '../lib/prefs';
+import { insertAt, recogniserClass, VOICE_LANGUAGES, VOICE_NOTE, type Recogniser } from '../lib/voice';
 import type { Settings } from '../lib/storage';
 import { clear, h, when } from './dom';
 
@@ -331,6 +332,69 @@ export function renderThreads(
   );
 }
 
+/**
+ * D-184: a microphone button for a message box. Tap to start, tap to stop; interim words appear at the
+ * cursor and stay editable. The first time, `ensureMic` opens the permission page (popups cannot ask).
+ */
+export function voiceTools(area: HTMLTextAreaElement, ensureMic: () => Promise<boolean>): HTMLElement {
+  const Recognition = recogniserClass();
+  if (!Recognition) {
+    return h('p', { className: 'muted', title: 'Voice typing is not available in this browser.' }, 'Voice typing is not available here.');
+  }
+  const lang = h('select', { 'aria-label': 'Voice typing language' }, ...VOICE_LANGUAGES.map((l) => h('option', { value: l.code }, l.label)));
+  const status = h('p', { className: 'note', role: 'status' });
+  const button = h('button', { type: 'button', className: 'btn ghost', 'aria-pressed': 'false' }, 'Voice typing');
+  let current: Recogniser | null = null;
+  let before = '';
+  let after = '';
+  let committed = '';
+  button.addEventListener('click', async () => {
+    if (current) {
+      current.stop();
+      return;
+    }
+    if (!(await ensureMic())) {
+      status.textContent = 'Allow the microphone in the page that opened, then tap Voice typing again.';
+      return;
+    }
+    const at = area.selectionStart ?? area.value.length;
+    before = area.value.slice(0, at);
+    after = area.value.slice(at);
+    committed = '';
+    const r = new Recognition();
+    r.lang = lang.value;
+    r.interimResults = true;
+    r.continuous = true;
+    r.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) committed = `${committed} ${result[0]?.transcript ?? ''}`.trim();
+        else interim += result[0]?.transcript ?? '';
+      }
+      area.value = insertAt(before, `${committed} ${interim}`, after);
+    };
+    r.onerror = (event) => {
+      status.textContent =
+        event.error === 'not-allowed' ? 'The microphone is blocked. Open Settings, then Voice typing help.' : 'Voice typing stopped.';
+    };
+    r.onend = () => {
+      current = null;
+      if (committed) area.value = insertAt(before, committed, after);
+      button.textContent = 'Voice typing';
+      button.setAttribute('aria-pressed', 'false');
+      if (status.textContent === `Listening... ${VOICE_NOTE}`) status.textContent = '';
+      area.focus();
+    };
+    current = r;
+    button.textContent = 'Stop';
+    button.setAttribute('aria-pressed', 'true');
+    status.textContent = `Listening... ${VOICE_NOTE}`;
+    r.start();
+  });
+  return h('div', { className: 'stack' }, h('div', { className: 'row' }, button, lang), status);
+}
+
 function draftTools(templates: { key: string; label: string }[], onDraft: (template: string) => Promise<string>, area: HTMLTextAreaElement) {
   const select = h(
     'select',
@@ -370,6 +434,7 @@ export function renderThread(
     onReply: (body: string) => Promise<void>;
     onBack: () => void;
     onOpen: (path: string) => void;
+    ensureMic?: () => Promise<boolean>;
   },
 ): HTMLElement {
   const area = h('textarea', { 'aria-label': 'Your reply', rows: 3, maxlength: 5000 });
@@ -398,6 +463,7 @@ export function renderThread(
       : [
           handlers.templates.length ? draftTools(handlers.templates, handlers.onDraft, area) : null,
           area,
+          handlers.ensureMic ? voiceTools(area, handlers.ensureMic) : null,
           h(
             'button',
             {
@@ -456,6 +522,7 @@ export function renderCompose(handlers: {
   draft: (to: string, template: string) => Promise<string>;
   send: (to: string, body: string) => Promise<void>;
   onBack: () => void;
+  ensureMic?: () => Promise<boolean>;
 }): HTMLElement {
   const root = h('div', { className: 'stack' });
   const results = h('ul', { className: 'list', 'aria-label': 'People you can message' });
@@ -470,6 +537,7 @@ export function renderCompose(handlers: {
       h('p', {}, h('span', { className: 'muted' }, 'To: '), h('strong', {}, r.label)),
       templates.length ? draftTools(templates, (t) => handlers.draft(r.key, t), area) : h('span', {}),
       area,
+      handlers.ensureMic ? voiceTools(area, handlers.ensureMic) : h('span', {}),
       h(
         'button',
         {
@@ -565,11 +633,38 @@ export function defaultDeviceName(): string {
   return `${browser} on ${os}`;
 }
 
+export interface Diagnostics {
+  lastCheck: string | null;
+  lastResult: string;
+  /** chrome.notifications.getPermissionLevel(): 'granted' or 'denied'. */
+  permission: string;
+  quietNow: boolean;
+}
+
+/** D-182: one line that says why notifications may not appear. */
+export function diagnosticsText(d: Diagnostics, now = new Date()): string {
+  const when = d.lastCheck
+    ? `${Math.max(0, Math.round((now.getTime() - Date.parse(d.lastCheck)) / 60_000))} min ago`
+    : 'not yet';
+  return [
+    `Last check: ${when}`,
+    `result: ${d.lastResult || 'none yet'}`,
+    `browser notifications: ${d.permission === 'granted' ? 'allowed' : d.permission === 'denied' ? 'blocked' : 'unknown'}`,
+    `quiet hours now: ${d.quietNow ? 'yes' : 'no'}`,
+  ].join(' · ');
+}
+
 export function renderSettings(
   settings: Settings,
   prefs: Prefs,
   user: { name: string; role_label: string } | null,
-  handlers: { onSave: (patch: Partial<Prefs>) => Promise<void>; onSignOut: () => Promise<void> },
+  handlers: {
+    onSave: (patch: Partial<Prefs>) => Promise<void>;
+    onSignOut: () => Promise<void>;
+    onTest?: () => Promise<void>;
+    onHelp?: () => void;
+  },
+  diagnostics?: Diagnostics,
 ): HTMLElement {
   const enabled = h('input', { type: 'checkbox', id: 'quiet-on', checked: prefs.quiet_enabled });
   const start = h('input', { type: 'time', id: 'quiet-start', value: prefs.quiet_start });
@@ -583,6 +678,45 @@ export function renderSettings(
     label,
   }));
   const note = h('p', { className: 'note', role: 'status' });
+  const testNote = h('p', { className: 'note', role: 'status' });
+  const check = h(
+    'fieldset',
+    {},
+    h('legend', {}, 'Check notifications'),
+    diagnostics ? h('p', { className: 'muted', id: 'diagnostics' }, diagnosticsText(diagnostics)) : null,
+    diagnostics?.permission === 'denied'
+      ? h('p', { className: 'note error' }, 'This browser blocks notifications from TalentPath. See the help for how to allow them.')
+      : null,
+    h(
+      'div',
+      { className: 'row' },
+      handlers.onTest
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn ghost',
+              onClick: async () => {
+                testNote.className = 'note';
+                testNote.textContent = 'Sending...';
+                try {
+                  await handlers.onTest!();
+                  testNote.textContent = 'Sent. It should pop up within a few seconds and is also under the bell.';
+                } catch (e) {
+                  testNote.className = 'note error';
+                  testNote.textContent = e instanceof Error ? e.message : 'Not sent.';
+                }
+              },
+            },
+            'Send a test notification',
+          )
+        : null,
+      handlers.onHelp
+        ? h('button', { type: 'button', className: 'link', onClick: () => handlers.onHelp!() }, 'Not seeing notifications? Help for Windows')
+        : null,
+    ),
+    testNote,
+  );
   let asking = false;
   const signOut = h('button', { type: 'button', className: 'btn danger' }, 'Sign out');
   signOut.addEventListener('click', async () => {
@@ -625,7 +759,7 @@ export function renderSettings(
       'fieldset',
       {},
       h('legend', {}, 'Quiet hours'),
-      h('label', { className: 'check', for: 'quiet-on' }, enabled, h('span', {}, 'Use quiet hours (the badge still updates)')),
+      h('label', { className: 'check', for: 'quiet-on' }, enabled, h('span', {}, 'Use quiet hours (off unless you switch it on; the badge still updates)')),
       h(
         'div',
         { className: 'row' },
@@ -644,5 +778,6 @@ export function renderSettings(
     ),
     h('div', { className: 'row' }, h('button', { type: 'submit', className: 'btn' }, 'Save'), signOut),
     note,
+    check,
   );
 }

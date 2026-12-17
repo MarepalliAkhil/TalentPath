@@ -382,3 +382,41 @@ With the fake provider the model-on numbers measure the plumbing: that structure
 Every conversation passed in both modes.
 
 <!-- apply-with-hira:end -->
+
+## Message drafts: 20 threads (D-183)
+
+Measured by `pytest tests/test_d183.py -k eval` (set `TP_DRAFT_EVAL_REPORT=<file>` to write this table) on
+2026-12-17, with the AI provider off (the context-aware rule-based draft; the fake provider path is
+tested separately in the same file). Each case builds a real candidate or employee, job, stage,
+interviews, offers, documents or leave, and a thread, then checks that the draft: uses the expected
+template, detects the intent of the last incoming message and answers it, contains the case's key facts
+(name, job title, company, interview time, reference, links), marks missing facts with a placeholder
+such as `[confirm interview time]` instead of inventing them, and never contains internal notes,
+scores or (for blind screening) the candidate's name for the writer.
+
+| Thread | Template | Intent | Result |
+| --- | --- | --- | --- |
+| Reschedule request | general_reply | reschedule | pass |
+| Salary question | general_reply | salary | pass |
+| Document question | general_reply | document | pass |
+| Withdrawal | general_reply | withdraw | pass |
+| General question | general_reply | question | pass |
+| Thanks | general_reply | thanks | pass |
+| Interview invitation, scheduled | interview_invite | - | pass |
+| Interview invitation, no time yet | interview_invite | - | pass |
+| Acknowledgement follow-up | ack_followup | - | pass |
+| Shortlist and assignment | shortlist_assignment | - | pass |
+| HR round | hr_round | - | pass |
+| Offer follow-up without a sent offer | offer_followup | - | pass |
+| Document reminder | onboarding_documents | - | pass |
+| Gentle rejection | gentle_rejection | - | pass |
+| Leave reply with a request | leave_reply | - | pass |
+| Leave reply without a request | leave_reply | - | pass |
+| Employee reschedule | general_reply | reschedule | pass |
+| Employee question | general_reply | question | pass |
+| Blind screening | general_reply | reschedule | pass |
+| Template plus their question | offer_followup | question | pass |
+
+20 of 20 pass. **Not measured:** the same threads with a real model provider (no key in the test
+environment); with a provider on, the model may only reword the rule-based draft and every fact
+(dates, numbers, links, placeholders) is checked before it is shown, else the rule-based draft is used.

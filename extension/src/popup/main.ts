@@ -4,6 +4,7 @@ import { ApiError, call, origin } from '../lib/api';
 import { DEFAULT_SITE } from '../lib/config';
 import type { Item } from '../lib/digest';
 import type { Prefs } from '../lib/prefs';
+import { micPermission } from '../lib/voice';
 import { getSettings, getState, saveSettings, saveState, signOutLocally } from '../lib/storage';
 import { clear, h } from './dom';
 import {
@@ -75,7 +76,7 @@ async function pair(site: string, name: string, code: string) {
     body: { code, name },
     token: null,
   });
-  await saveState({ token: answer.token, user: answer.user, lastError: '', seen: [], failures: 0 });
+  await saveState({ token: answer.token, user: answer.user, lastError: '', seen: [], failures: 0, since: null });
   await chrome.runtime.sendMessage({ type: 'paired' }).catch(() => undefined);
   say(`Connected as ${answer.user.name}.`);
   await render();
@@ -141,12 +142,31 @@ async function panel(): Promise<HTMLElement> {
   if (tab === 'messages') return messagesList();
   const settings = await getSettings();
   const prefs = await call<Prefs>('/ext/preferences');
+  const state = await getState();
+  const permission = await new Promise<string>((resolve) => {
+    try {
+      chrome.notifications.getPermissionLevel((level) => resolve(level));
+    } catch {
+      resolve('unknown');
+    }
+  });
+  const diagnostics = {
+    lastCheck: state.lastCheck,
+    lastResult: state.lastResult,
+    permission: String(permission),
+    quietNow: Boolean(prefs.in_quiet_hours),
+  };
   return renderSettings(settings, prefs, summary?.user ?? null, {
     onSave: async (patch) => {
       const saved = await call<Prefs>('/ext/preferences', { method: 'PUT', body: patch });
       await saveState({ prefs: saved });
       say('Settings saved.');
     },
+    onTest: async () => {
+      await call('/ext/test-notification', { method: 'POST' });
+      await chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => undefined);
+    },
+    onHelp: () => void chrome.tabs.create({ url: chrome.runtime.getURL('help.html') }),
     onSignOut: async () => {
       await call('/ext/signout', { method: 'POST' }).catch(() => undefined);
       await signOutLocally();
@@ -154,7 +174,7 @@ async function panel(): Promise<HTMLElement> {
       say('Signed out. This browser is disconnected.');
       await render();
     },
-  });
+  }, diagnostics);
 }
 
 async function messagesList(): Promise<HTMLElement> {
@@ -189,8 +209,16 @@ async function showThread(id: string) {
       },
       onBack: () => void render(),
       onOpen: (path) => void openSite(path),
+      ensureMic,
     }),
   );
+}
+
+/** D-184: popups cannot show the microphone prompt; the first time, open the permission page. */
+async function ensureMic(): Promise<boolean> {
+  if ((await micPermission()) === 'granted') return true;
+  await chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') });
+  return false;
 }
 
 async function showCompose() {
@@ -207,6 +235,7 @@ async function showCompose() {
         await showThread(thread.id);
       },
       onBack: () => void render(),
+      ensureMic,
     }),
   );
 }

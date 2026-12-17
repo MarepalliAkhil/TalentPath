@@ -12,6 +12,7 @@ import { useOffscreenMotionPause } from '@/lib/offscreenMotion';
 import { BrandMark } from './BrandMark';
 import { HiraBriefing } from './HiraBriefing';
 import { Icon } from './Icon';
+import { LiveToasts } from './LiveToasts';
 import { useMobileMenu } from '@/lib/mobileMenu';
 import { MenuPanel, MenuToggle, PhoneMenuLinks } from './MobileMenu';
 import { ModalPanel, PageTransition } from './motion';
@@ -210,6 +211,7 @@ export function AppShell() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
+      <LiveToasts />
       {isDesktop && (
         <aside className={`sidebar fixed bottom-3 left-3 top-3 z-30 overflow-hidden ${slim ? 'w-[4.5rem]' : 'w-64'}`}>
           {/* A floating glass panel inset from the viewport edges; the photo shows through it. */}

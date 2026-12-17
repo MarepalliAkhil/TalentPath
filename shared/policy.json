@@ -314,6 +314,8 @@
     "ext.notifications": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: mark my notifications read from the extension (scope: notifications)"},
     "ext.actions": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-175: my role's quick actions in the extension; each also needs its own website action (for example applications.status) and confirm=true (scope: actions)"},
     "ext.leads": {"roles": ["recruiter", "hr"], "description": "D-175, D-178: save a page as a sourcing lead (URL, title, a note and an optional job only; never the page contents); one lead per URL and job"},
+    "notifications.test": {"roles": ["candidate", "recruiter", "manager", "employee", "hr", "admin"], "description": "D-182: send myself a test notification (toast, bell and extension; never held, never emailed; 10 an hour)"},
+    "ext.dashboard_card": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-182: the TalentPath for your browser card on the dashboard (connected device, dismiss)"},
     "ext.preferences": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-178: quiet hours, Morning summary time, time zone and desktop notification types (the same settings as the profile)"},
     "ext.renew": {"roles": ["recruiter", "manager", "employee", "hr", "admin"], "description": "D-178: the extension renews its own device token in its last 14 days (another 90 days; audited)"},
     "leads.list": {"roles": ["recruiter", "hr"], "description": "D-178: sourcing leads (recruiter: saved by me or linked to my jobs; HR: all)"},

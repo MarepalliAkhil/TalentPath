@@ -9,6 +9,7 @@ urlpatterns = [
         views.NotificationReadAllView.as_view(),
         name="notifications-read-all",
     ),
+    path("notifications/test", views.TestNotificationView.as_view(), name="notifications-test"),
     path("notifications/release", views.NotificationReleaseView.as_view(), name="notifications-release"),
     path(
         "notifications/<uuid:pk>/read",

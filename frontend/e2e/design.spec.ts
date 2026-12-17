@@ -49,7 +49,8 @@ async function check(page: Page, path: string, width: number, scheme: 'light' | 
 for (const [who, paths] of Object.entries(PAGES)) {
   test(`design: ${who} pages fit 320 to 1920 px and are axe clean`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Sets its own viewport sizes; runs once');
-    test.setTimeout(480_000);
+    // 10 checks per page (5 widths, light and dark); about 20 s each on a slow Windows machine.
+    test.setTimeout(60_000 + paths.length * 10 * 20_000);
     if (who !== 'anonymous') await signIn(page, who);
     for (const path of paths) {
       for (const scheme of ['light', 'dark'] as const) {

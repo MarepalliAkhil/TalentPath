@@ -104,6 +104,8 @@ class Profile(models.Model):
     experience = EncryptedTextField(blank=True, default="")
     # {"applications": true, "interviews": true, ...}; missing keys mean "on".
     notification_prefs = models.JSONField(default=dict, blank=True)
+    # D-182: small per-person UI choices kept on the server, e.g. {"extension_card_dismissed": true}.
+    ui_state = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:

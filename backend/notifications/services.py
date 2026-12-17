@@ -53,9 +53,10 @@ def queue_email(
         next_attempt_at=send_after or timezone.now() + SAFETY_NET,
     )
     if bell and user is not None:
-        Notification.objects.create(
+        note = Notification.objects.create(
             user=user, kind=kind, title=subject[:160], body=f"We emailed {to_email} about this."
         )
+        push_after_commit(user.pk, live_payload(note))  # D-182: toasts for these too
     if schedule_send and send_after is None:
         schedule(email)
     return email
@@ -182,9 +183,30 @@ def bell(user, *, kind: str, title: str, body: str = "", link: str = "", held_un
     note = Notification.objects.create(
         user=user, kind=kind, title=title[:160], body=body, link=link[:200], held_until=held_until
     )
-    if held_until is None:
-        push_realtime(user.pk, {"id": str(note.id), "title": note.title, "kind": kind})
+    # D-182: after the transaction commits (so the bell's refresh sees the row), and also for held
+    # items: the bell count updates, but no toast pops up during quiet hours.
+    push_after_commit(user.pk, live_payload(note))
     return note
+
+
+def live_payload(note) -> dict:
+    from .quiet import is_essential
+
+    return {
+        "id": str(note.id),
+        "title": note.title,
+        "body": note.body[:200],
+        "kind": note.kind,
+        "link": note.link,
+        "held": note.held_until is not None,
+        "essential": is_essential(note.kind),
+    }
+
+
+def push_after_commit(user_id, payload: dict) -> None:
+    from django.db import transaction
+
+    transaction.on_commit(lambda: push_realtime(user_id, payload))
 
 
 def visible_notifications(user, now=None):
@@ -210,3 +232,23 @@ def redeem_ws_ticket(ticket: str) -> str | None:
     if user_id is not None:
         cache.delete(key)
     return user_id
+
+
+def send_test_notification(user, via: str):
+    """D-182: one test notification (bell, toast and extension); at most 10 an hour per person."""
+    from django.core.cache import cache
+    from rest_framework.exceptions import Throttled
+
+    key = f"notifications:test:{user.pk}"
+    count = cache.get(key, 0)
+    if count >= 10:
+        raise Throttled(detail="That is enough test notifications for this hour.")
+    cache.set(key, count + 1, 3600)
+    return bell(
+        user,
+        kind="test_notification",
+        title="Test notification",
+        body=f"Sent from the {via} at {timezone.localtime():%H:%M}. If you can see this, notifications work.",
+        link="/notifications",
+        held_until=None,
+    )

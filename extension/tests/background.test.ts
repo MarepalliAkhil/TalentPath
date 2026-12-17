@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_PREFS, type Prefs } from '../src/lib/prefs';
+
+/**
+ * D-182: the background worker end to end with a fake chrome: the first check after pairing does not flood
+ * old items, new items show once, alarms run every minute while the browser is in use and every 5 minutes
+ * otherwise, quiet hours hold all but essential items, and each check leaves a diagnostics line.
+ */
+type Store = Record<string, unknown>;
+
+function fakeChrome(focused = true) {
+  const store: Store = {};
+  const alarms = new Map<string, { periodInMinutes?: number }>();
+  const shown: { id: string; options: { title: string; iconUrl: string } }[] = [];
+  const listeners = () => ({ addListener: vi.fn() });
+  const chromeFake = {
+    storage: {
+      local: {
+        get: vi.fn(async (key: string) => ({ [key]: store[key] })),
+        set: vi.fn(async (items: Store) => Object.assign(store, items)),
+      },
+    },
+    alarms: {
+      get: vi.fn(async (name: string) => (alarms.has(name) ? { name, ...alarms.get(name) } : undefined)),
+      clear: vi.fn(async (name: string) => alarms.delete(name)),
+      create: vi.fn(async (name: string, info: { periodInMinutes?: number }) => void alarms.set(name, info)),
+      onAlarm: listeners(),
+    },
+    action: { setBadgeText: vi.fn(async () => undefined), setBadgeBackgroundColor: vi.fn(async () => undefined), setTitle: vi.fn(async () => undefined) },
+    notifications: {
+      create: vi.fn(async (id: string, options: { title: string; iconUrl: string }) => void shown.push({ id, options })),
+      clear: vi.fn(),
+      onClicked: listeners(),
+    },
+    contextMenus: { removeAll: vi.fn(async () => undefined), create: vi.fn(), onClicked: listeners() },
+    runtime: { getURL: (p: string) => `chrome-extension://abc/${p}`, onInstalled: listeners(), onStartup: listeners(), onMessage: listeners() },
+    windows: { getLastFocused: vi.fn(async () => ({ focused })), onFocusChanged: listeners(), WINDOW_ID_NONE: -1, create: vi.fn() },
+    tabs: { create: vi.fn() },
+  };
+  vi.stubGlobal('chrome', chromeFake);
+  return { store, alarms, shown, chromeFake };
+}
+
+const item = (id: string, minutesAgo: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  kind: 'new_application',
+  title: `Item ${id}`,
+  body: '',
+  link: '/recruiter',
+  read: false,
+  created_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+  group: 'applications',
+  essential: false,
+  ...extra,
+});
+
+function serve(notifications: unknown[], prefs: Partial<Prefs> = {}) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          user: { name: 'Meera', role: 'recruiter', role_label: 'Recruiter' },
+          counts: { unread: notifications.length, actions: 0, messages: 0 },
+          badge: notifications.length,
+          notifications,
+          scopes: ['notifications', 'actions', 'messages', 'leads'],
+          preferences: { ...DEFAULT_PREFS, ...prefs },
+          device: { renew_due: false },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    ),
+  );
+}
+
+async function loadWorker() {
+  vi.resetModules();
+  return import('../src/background');
+}
+
+let env: ReturnType<typeof fakeChrome>;
+beforeEach(() => {
+  env = fakeChrome();
+  env.store.settings = { siteUrl: 'https://talentpath-akhil.vercel.app', deviceName: 'Chrome' };
+  env.store.state = { token: 'tpx_test', since: null, seen: [] };
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('background worker', () => {
+  it('does not flood old items on the first check, then shows each new item once', async () => {
+    const { poll } = await loadWorker();
+    serve([item('old1', 60), item('old2', 30)]);
+    await poll();
+    expect(env.shown).toEqual([]); // history, not news
+    const state = env.store.state as { since: string; lastResult: string; lastCheck: string };
+    expect(state.since).toBeTruthy();
+    expect(state.lastResult).toBe('OK: 0 new, 0 shown');
+    serve([item('new1', -1), item('old1', 60), item('old2', 30)]);
+    await poll();
+    expect(env.shown.map((s) => s.options.title)).toEqual(['Item new1']);
+    expect(env.shown[0].options.iconUrl).toBe('chrome-extension://abc/icons/icon-128.png');
+    await poll(); // the same items again
+    expect(env.shown).toHaveLength(1);
+    expect((env.store.state as { lastCheck: string }).lastCheck).toBeTruthy();
+  });
+
+  it('polls every minute while the browser is in use and every 5 minutes when idle', async () => {
+    const { poll } = await loadWorker();
+    serve([]);
+    await poll();
+    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(1);
+    env.chromeFake.windows.getLastFocused.mockResolvedValue({ focused: false });
+    await poll();
+    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(5);
+  });
+
+  it('stops polling when signed out and records why', async () => {
+    const { poll } = await loadWorker();
+    env.alarms.set('talentpath-poll', { periodInMinutes: 1 });
+    env.store.state = { token: null };
+    await poll();
+    expect(env.alarms.has('talentpath-poll')).toBe(false);
+    expect((env.store.state as { lastResult: string }).lastResult).toBe('Not connected');
+  });
+
+  it('in quiet hours shows only essential items, in the person’s time zone', async () => {
+    const { poll } = await loadWorker();
+    const allDay = { quiet_enabled: true, quiet_start: '00:00', quiet_end: '23:59', time_zone: 'Asia/Kolkata' };
+    serve([], allDay);
+    await poll();
+    serve([item('a', -1), item('test', -1, { kind: 'test_notification', group: 'system', essential: true, title: 'Test notification' })], allDay);
+    await poll();
+    expect(env.shown.map((s) => s.options.title)).toEqual(['Test notification']);
+    expect((env.store.state as { lastResult: string }).lastResult).toMatch(/^OK: 2 new, 1 shown/);
+  });
+
+  it('notes when the server cannot be reached and backs off to 5 minutes', async () => {
+    const { poll } = await loadWorker();
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    await poll();
+    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(5);
+    expect((env.store.state as { lastResult: string }).lastResult).toContain('Could not reach TalentPath');
+  });
+});

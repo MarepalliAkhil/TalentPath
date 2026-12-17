@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,13 @@ import { signIn } from './pages';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const extensionRoot = resolve(here, '../../extension');
 const built = join(extensionRoot, 'dist-e2e');
+
+/** D-182: Chrome's ID for a public key (what the manifest "key" fixes on every computer). */
+function idFromKey(): string {
+  const key = readFileSync(join(extensionRoot, 'manifest-key.txt'), 'utf8').trim();
+  const hex = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+}
 
 test.describe('browser extension', () => {
   test('pairs from the profile and shortlists an application from the popup', async ({ browserName }, info) => {
@@ -45,9 +53,16 @@ test.describe('browser extension', () => {
       let [worker] = context.serviceWorkers();
       worker ??= await context.waitForEvent('serviceworker', { timeout: 30_000 });
       const extensionId = new URL(worker.url()).host;
+      expect(extensionId).toBe(idFromKey()); // D-182: the same ID on every computer
 
       // 1. The recruiter makes a pairing code on their profile.
       const site = await context.newPage();
+      // D-182: the website serves the production zip and its version file.
+      const zip = await site.request.get('/downloads/talentpath-extension.zip');
+      expect(zip.status()).toBe(200);
+      expect((await zip.body()).subarray(0, 2).toString()).toBe('PK');
+      const info = await (await site.request.get('/downloads/talentpath-extension.json')).json();
+      expect(info).toMatchObject({ id: idFromKey(), site: 'https://talentpath-akhil.vercel.app' });
       await signIn(site, 'recruiter@demo.example');
       await site.goto('/profile');
       await site.getByRole('button', { name: 'Connect browser extension' }).click();

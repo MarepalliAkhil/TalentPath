@@ -99,7 +99,7 @@ Values in `render.yaml` are set for you; the rest Render asks for. Example value
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | `` / `TalentPath` | A sender address the provider has verified. |
 | `EMAIL_ALLOWLIST` | `` | Optional. Comma-separated addresses or `@domains`; anything else is held, not sent. |
 | `EMAIL_MAX_PER_RECIPIENT_PER_HOUR`, `EMAIL_MAX_PER_HOUR`, `EMAIL_DAILY_CAP` | `10`, `60`, `250` | Optional limits. |
-| `EXTENSION_ID` | `` | Optional (D-175). The browser extension's ID from `chrome://extensions` / `edge://extensions`, comma-separated for both. Only these get CORS answers on the extension API. Not a secret. See `docs/EXTENSION.md`. |
+| `EXTENSION_ID` | `aoolfchmeacbkhbhdhdoloidjamkmhol` | The browser extension's ID. It is fixed by the `key` in the manifest (D-182), so it is the same on every computer; add a store ID later, comma-separated. Only these get CORS answers on the extension API. Not a secret. See `docs/EXTENSION.md`. |
 | `EXTENSION_DEV_ID` | `` | Optional (D-178). Your unpacked development build's ID; honoured only with `DEBUG=true`. Leave empty on Render. |
 | `INBOUND_DOMAIN` | `` | Optional (D-178). The subdomain that receives email replies to message threads, e.g. `reply.yourdomain.com`. Needs both secrets below; empty = the no-reply fallback with a "Reply in TalentPath" button. |
 | `INBOUND_WEBHOOK_SECRET` | `` | Optional (D-178). 32+ random characters; Brevo's inbound parsing webhook sends it. Secret. See `docs/EMAIL.md`. |
@@ -211,6 +211,7 @@ The keep-alive ping keeps the free service awake, which uses most of Render's 75
 - Changing a Render environment variable redeploys the service.
 - Never change `FIELD_ENCRYPTION_KEY` or `BLIND_INDEX_KEY` on a database that already has data: encrypted fields would become unreadable.
 - To rebuild the demo data by hand: run the nightly hook, or from your PC (step 2 settings) `python manage.py seed --reset` (removes only `*.example` demo data).
+- **Browser extension download (D-182).** The website serves `frontend/public/downloads/talentpath-extension.zip` and its `.json`. To replace them after an extension change: raise the version in `extension\package.json`, then in cmd.exe `cd /d C:\Users\akhim\Downloads\talentpath\extension`, `set "SITE_URL=https://talentpath-akhil.vercel.app"`, `npm run package`, and commit the two files in `frontend\public\downloads`. Vercel publishes them on the next push. `EXTENSION_ID` on Render stays `aoolfchmeacbkhbhdhdoloidjamkmhol` (the ID is fixed by the manifest key). Keep `extension\keys\talentpath-extension.pem` out of git and backed up. Store publishing: `docs/EXTENSION.md` section 10.
 
 ## Manual backup
 

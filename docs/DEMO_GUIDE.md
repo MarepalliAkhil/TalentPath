@@ -144,8 +144,17 @@ the timelines are not empty; the recruiter and HR have sourcing leads.
   wait under the bell (**Show now** releases them) and a **Morning summary** comes at 08:30.
 - **Sourcing leads:** as the recruiter or HR, **Sourcing leads** in the sidebar: change a status, or
   **Invite to apply** with any `@example.com` address (it stays in the outbox).
-- **Browser extension:** build and load it (`docs/EXTENSION.md`), sign in as any demo staff account,
-  **Profile → Connected devices → Connect browser extension**, and type the code into the extension.
+- **Browser extension:** on any staff dashboard the card **TalentPath for your browser** has
+  **Download extension** (the zip from `/downloads/`), **How to install** and **Get pairing code**, which
+  opens **Profile → Connected devices** with a fresh code to type into the extension (D-182).
+  **Profile → Quiet hours → Send me a test notification** shows a toast on the site and, with the
+  extension connected, a desktop notification; the extension's Settings has the same test and a
+  diagnostics line.
+- **Drafts, voice and translation (D-183 to D-185):** in **Messages**, pick a template (each has its
+  own subject and facts) or leave "HIRA picks..." and press **Draft with HIRA**: it answers the last
+  message (a reschedule request, a salary or document question...) and marks missing facts like
+  `[confirm interview time]`. **Shorter**, **More formal** and **Friendlier** rewrite it. The microphone
+  button types by voice; **Translate** (needs the AI provider on) shows Hindi or Telugu side by side.
   The recruiter's Actions tab lists new applications and upcoming interviews; HR's lists documents and
   HR rounds today; the manager's lists leave waiting for them; the employee can check in. Right-click a
   page as the recruiter or HR to save a sourcing lead.

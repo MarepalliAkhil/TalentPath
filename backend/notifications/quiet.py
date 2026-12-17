@@ -3,7 +3,8 @@
 Each person's settings live on their notification preferences (Profile.notification_prefs), so the
 website bell, non-essential emails and the browser extension all follow the same rules:
 
-- quiet_enabled (default on), quiet_start "21:00", quiet_end "08:00", in time_zone (default
+- quiet_enabled (D-182: default OFF; the person switches it on), quiet_start "21:00", quiet_end
+  "08:00", in time_zone (default
   Asia/Kolkata). During quiet hours a non-essential bell notification is held (it appears when quiet
   hours end, or when the person presses "Show now") and a non-essential email waits until the end.
 - digest_time "08:30": once a day, if anything was held overnight, one "Morning summary" notification
@@ -23,7 +24,9 @@ from django.conf import settings
 from django.utils import timezone
 
 DEFAULTS = {
-    "quiet_enabled": True,
+    # D-182: off until the person turns it on. On by default it silently held every evening
+    # notification (bell, email, toast and extension) for people in India testing at night.
+    "quiet_enabled": False,
     "quiet_start": "21:00",
     "quiet_end": "08:00",
     "digest_time": "08:30",
@@ -187,7 +190,11 @@ def is_essential(kind: str) -> bool:
     from .services import ESSENTIAL_KINDS
     from .templates import category_for
 
-    return kind in ESSENTIAL_KINDS or category_for(kind) == "account" or kind == "morning_summary"
+    return (
+        kind in ESSENTIAL_KINDS
+        or category_for(kind) == "account"
+        or kind in ("morning_summary", "test_notification")
+    )
 
 
 def hold_until(user, kind: str, now: datetime | None = None, conf: dict | None = None) -> datetime | None:

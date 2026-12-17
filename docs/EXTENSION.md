@@ -1,4 +1,4 @@
-# TalentPath browser extension (D-175, D-178)
+# TalentPath browser extension (D-175, D-178, D-182, D-184)
 
 A Manifest V3 extension for Chrome and Edge. It puts TalentPath in the toolbar for recruiters, HR,
 managers, employees and admins: a badge with the unread count, desktop notifications grouped by type
@@ -8,41 +8,92 @@ recruiters and HR a right-click **Save page to TalentPath**. Candidates use the 
 The extension is plain TypeScript built with Vite (`extension/`). Everything it runs is inside the
 package: no remote code, no `eval`, no analytics, and the default Manifest V3 content security policy.
 
-## 1. Build it (Windows, cmd.exe)
+## 1. The stable extension ID (D-182)
+
+The manifest has a `key` field (the public half of a fixed key pair), so the extension has **the same
+ID on every computer**, unpacked or zipped:
+
+```
+aoolfchmeacbkhbhdhdoloidjamkmhol
+```
+
+Put that on Render as `EXTENSION_ID=aoolfchmeacbkhbhdhdoloidjamkmhol`. Only that origin gets CORS answers on
+the extension API.
+
+- `extension\manifest-key.txt` holds the **public** key (safe to commit; it is in every copy of the
+  manifest anyway). `npm run id` prints the ID it gives.
+- `extension\keys\talentpath-extension.pem` holds the **private** key. It is gitignored
+  (`keys/`, `*.pem`) and is needed only to sign a `.crx` yourself or to prove the ID to a store; the
+  extension never contains it. **Back it up somewhere safe** (a password manager or an encrypted
+  drive). If it is lost, the ID stays the same for unpacked and zipped installs (it comes from the
+  public key), but you cannot sign a `.crx` with that ID again.
+- `npm run keygen` makes a new pair **only if none exists**; it never overwrites. Making a new pair
+  changes the ID, so then update `EXTENSION_ID` on Render.
+
+## 2. Build it (Windows, cmd.exe)
 
 ```
 cd /d C:\Users\akhim\Downloads\talentpath\extension
 npm install
 npm test
-npm run build -- --site https://<your-site>.vercel.app
 ```
 
-- `extension\dist\` is the unpacked extension. `extension\release\talentpath-extension-<version>.zip`
-  is the same folder zipped, for Edge Add-ons or the Chrome Web Store. `release\`, `dist\` and
-  `dist-e2e\` are gitignored.
-- The version comes from `extension\package.json` (now 1.1.0) and is written into `manifest.json`.
-- `--site` is the TalentPath address the extension talks to (the Vercel domain: `/api` there is
-  proxied to Render). Without it, `VITE_SITE_URL` is used, else `http://localhost:5173`. That address
-  is the extension's only host permission.
-- Icons (16, 32, 48 and 128 px) are made from the new TalentPath logo and live in
-  `extension\public\icons`.
+**Production** (the live site; this is the one people download):
+
+```
+set "SITE_URL=https://talentpath-akhil.vercel.app"
+npm run build:prod
+```
+
+`extension\dist\` is the unpacked extension and `extension\release\talentpath-extension-<version>.zip`
+the same folder zipped. Without `SITE_URL` the production build uses
+`https://talentpath-akhil.vercel.app`.
+
+**Local development** (talks to `http://localhost:5173`, no zip):
+
+```
+npm run build:dev
+```
+
+Load `extension\dist-dev\` unpacked. It has the same ID, so with `DEBUG=true` locally no
+`EXTENSION_DEV_ID` is needed.
+
+**Rebuild and replace the download on the website:**
+
+```
+set "SITE_URL=https://talentpath-akhil.vercel.app"
+npm run package
+```
+
+This builds for production and copies the zip to `frontend\public\downloads\talentpath-extension.zip`
+with `frontend\public\downloads\talentpath-extension.json` beside it (name, version, ID, site, size
+and SHA-256). Commit both files; Vercel serves them at `/downloads/...` and the dashboard card links to
+them. Raise `"version"` in `extension\package.json` before packaging a change, so people can tell the
+new zip from the old one.
+
+- The version comes from `extension\package.json` (now 1.2.0) and is written into `manifest.json`.
+- The site address is the extension's only host permission.
+- `release\`, `dist\`, `dist-dev\`, `dist-e2e\` and `keys\` are gitignored; `frontend\public\downloads\`
+  is not.
 - `npm run build:e2e` builds `extension\dist-e2e\` for the e2e dev server (`http://localhost:5174`);
   the Playwright test does this itself.
 
-## 2. Load it unpacked
+## 2a. Install it
 
-**Chrome:** open `chrome://extensions`, switch on **Developer mode** (top right), choose **Load unpacked**
-and pick `C:\Users\akhim\Downloads\talentpath\extension\dist`. Pin it from the puzzle-piece menu.
+**From the website:** recruiters, HR, managers, employees and admins see the glass card
+**TalentPath for your browser** on their dashboard (never candidates). **Download extension** gets the
+zip, **How to install** shows the four steps below, and **Get pairing code** opens
+**Profile > Connected devices**, highlights it and shows a fresh code (5 minutes, single use). When a
+browser is already connected the card says "Connected: Chrome on ..., last used ..." with **Manage**.
+**Hide** removes the card for that person (saved on the server, `PUT /api/ext/card`).
 
-**Edge:** open `edge://extensions`, switch on **Developer mode** (left), choose **Load unpacked** and pick
-the same folder.
+1. Download the zip and unzip it to a folder you keep (for example `Documents\TalentPath extension`).
+2. Open `chrome://extensions` or `edge://extensions` and switch on **Developer mode**.
+3. Choose **Load unpacked** and pick the unzipped folder. Pin TalentPath from the puzzle-piece menu.
+4. Click the icon, choose **Get pairing code** on the dashboard and type the code.
 
-After a rebuild, press the reload arrow on the extension's card.
-
-Each browser shows the extension's **ID** on its card. Put it on Render as `EXTENSION_ID`
-(comma-separated if you use both browsers). Only those origins get CORS answers on the extension API.
-For local development with `DEBUG=true`, `EXTENSION_DEV_ID` adds your unpacked build's ID too; it is
-ignored in production.
+**Chrome:** Developer mode is top right. **Edge:** it is on the left. After replacing the folder with a
+newer zip, press the reload arrow on the extension's card.
 
 ## 3. Pair it (recruiter, HR, manager, employee, admin)
 
@@ -96,12 +147,42 @@ keeps it masked); an address that bounced or opted out before is refused; one in
 
 - **TalentPath address:** set on the Pair screen (default from the build). To change it later, sign out
   and pair again; a different address asks for that one site's permission.
-- **Quiet hours** (on by default, 21:00 to 08:00), **Morning summary** time (08:30), **time zone**
+- **Quiet hours** (off until you switch them on; the window is 21:00 to 08:00 by default, D-182),
+  **Morning summary** time (08:30), **time zone**
   (Asia/Kolkata by default) and which **desktop notification types** pop up (new applications,
   interviews, messages, approvals, onboarding, payroll, account). These are saved on the server with
   your notification preferences, so the profile shows the same values and the website bell and your
   non-essential emails follow them too.
+- **Check notifications** (D-182): **Send a test notification** asks the server for a test item and
+  checks at once, so it should pop up within seconds (it counts as essential, so quiet hours do not hold
+  it). The diagnostics line shows the last check time, its result ("OK: 1 new, 1 shown", "Could not
+  reach TalentPath..."), whether the browser allows notifications and whether quiet hours are active
+  now. **Not seeing notifications? Help for Windows** opens `help.html`.
 - **Sign out:** asks once more, then revokes this browser on the server and clears its storage.
+
+### When notifications do not appear on Windows
+
+1. Windows **Settings > System > Notifications**: Notifications on, and **Google Chrome** or
+   **Microsoft Edge** switched on in the list. **Do not disturb** off (and no Focus session).
+2. Chrome: `chrome://settings/content/notifications` must not block notifications in general. Edge:
+   `edge://settings/content/notifications`.
+3. The browser must be running (Chrome: **Continue running background apps when Chrome is closed**
+   helps). The extension checks every minute while a window is in use.
+4. In the extension's Settings, quiet hours should show "quiet hours now: no" (or the item is held for
+   the Morning summary), and the type must be ticked under desktop notification types.
+
+## 5a. Voice typing (D-184)
+
+The message box in the popup has **Voice typing** with a language picker (English (India), Hindi,
+Telugu, English (US)). It uses the browser's own speech recognition; the browser's speech service may
+process the audio online. TalentPath never records or stores audio: only the text is put into the box,
+at the cursor, and you can edit it before **Send**.
+
+An extension popup cannot show the microphone prompt reliably, so the first time a small page
+(`mic.html`) opens and asks for the microphone, then tells you to go back to the popup. If you say no,
+it explains how to allow it again (the camera/microphone icon in the address bar, or
+`chrome://settings/content/microphone`). Where the browser has no speech recognition the button is
+not shown and a note says so.
 
 ## 6. Permissions it asks for, and why
 
@@ -110,6 +191,7 @@ keeps it masked); an address that bounced or opted out before is refused; one in
 | `storage` | Keeps the device token, the site address, a copy of your notification settings and which notifications it has already shown, on this computer only. |
 | `alarms` | Wakes the background worker to check for new items: every minute while the browser is in use, every 5 minutes when it is idle; it stops when signed out. |
 | `notifications` | Shows desktop notifications and the Morning summary. |
+| Microphone (asked on `mic.html` only, not a manifest permission) | Voice typing; asked once, the first time you use it. |
 | `contextMenus` | The right-click **Save page to TalentPath** for recruiters and HR. |
 | Host permission for your site only | Calls your TalentPath API. |
 | Optional host permissions | Asked for only if you pair with another address, and then only for that one site. |
@@ -125,6 +207,8 @@ the pages you visit. "In use" is whether a browser window has focus, which needs
   not at all when signed out. Focusing a browser window brings it back to every minute.
 - **Badge:** unread notifications plus unread conversations, also during quiet hours; `!` when the
   browser was disconnected.
+- **No flood after pairing** (D-182): the first check only records where "new" starts; after that
+  each item pops up once (its ID is remembered in `chrome.storage.local`).
 - **Notifications** are grouped by type: one new item gets its own notification, several of a type
   become one ("3 new applications"). Clicking opens the right page in TalentPath.
 - **Quiet hours:** no desktop notifications, except essential ones (an interview within 24 hours, an
@@ -163,29 +247,44 @@ the pages you visit. "In use" is whether a browser window has focus, which needs
 - **Never collected:** your password, cookies, browsing history, page contents, other tabs, or any
   analytics. The extension talks to your TalentPath site only.
 
-## 10. Publishing to the Chrome Web Store (not done)
+## 10. Publishing to Edge Add-ons and the Chrome Web Store (later, not done)
 
-1. A Chrome Web Store developer account (one-time registration fee) and a privacy policy URL (the
-   site's `/privacy` page, with a section on the extension added).
-2. Build with the production `--site`, upload `extension\release\talentpath-extension-<version>.zip`.
-3. Store listing: description, the 128 px icon, at least one 1280x800 screenshot, category.
-4. Justify each permission (the table above), declare "no remote code" and the data-use disclosures
-   (authentication information: the device token).
-5. Review by the store. Afterwards it assigns a permanent ID: put it in `EXTENSION_ID`. Edge Add-ons
-   is the same process with its own ID.
+Both stores take the zip from `npm run package` (`extension\release\talentpath-extension-<version>.zip`).
 
-For the demo the extension is loaded unpacked from the repository; the For recruiters page says so.
+1. **Remove the `key` field for the store upload?** The Chrome Web Store keeps an item's ID from its
+   own key; it accepts a zip with `key` only when the key matches the item, so for the first upload the
+   simplest route is to upload the zip as built and, if the dashboard rejects the key, build once with
+   the key removed. The store then gives the item its own ID: add that to `EXTENSION_ID` (comma
+   separated with `aoolfchmeacbkhbhdhdoloidjamkmhol`, which keeps working for the zip from the website).
+2. **Chrome Web Store:** a developer account (one-time registration fee), a privacy policy URL (the
+   site's `/privacy` page, with a section on the extension), the 128 px icon, at least one 1280x800
+   screenshot, a description and category. Justify each permission (the table above), declare "no
+   remote code" and the data use (authentication information: the device token). Then submit for
+   review.
+3. **Edge Add-ons:** the Partner Center (free account), the same zip, listing, privacy URL and
+   permission notes. Edge gives its own ID; add it to `EXTENSION_ID` too.
+4. For each update: raise the version in `extension\package.json`, `npm run package`, upload the new
+   zip in each store and commit the new `frontend\public\downloads` files.
+
+Until then people install the zip from the website (Developer mode, Load unpacked).
 
 ## 11. Tests
 
 - `extension/tests/logic.test.ts`: badge counts, quiet hours in a time zone (overnight and same-day
   windows), essential items in quiet hours, grouping by type, the Morning summary (at the digest time,
   once a day, never twice with the server's), switched-off types, polling every 1 or 5 minutes.
+- `extension/tests/background.test.ts` (D-182): the worker with a fake `chrome`: no flood on the first
+  check, each new item once, absolute icon URLs, alarms every 1 or 5 minutes, stopping when signed
+  out, quiet hours in the person's time zone with the essential test item, backing off when offline.
+- `extension/tests/voice.test.ts` (D-182, D-184): the diagnostics line and test button, voice typing
+  hidden when unsupported, the microphone page first, interim and final text at the cursor, Stop, and
+  the microphone page granted or denied (the stream is stopped at once, nothing recorded).
 - `extension/tests/popup.test.ts`: the popup per role (recruiter, HR, manager, employee, admin), the
   Leads tab for recruiters and HR only, the confirmation step and required reasons, errors from the
   server, tabs with the keyboard, drafts that never send by themselves, text never turned into markup,
   the quiet-hours note, read-only conversations, pairing and the Settings form.
-- `frontend/e2e/extension.spec.ts`: builds the extension, loads it into Chromium, pairs a recruiter
+- `frontend/e2e/extension.spec.ts`: checks the service worker's ID equals the one from
+  `manifest-key.txt` and that `/downloads/talentpath-extension.zip` and its `.json` are served, builds the extension, loads it into Chromium, pairs a recruiter
   from the profile, shortlists an application from the popup, then signs out and checks the device
   is revoked. Needs `cd extension && npm install` once; it uses the full Chromium build because the
   default headless shell cannot load extensions.

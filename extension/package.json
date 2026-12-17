@@ -1,15 +1,20 @@
 {
   "name": "talentpath-extension",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "TalentPath browser extension (Chrome and Edge, Manifest V3): notifications, quick actions and messages.",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && node scripts/build.mjs",
+    "build": "node scripts/build.mjs --prod",
     "build:e2e": "node scripts/build.mjs --site http://localhost:5174 --out dist-e2e --no-zip",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:prod": "node scripts/build.mjs --prod",
+    "build:dev": "node scripts/build.mjs --site http://localhost:5173 --out dist-dev --no-zip",
+    "package": "node scripts/build.mjs --prod --publish",
+    "keygen": "node scripts/keygen.mjs",
+    "id": "node scripts/extension-id.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

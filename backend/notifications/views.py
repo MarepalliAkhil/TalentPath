@@ -271,3 +271,16 @@ class EmailActivityView(PolicyAPIView):
                 "opened_note": OPENED_NOTE,
             }
         )
+
+
+class TestNotificationView(PolicyAPIView):
+    """POST /api/notifications/test (D-182): a "Test notification" for the person themself, so the
+    toast, the bell and the browser extension can be checked end to end (the extension has its own
+    door, /api/ext/test-notification). Never held by quiet hours, never emailed; 10 an hour."""
+
+    policy_action = "notifications.test"
+
+    def post(self, request):
+        from .services import send_test_notification
+
+        return Response(notification_dict(send_test_notification(request.user, "website")), status=201)

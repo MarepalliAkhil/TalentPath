@@ -155,7 +155,7 @@ def test_blind_candidates_stay_blind_in_drafts_and_threads(users, client_for, ap
     first = "Priyanka"
     draft = (
         client_for("recruiter")
-        .post("/api/messages/draft", {"to": f"application:{application.id}", "template": "availability"})
+        .post("/api/messages/draft", {"to": f"application:{application.id}", "template": "ack_followup"})
         .data
     )
     assert "[first name]" in draft["body"] and first not in draft["body"]
@@ -177,7 +177,14 @@ def test_draft_with_hira_works_with_ai_off_and_uses_templates(users, client_for,
     templates = (
         client_for("manager").get(f"/api/messages/templates?to=employee:{team['me'].id}").data["results"]
     )
-    assert {"reply", "check_in", "attendance", "welcome"} == {t["key"] for t in templates}
+    assert {
+        "onboarding_documents",
+        "leave_reply",
+        "general_reply",
+        "attendance",
+        "check_in",
+        "welcome",
+    } == {t["key"] for t in templates}
     draft = (
         client_for("manager")
         .post("/api/messages/draft", {"to": f"employee:{team['me'].id}", "template": "attendance"})

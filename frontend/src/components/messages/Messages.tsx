@@ -1,14 +1,16 @@
 import { useEffect, useId, useState } from 'react';
+import { Composer } from './Composer';
+import { useTranslation } from '@/lib/translation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
-import { Button, EmptyState, ErrorNote, PageLoader, SelectField, SuccessNote, TextAreaField, TextField } from '@/components/ui';
+import { Button, EmptyState, ErrorNote, PageLoader, SuccessNote, TextField } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import {
   STATUS_TONE,
   threadsUrl,
-  type MessageDraft,
+  looksNonEnglish,
   type Recipient,
   type ThreadDetail,
   type ThreadList,
@@ -20,53 +22,6 @@ function when(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   return `${formatDate(iso)}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-}
-
-/** D-175, D-178: templates and "Draft with HIRA" for one conversation (in a thread HIRA drafts a reply from the
- * conversation and the job). The draft only fills the box; nothing is sent until the writer presses Send. */
-function DraftTools({ target, onDraft }: { target: { to?: string; thread?: string }; onDraft: (draft: MessageDraft) => void }) {
-  const [template, setTemplate] = useState('');
-  const query = target.thread ? `thread=${target.thread}` : `to=${encodeURIComponent(target.to ?? '')}`;
-  const templates = useQuery({
-    queryKey: ['message-templates', query],
-    queryFn: () => api<{ results: { key: string; label: string }[] }>(`/messages/templates?${query}`),
-    enabled: Boolean(target.thread || target.to),
-    retry: false,
-  });
-  const draft = useMutation({
-    mutationFn: () => api<MessageDraft>('/messages/draft', { method: 'POST', body: { ...target, template } }),
-    onSuccess: onDraft,
-  });
-  if (!templates.data) return null;
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-      <div className="sm:w-64">
-        <SelectField label="Template" value={template} onChange={(e) => setTemplate(e.target.value)}>
-          <option value="">{target.thread ? 'A reply to their last message' : 'Choose a template'}</option>
-          {templates.data.results.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.label}
-            </option>
-          ))}
-        </SelectField>
-      </div>
-      <Button variant="secondary" disabled={draft.isPending} onClick={() => draft.mutate()}>
-        {draft.isPending ? 'Drafting' : 'Draft with HIRA'}
-      </Button>
-      {draft.isError && <ErrorNote>{errorText(draft.error)}</ErrorNote>}
-    </div>
-  );
-}
-
-function DraftNote({ draft }: { draft: MessageDraft | null }) {
-  if (!draft) return null;
-  return (
-    <p className="text-xs text-muted" role="status">
-      {draft.ai_generated
-        ? 'Reworded by HIRA (AI generated, check before you send). Nothing is sent until you press Send.'
-        : 'Draft from the template. Edit it as you like; nothing is sent until you press Send.'}
-    </p>
-  );
 }
 
 /** A new conversation: pick who (only people you may contact), write, send. */
@@ -83,7 +38,7 @@ export function Compose({
   const [q, setQ] = useState('');
   const [to, setTo] = useState<{ key: string; label: string } | null>(fixed ?? null);
   const [body, setBody] = useState('');
-  const [draft, setDraft] = useState<MessageDraft | null>(null);
+  const [subject, setSubject] = useState('');
   const listId = useId();
   const people = useQuery({
     queryKey: ['message-recipients', q],
@@ -91,7 +46,8 @@ export function Compose({
     enabled: !fixed && !to,
   });
   const send = useMutation({
-    mutationFn: () => api<ThreadDetail>('/messages/threads', { method: 'POST', body: { to: to?.key, body } }),
+    mutationFn: () =>
+      api<ThreadDetail>('/messages/threads', { method: 'POST', body: { to: to?.key, body, ...(subject ? { subject } : {}) } }),
     onSuccess: (thread) => {
       void client.invalidateQueries({ queryKey: ['message-threads'] });
       onSent(thread);
@@ -145,15 +101,7 @@ export function Compose({
       )}
       {to && (
         <>
-          <DraftTools
-            target={{ to: to.key }}
-            onDraft={(d) => {
-              setDraft(d);
-              setBody(d.body);
-            }}
-          />
-          <TextAreaField label="Message" value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} />
-          <DraftNote draft={draft} />
+          <Composer label="Message" value={body} onChange={setBody} target={{ to: to.key }} staff onSubject={setSubject} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={send.isPending || !body.trim()}>
               Send
@@ -171,6 +119,43 @@ export function Compose({
   );
 }
 
+/** D-185: an incoming message in Hindi or Telugu can be read in English; the original always stays. */
+function ReadInEnglish({ m }: { m: ThreadMessage }) {
+  const info = useTranslation();
+  const [shown, setShown] = useState(false);
+  const translate = useMutation({
+    mutationFn: () => api<{ text: string }>('/messages/translate', { method: 'POST', body: { message: m.id, target: 'en' } }),
+    onSuccess: () => setShown(true),
+  });
+  if (m.mine || !looksNonEnglish(m.body) || !info.data) return null;
+  if (!info.data.available)
+    return (
+      <p className="mt-2 text-xs text-muted" title={info.data.reason}>
+        Translate to English <span className="sr-only">: {info.data.reason}</span>
+      </p>
+    );
+  return (
+    <div className="mt-2 text-xs">
+      {shown && translate.data ? (
+        <p className="whitespace-pre-wrap break-words rounded-xl bg-canvas p-2 text-sm text-ink" lang="en">
+          <span className="block text-xs font-semibold text-muted">In English (AI translation, for reading)</span>
+          {translate.data.text}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="font-semibold text-primary-strong underline"
+          disabled={translate.isPending}
+          onClick={() => translate.mutate()}
+        >
+          {translate.isPending ? 'Translating' : 'Translate to English'}
+        </button>
+      )}
+      {translate.isError && <ErrorNote>{errorText(translate.error)}</ErrorNote>}
+    </div>
+  );
+}
+
 function MessageItem({ m }: { m: ThreadMessage }) {
   return (
     <li className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
@@ -183,6 +168,7 @@ function MessageItem({ m }: { m: ThreadMessage }) {
           {m.channel === 'extension' && <span className="font-normal text-muted"> · from the browser extension</span>}
         </p>
         <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{m.body}</p>
+        <ReadInEnglish m={m} />
         {m.attachments.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1 text-xs" aria-label="Attachments">
             {m.attachments.map((a, i) => (
@@ -219,7 +205,6 @@ export function ThreadView({ id }: { id: string }) {
   const { user } = useAuth();
   const canDraft = Boolean(user && user.role !== 'candidate');
   const [body, setBody] = useState('');
-  const [draft, setDraft] = useState<MessageDraft | null>(null);
   const thread = useQuery({ queryKey: ['message-thread', id], queryFn: () => api<ThreadDetail>(`/messages/threads/${id}`) });
   useEffect(() => {
     if (thread.data) void client.invalidateQueries({ queryKey: ['message-threads'] });
@@ -230,7 +215,6 @@ export function ThreadView({ id }: { id: string }) {
       client.setQueryData(['message-thread', id], data);
       void client.invalidateQueries({ queryKey: ['message-threads'] });
       setBody('');
-      setDraft(null);
     },
   });
   if (thread.isPending) return <PageLoader />;
@@ -271,17 +255,7 @@ export function ThreadView({ id }: { id: string }) {
             if (body.trim()) reply.mutate();
           }}
         >
-          {canDraft && (
-            <DraftTools
-              target={{ thread: t.id }}
-              onDraft={(d) => {
-                setDraft(d);
-                setBody(d.body);
-              }}
-            />
-          )}
-          <TextAreaField label="Your reply" value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} />
-          <DraftNote draft={draft} />
+          <Composer label="Your reply" value={body} onChange={setBody} target={{ thread: t.id }} staff={canDraft} />
           <Button type="submit" className="self-start" disabled={reply.isPending || !body.trim()}>
             Send reply
           </Button>

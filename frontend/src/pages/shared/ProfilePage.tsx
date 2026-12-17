@@ -417,12 +417,29 @@ const TIME_ZONES = [
   'UTC',
 ];
 
+/** D-182: sends the person a test notification: the toast, the bell and the browser extension should all show it. */
+function TestNotification() {
+  const send = useMutation({ mutationFn: () => api('/notifications/test', { method: 'POST' }) });
+  return (
+    <div className="mt-4 flex flex-col gap-2 border-t border-ink/10 pt-4">
+      <p className="text-sm text-muted">
+        Check that notifications reach you: a pop-up here, the bell, and the browser extension if it is connected (within a minute).
+      </p>
+      <Button variant="secondary" className="self-start" disabled={send.isPending} onClick={() => send.mutate()}>
+        Send me a test notification
+      </Button>
+      {send.isSuccess && <SuccessNote>Sent. It is also under the bell.</SuccessNote>}
+      {send.isError && <ErrorNote>{errorText(send.error)}</ErrorNote>}
+    </div>
+  );
+}
+
 /** D-178: quiet hours. Non-essential bell notifications and emails wait until they end; one Morning summary
  * lists what arrived. The browser extension uses the same settings. */
 function QuietHoursCard({ p, onSaved }: { p: ProfileData; onSaved: (data: ProfileData) => void }) {
   const q = p.quiet_hours;
   const [values, setValues] = useState(() => ({
-    quiet_enabled: q?.quiet_enabled ?? true,
+    quiet_enabled: q?.quiet_enabled ?? false,
     quiet_start: q?.quiet_start ?? '21:00',
     quiet_end: q?.quiet_end ?? '08:00',
     digest_time: q?.digest_time ?? '08:30',
@@ -493,6 +510,7 @@ function QuietHoursCard({ p, onSaved }: { p: ProfileData; onSaved: (data: Profil
           {save.isError && <ErrorNote>{errorText(save.error)}</ErrorNote>}
         </div>
       </form>
+      <TestNotification />
     </Card>
   );
 }

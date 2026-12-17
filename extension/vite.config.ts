@@ -20,6 +20,8 @@ export default defineConfig({
       input: {
         popup: here('./popup.html'),
         lead: here('./lead.html'),
+        help: here('./help.html'),
+        mic: here('./mic.html'),
         background: here('./src/background.ts'),
       },
       output: {

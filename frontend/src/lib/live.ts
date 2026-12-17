@@ -1,10 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
+import { pushToast } from './toasts';
 
 export type LiveEvent =
   | { type: 'board'; event: string; job: string; application: string; status: string }
-  | { type?: undefined; id: string; title: string; kind: string };
+  | {
+      type?: undefined;
+      id: string;
+      title: string;
+      kind: string;
+      body?: string;
+      link?: string;
+      /** Arrived during the person's quiet hours: the bell updates, no toast. */
+      held?: boolean;
+      essential?: boolean;
+    };
 
 /**
  * One WebSocket per signed-in session. Gets a single-use ticket first (Vercel
@@ -62,6 +73,10 @@ export function useLiveInvalidation(enabled: boolean): void {
       void client.invalidateQueries({ queryKey: ['application', event.application] });
     } else {
       void client.invalidateQueries({ queryKey: ['notifications'] });
+      // D-182: a toast too, unless quiet hours held it.
+      if (event.id && event.title && !event.held) {
+        pushToast({ id: event.id, title: event.title, body: event.body ?? '', link: event.link ?? '', kind: event.kind });
+      }
     }
     // D-164: any live event can change a dashboard's numbers or its Needs you list.
     void client.invalidateQueries({ queryKey: ['dashboard-home'] });

@@ -1,3 +1,4 @@
+import { ExtensionCard } from './ExtensionCard';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -53,6 +54,7 @@ export function DashboardFrame({ title, actions, children }: { title: string; ac
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
       {children}
+      <ExtensionCard />
     </div>
   );
 }

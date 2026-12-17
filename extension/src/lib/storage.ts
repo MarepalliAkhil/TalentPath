@@ -26,6 +26,11 @@ export interface State {
   links: Record<string, string>;
   pendingLead: { url: string; title: string } | null;
   lastError: string;
+  /** D-182: items older than this (the pairing time) are never shown as new. */
+  since: string | null;
+  /** D-182: diagnostics for the Settings tab. */
+  lastCheck: string | null;
+  lastResult: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -45,6 +50,9 @@ export const DEFAULT_STATE: State = {
   links: {},
   pendingLead: null,
   lastError: '',
+  since: null,
+  lastCheck: null,
+  lastResult: '',
 };
 
 export async function getSettings(): Promise<Settings> {
