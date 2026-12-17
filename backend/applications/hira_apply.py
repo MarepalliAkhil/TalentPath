@@ -821,21 +821,27 @@ def _next(job, state: dict, data: dict, user) -> dict | None:
 
 # ---------------------------------------------------------------- pending values (extracted, not final)
 def _prefill_candidates(user, job) -> dict:
-    """Values from the profile and the resume on it: shown in the checklist, final only once confirmed."""
-    from accounts.prefill import loads, prefill_from_resume
+    """Values from the resume, shown in the checklist and final only once confirmed (D-191).
+
+    The resume the candidate just gave wins: what was saved on the profile earlier (from an older resume, or
+    the demo data) only fills what this resume does not say. Before D-191 the profile won, so every new resume
+    showed the same old phone, city and education."""
+    from accounts.prefill import INTERN_RE, loads, prefill_from_resume
 
     out = {}
     profile = getattr(user, "profile", None)
     career = _profile_resume(user)
     fill = prefill_from_resume(career.resume_text, career.skills) if career else {}
-    phone = (profile.phone if profile else "") or fill.get("phone", "")
+    phone = fill.get("phone") or (profile.phone if profile else "")
     if phone:
         out["personal.phone"] = phone
-    if profile and profile.location_text:
-        out["personal.current_city"] = profile.location_text
-    education = (loads(profile.education) if profile else []) or fill.get("education") or []
-    if education:
-        first = education[0]
+    city = fill.get("city") or (profile.location_text if profile else "")
+    if city:
+        out["personal.current_city"] = city
+    education = fill.get("education") or (loads(profile.education) if profile else [])
+    degrees = [row for row in education if row.get("level", "degree") == "degree"] or education[:1]
+    if degrees:
+        first = degrees[0]
         for src, key in (
             ("college", "education.college"),
             ("branch", "education.branch"),
@@ -851,18 +857,25 @@ def _prefill_candidates(user, job) -> dict:
         )
         if qual:
             out["education.highest_qualification"] = qual
-    roles = (loads(profile.experience) if profile else []) or fill.get("experience") or []
+    for key in ("tenth_percentage", "twelfth_percentage"):
+        if fill.get(key):
+            out[f"education.{key}"] = fill[key]
+    roles = fill.get("experience") or (loads(profile.experience) if profile else [])
     roles = [r for r in roles if r.get("company") and r.get("title")]
-    if roles:
+    years = career.experience_years if career else None
+    if roles and all(INTERN_RE.search(r.get("title", "")) for r in roles) and (years is None or years < 1):
+        # Internships only: a fresher, which is what the form means by it.
+        out["experience.status"] = "fresher"
+    elif roles:
         out["experience.status"] = "experienced"
         out["experience.roles"] = [
             {k: str(r.get(k, "")) for k in ("company", "title", "start", "end", "responsibilities")}
             for r in roles[:3]
         ]
-        if career and career.experience_years is not None:
-            out["experience.total_years"] = f"{Decimal(career.experience_years).normalize():f}"
+        if years is not None:
+            out["experience.total_years"] = f"{Decimal(years).normalize():f}"
     for key in ("linkedin_url", "github_url", "portfolio_url"):
-        value = (getattr(profile, key, "") if profile else "") or fill.get(key, "")
+        value = fill.get(key, "") or (getattr(profile, key, "") if profile else "")
         if value:
             out[f"links.{key}"] = value
     valid = {}
@@ -1231,8 +1244,9 @@ def _after_resume(user, job, state, transcript, new, lang) -> None:
     state["confirmed"] = sorted(confirmed)
     _, data = _draft(user, job)
     data["use_profile_resume"] = True
-    pending = {k: v for k, v in _prefill_candidates(user, job).items() if k not in confirmed}
-    pending.update({k: v for k, v in state.get("pending", {}).items() if k not in confirmed})
+    # D-191: what this resume says wins over values still waiting from an earlier resume.
+    pending = {k: v for k, v in state.get("pending", {}).items() if k not in confirmed}
+    pending.update({k: v for k, v in _prefill_candidates(user, job).items() if k not in confirmed})
     state["pending"] = pending
     _write(user, job, data, state)
     if pending:
