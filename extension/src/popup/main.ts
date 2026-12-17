@@ -44,6 +44,8 @@ const opened = readTarget(location.search);
 if (opened.windowed) document.body.classList.add('windowed');
 let tab: TabKey = opened.thread ? 'messages' : (opened.tab ?? 'notifications');
 let openThread = opened.thread ?? '';
+// D-189: opened from a message pop-up (or its Reply button): the reply box is ready to type in.
+let focusReply = opened.windowed && Boolean(opened.thread);
 let shownCount = 0;
 let summary: Summary | null = null;
 
@@ -330,6 +332,10 @@ export async function render(): Promise<void> {
   try {
     clear(body, await panel());
     if (openThread) await showThread(openThread);
+    if (focusReply) {
+      focusReply = false;
+      document.querySelector<HTMLTextAreaElement>('#panel textarea')?.focus();
+    }
   } catch (e) {
     clear(body, h('p', { className: 'note error', role: 'alert' }, e instanceof Error ? e.message : 'Could not load.'));
   }

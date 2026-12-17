@@ -31,6 +31,7 @@ function fakeChrome(focused = true) {
       create: vi.fn(async (id: string, options: { title: string; iconUrl: string }) => void shown.push({ id, options })),
       clear: vi.fn(),
       onClicked: listeners(),
+      onButtonClicked: listeners(),
     },
     contextMenus: { removeAll: vi.fn(async () => undefined), create: vi.fn(), onClicked: listeners() },
     runtime: { getURL: (p: string) => `chrome-extension://abc/${p}`, onInstalled: listeners(), onStartup: listeners(), onMessage: listeners() },
@@ -116,14 +117,28 @@ describe('background worker', () => {
     expect((env.store.state as { lastCheck: string }).lastCheck).toBeTruthy();
   });
 
-  it('polls every minute while the browser is in use and every 5 minutes when idle', async () => {
+  it('checks every 30 seconds in the browser and still every minute while you use another app (D-189)', async () => {
     const { poll } = await loadWorker();
     serve([]);
     await poll();
-    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(1);
+    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(0.5);
     env.chromeFake.windows.getLastFocused.mockResolvedValue({ focused: false });
     await poll();
-    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(5);
+    expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(1);
+  });
+
+  it('shows a new message on screen until clicked, with Reply, and Reply opens that conversation (D-189)', async () => {
+    const { poll } = await loadWorker();
+    serve([]);
+    await poll(); // baseline
+    serve([item('msg1', -1, { kind: 'thread_message', group: 'messages', title: 'New message from Asha', body: 'Can we talk?', link: '/messages/t-9' })]);
+    await poll();
+    const created = env.chromeFake.notifications.create.mock.calls.at(-1) as unknown as [string, Record<string, unknown>];
+    expect(created[1]).toMatchObject({ title: 'New message from Asha', message: 'Can we talk?', requireInteraction: true, buttons: [{ title: 'Reply' }] });
+    const reply = env.chromeFake.notifications.onButtonClicked.addListener.mock.calls[0][0] as (id: string, index: number) => void;
+    reply(created[0], 0);
+    await vi.waitFor(() => expect(env.chromeFake.windows.create).toHaveBeenCalledTimes(1));
+    expect((env.chromeFake.windows.create.mock.calls[0][0] as { url: string }).url).toBe('chrome-extension://abc/popup.html?window=1&thread=t-9');
   });
 
   it('stops polling when signed out and records why', async () => {

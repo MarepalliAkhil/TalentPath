@@ -1,9 +1,9 @@
 {
   "name": "TalentPath extension",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "id": "aoolfchmeacbkhbhdhdoloidjamkmhol",
   "site": "https://talentpath-akhil.vercel.app",
   "file": "/downloads/talentpath-extension.zip",
-  "bytes": 41205,
-  "sha256": "2647708fec6058527b1653586aaddc699af200a3f631dfe43944d82723bc0195"
+  "bytes": 41801,
+  "sha256": "ea134ac039623ef12850d36065dacce2dbac4f0ba01ccd143d716497ab8b8572"
 }

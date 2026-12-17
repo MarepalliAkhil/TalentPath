@@ -84,10 +84,20 @@ describe('new items, grouping and the Morning summary', () => {
     expect(notices.map((n) => n.title)).toEqual(['3 new applications', 'Title m']);
     expect(notices[0].items).toHaveLength(3);
     expect(notices[1].link).toBe('/messages/t1');
-    expect(group([item('m1', { group: 'messages' }), item('m2', { group: 'messages' })])[0]).toMatchObject({
-      title: '2 messages',
-      link: '/messages',
-    });
+  });
+  it('gives each conversation its own pop-up that stays on screen, opening the person who wrote (D-189)', () => {
+    const msg = (id: string, thread: string, minute: number, who: string) =>
+      item(id, { group: 'messages', link: `/messages/${thread}`, title: `New message from ${who}`, created_at: `2026-12-17T10:0${minute}:00Z` });
+    const notices = group([msg('m1', 't1', 1, 'Asha'), msg('m2', 't2', 2, 'Ravi'), msg('m3', 't1', 3, 'Asha')]);
+    expect(notices).toEqual([
+      { id: 'n:m3', title: 'New message from Asha (+1 more)', message: 'Body m3', link: '/messages/t1', sticky: true },
+      { id: 'n:m2', title: 'New message from Ravi', message: 'Body m2', link: '/messages/t2', sticky: true },
+    ]);
+    // Past four conversations the rest are one grouped pop-up that opens the Messages list.
+    const many = group(Array.from({ length: 6 }, (_, i) => msg(`k${i}`, `t${i}`, i, `P${i}`)));
+    expect(many.filter((n) => n.sticky).map((n) => n.link)).toEqual(['/messages/t5', '/messages/t4', '/messages/t3', '/messages/t2']);
+    expect(many[4]).toMatchObject({ title: '2 messages', link: '/messages' });
+    expect(many[4].sticky).toBeUndefined();
   });
   it('holds non-essential items in quiet hours but never an interview within 24 hours', () => {
     const night = plan([item('a'), item('b'), item('i', { group: 'interviews', essential: true, title: 'Interview in 1 hour' })], ist(23), prefs, empty);
@@ -130,9 +140,11 @@ describe('new items, grouping and the Morning summary', () => {
     expect(normalisePending({ counts: { messages: 2 } })).toEqual({ counts: { messages: 2 } });
   });
   it('polls every minute while the browser is in use and every 5 minutes when idle or failing', () => {
-    expect(nextInterval(true)).toBe(1);
-    expect(nextInterval(false)).toBe(5);
+    // D-189: 30 seconds in the browser, every minute while you are in another app, 5 when unreachable.
+    expect(nextInterval(true)).toBe(0.5);
+    expect(nextInterval(false)).toBe(1);
     expect(nextInterval(true, 2)).toBe(5);
+    expect(nextInterval(false, 1)).toBe(5);
   });
 });
 

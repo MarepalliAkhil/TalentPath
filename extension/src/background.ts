@@ -20,7 +20,7 @@
 import { call } from './lib/api';
 import { badgeCount, badgeLabel, badgeText, type Counts } from './lib/badge';
 import { BRAND } from './lib/config';
-import { baseline, newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
+import { ACTIVE_MINUTES, baseline, newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
 import type { Prefs } from './lib/prefs';
 import { openWindow, readTarget, targetFor, type OpenTarget } from './lib/open';
 import { getState, saveState } from './lib/storage';
@@ -67,9 +67,12 @@ export async function show(notices: Notice[], links: Record<string, string>): Pr
   let shown = 0;
   for (const n of notices) {
     links[n.id] = n.link;
+    // D-189: a new message stays on screen until you click or close it (Windows would otherwise tuck it
+    // into the notification centre after a few seconds), with a Reply button.
+    const sticky = n.sticky ? { requireInteraction: true, priority: 2, buttons: [{ title: 'Reply' }] } : { priority: 1 };
     const options: chrome.notifications.NotificationOptions<true> = n.items?.length
-      ? { type: 'list', iconUrl, title: n.title, message: n.message, items: n.items, priority: 1 }
-      : { type: 'basic', iconUrl, title: n.title, message: n.message, priority: 1 };
+      ? { type: 'list', iconUrl, title: n.title, message: n.message, items: n.items, ...sticky }
+      : { type: 'basic', iconUrl, title: n.title, message: n.message, ...sticky };
     try {
       await chrome.notifications.create(n.id, options);
       shown += 1;
@@ -180,18 +183,22 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
   void getState().then(async (s) => {
     if (!s.token) return;
     const current = await chrome.alarms.get(ALARM);
-    if (current && current.periodInMinutes !== 1) await poll();
+    if (current && current.periodInMinutes !== ACTIVE_MINUTES) await poll();
   });
 });
 
 // D-186: a click on a pop-up opens the extension itself (its own window, so it stays open on any website)
 // at that conversation, where you can read and reply; the site link stays one click away inside it.
-chrome.notifications.onClicked.addListener((id) => {
+function openFromNotice(id: string) {
   void getState().then(async (s) => {
     await chrome.notifications.clear(id);
     await openConversation(targetFor(s.links[id]));
   });
-});
+}
+
+chrome.notifications.onClicked.addListener(openFromNotice);
+// D-189: "Reply" on a message pop-up opens the same conversation, ready to type.
+chrome.notifications.onButtonClicked.addListener((id) => openFromNotice(id));
 
 chrome.windows.onRemoved.addListener((windowId) => {
   void getState().then((s) => (s.convWindow === windowId ? saveState({ convWindow: null }) : undefined));

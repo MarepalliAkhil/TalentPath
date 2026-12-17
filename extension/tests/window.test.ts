@@ -83,6 +83,7 @@ describe('the TalentPath window', () => {
     setup(`?window=1&thread=${THREAD}`);
     const main = await import('../src/popup/main');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Can we move the interview?'));
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('#panel textarea'))); // ready to reply
     expect(document.body.classList.contains('windowed')).toBe(true);
     expect(Array.from(document.querySelectorAll('button')).some((b) => b.textContent === 'Pop out')).toBe(false);
     expect(await main.refreshThread()).toBe(false); // nothing new
@@ -98,6 +99,7 @@ describe('the TalentPath window', () => {
     expect(box.value).toBe('Half-typed reply');
 
     box.value = '';
+    box.blur(); // D-189: the window opened with the reply box focused; refreshing waits until you leave it
     expect(await main.refreshThread()).toBe(true);
     expect(document.body.textContent).toContain('Thursday works too.');
     expect(document.getElementById('live')!.textContent).toBe('New message in this conversation.');

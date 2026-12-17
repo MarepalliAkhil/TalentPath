@@ -71,7 +71,7 @@ and SHA-256). Commit both files; Vercel serves them at `/downloads/...` and the 
 them. Raise `"version"` in `extension\package.json` before packaging a change, so people can tell the
 new zip from the old one.
 
-- The version comes from `extension\package.json` (now 1.3.1) and is written into `manifest.json`.
+- The version comes from `extension\package.json` (now 1.3.2) and is written into `manifest.json`.
 - The site address is the extension's only host permission.
 - `release\`, `dist\`, `dist-dev\`, `dist-e2e\` and `keys\` are gitignored; `frontend\public\downloads\`
   is not.
@@ -202,9 +202,17 @@ the pages you visit. "In use" is whether a browser window has focus, which needs
 ## 7. How it works
 
 - **Polling, not a WebSocket.** Manifest V3 stops the background worker when it is idle, so a socket
-  would keep dropping. The worker calls `GET /api/ext/summary` (a few hundred bytes) every minute
-  while the browser is in use, every 5 minutes when it is idle or the server cannot be reached, and
-  not at all when signed out. Focusing a browser window brings it back to every minute.
+  would keep dropping. The worker calls `GET /api/ext/summary` (a few hundred bytes) every 30 seconds
+  while a browser window is in use, every minute while you are in another app (D-189: that is when a
+  pop-up matters most), every 5 minutes only when the server cannot be reached, and not at all when
+  signed out. Chrome before version 120 rounds 30 seconds up to a minute.
+- **Message pop-ups** (D-189): each conversation gets its own pop-up ("New message from Asha", the
+  first words of the message, "+N more" if they wrote several), shown over any app and kept on screen
+  until you click or close it, with a **Reply** button. Clicking either opens that conversation in the
+  TalentPath window with the reply box ready. Past four conversations at once, the rest are one
+  "N messages" pop-up that opens the list. Windows hides pop-ups while an app is full screen unless
+  "When using an app in full-screen mode" is unticked under Do not disturb (the extension's help page
+  says where).
 - **Badge:** unread notifications plus unread conversations, also during quiet hours; `!` when the
   browser was disconnected.
 - **No flood after pairing** (D-182): the first check only records where "new" starts; after that
