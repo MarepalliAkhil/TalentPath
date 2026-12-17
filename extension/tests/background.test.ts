@@ -34,8 +34,19 @@ function fakeChrome(focused = true) {
     },
     contextMenus: { removeAll: vi.fn(async () => undefined), create: vi.fn(), onClicked: listeners() },
     runtime: { getURL: (p: string) => `chrome-extension://abc/${p}`, onInstalled: listeners(), onStartup: listeners(), onMessage: listeners() },
-    windows: { getLastFocused: vi.fn(async () => ({ focused })), onFocusChanged: listeners(), WINDOW_ID_NONE: -1, create: vi.fn() },
-    tabs: { create: vi.fn() },
+    windows: {
+      getLastFocused: vi.fn(async () => ({ focused })),
+      onFocusChanged: listeners(),
+      onRemoved: listeners(),
+      WINDOW_ID_NONE: -1,
+      create: vi.fn(async (_info: { url: string; type: string }) => ({ id: 7 })),
+      get: vi.fn(async (id: number) => {
+        if (id !== 7) throw new Error('No window with id');
+        return { id, tabs: [{ id: 70 }] };
+      }),
+      update: vi.fn(async () => undefined),
+    },
+    tabs: { create: vi.fn(), update: vi.fn(async () => undefined) },
   };
   vi.stubGlobal('chrome', chromeFake);
   return { store, alarms, shown, chromeFake };
@@ -141,5 +152,40 @@ describe('background worker', () => {
     await poll();
     expect(env.alarms.get('talentpath-poll')?.periodInMinutes).toBe(5);
     expect((env.store.state as { lastResult: string }).lastResult).toContain('Could not reach TalentPath');
+  });
+
+  it('opens the extension at the conversation when a message pop-up is clicked, and reuses its window (D-186)', async () => {
+    await loadWorker();
+    env.store.state = { ...(env.store.state as object), links: { n1: '/messages/0b9e2c1a-1111-4c3d-9a2b-123456789abc', n2: '/recruiter' } };
+    const click = env.chromeFake.notifications.onClicked.addListener.mock.calls[0][0] as (id: string) => void;
+    click('n1');
+    await vi.waitFor(() => expect(env.chromeFake.windows.create).toHaveBeenCalledTimes(1));
+    const opened = env.chromeFake.windows.create.mock.calls[0][0] as { url: string; type: string };
+    expect(opened.type).toBe('popup');
+    expect(opened.url).toBe('chrome-extension://abc/popup.html?window=1&thread=0b9e2c1a-1111-4c3d-9a2b-123456789abc');
+    expect(env.chromeFake.notifications.clear).toHaveBeenCalledWith('n1');
+    expect(env.chromeFake.tabs.create).not.toHaveBeenCalled(); // the extension opens, not a site tab
+    await vi.waitFor(() => expect((env.store.state as { convWindow: number }).convWindow).toBe(7));
+
+    click('n2'); // not a message: the same window, at the notifications list
+    await vi.waitFor(() => expect(env.chromeFake.tabs.update).toHaveBeenCalledTimes(1));
+    expect(env.chromeFake.tabs.update).toHaveBeenCalledWith(70, { url: 'chrome-extension://abc/popup.html?window=1&tab=notifications' });
+    expect(env.chromeFake.windows.update).toHaveBeenCalledWith(7, { focused: true, drawAttention: true });
+    expect(env.chromeFake.windows.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a new window when the old one was closed, and accepts "Pop out" only with a valid target', async () => {
+    await loadWorker();
+    env.store.state = { ...(env.store.state as object), convWindow: 3 }; // closed meanwhile
+    const onMessage = env.chromeFake.runtime.onMessage.addListener.mock.calls[0][0] as (
+      m: unknown,
+      s: unknown,
+      reply: (v: unknown) => void,
+    ) => boolean;
+    const reply = vi.fn();
+    expect(onMessage({ type: 'open-window', target: { thread: '../../evil', tab: 'leads' } }, {}, reply)).toBe(true);
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ ok: true }));
+    expect((env.chromeFake.windows.create.mock.calls[0][0] as { url: string }).url).toBe('chrome-extension://abc/popup.html?window=1');
+    expect((env.store.state as { convWindow: number }).convWindow).toBe(7);
   });
 });

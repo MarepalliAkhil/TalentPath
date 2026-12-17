@@ -4,6 +4,7 @@ import { ApiError, call, origin } from '../lib/api';
 import { DEFAULT_SITE } from '../lib/config';
 import type { Item } from '../lib/digest';
 import type { Prefs } from '../lib/prefs';
+import { openTab, readTarget, type OpenTarget } from '../lib/open';
 import { micPermission } from '../lib/voice';
 import { getSettings, getState, saveSettings, saveState, signOutLocally } from '../lib/storage';
 import { clear, h } from './dom';
@@ -38,7 +39,12 @@ interface Summary {
 
 const app = document.getElementById('app')!;
 const live = document.getElementById('live')!;
-let tab: TabKey = 'notifications';
+// D-186: opened from a notification (or "Pop out"), this page runs in its own window at a conversation.
+const opened = readTarget(location.search);
+if (opened.windowed) document.body.classList.add('windowed');
+let tab: TabKey = opened.thread ? 'messages' : (opened.tab ?? 'notifications');
+let openThread = opened.thread ?? '';
+let shownCount = 0;
 let summary: Summary | null = null;
 
 function say(text: string) {
@@ -47,7 +53,13 @@ function say(text: string) {
 
 async function openSite(path: string) {
   const settings = await getSettings();
-  await chrome.tabs.create({ url: new URL(path.startsWith('/') ? path : '/', settings.siteUrl).toString() });
+  await openTab(new URL(path.startsWith('/') ? path : '/', settings.siteUrl).toString());
+}
+
+/** D-186: keep the conversation open in its own window while you use other websites. */
+async function popOut(target: OpenTarget) {
+  await chrome.runtime.sendMessage({ type: 'open-window', target }).catch(() => undefined);
+  if (!opened.windowed) window.close();
 }
 
 /** A different TalentPath address needs that one site's permission (asked only on this click). */
@@ -98,6 +110,18 @@ function header() {
     { className: 'header' },
     h('img', { src: 'logo.png', alt: '', className: 'logo' }),
     h('div', {}, h('h1', {}, 'TalentPath'), user ? h('p', { className: 'muted' }, `${user.name} · ${user.role_label}`) : null),
+    user && !opened.windowed
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'link popout',
+            title: 'Open TalentPath in its own window, so it stays open while you use other websites',
+            onclick: () => void popOut(openThread ? { thread: openThread } : { tab: tab === 'leads' || tab === 'settings' ? 'notifications' : tab }),
+          },
+          'Pop out',
+        )
+      : null,
   );
 }
 
@@ -166,7 +190,7 @@ async function panel(): Promise<HTMLElement> {
       await call('/ext/test-notification', { method: 'POST' });
       await chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => undefined);
     },
-    onHelp: () => void chrome.tabs.create({ url: chrome.runtime.getURL('help.html') }),
+    onHelp: () => void openTab(chrome.runtime.getURL('help.html')),
     onSignOut: async () => {
       await call('/ext/signout', { method: 'POST' }).catch(() => undefined);
       await signOutLocally();
@@ -197,6 +221,8 @@ async function templatesFor(query: string): Promise<{ key: string; label: string
 async function showThread(id: string) {
   const target = document.getElementById('panel')!;
   const thread = await call<ThreadDetail>(`/messages/threads/${id}`);
+  openThread = id;
+  shownCount = thread.messages.length;
   clear(
     target,
     renderThread(thread, {
@@ -207,17 +233,39 @@ async function showThread(id: string) {
         say('Sent.');
         await showThread(id);
       },
-      onBack: () => void render(),
+      onBack: () => {
+        openThread = '';
+        void render();
+      },
       onOpen: (path) => void openSite(path),
       ensureMic,
     }),
   );
 }
 
+/**
+ * D-186: in the TalentPath window the open conversation refreshes every 20 seconds, so a reply shows up while
+ * you work on other sites. It never refreshes while you are typing (the box has text or focus).
+ */
+export async function refreshThread(): Promise<boolean> {
+  if (!opened.windowed || !openThread || document.hidden) return false;
+  const box = document.querySelector<HTMLTextAreaElement>('#panel textarea');
+  if (box && (box.value.trim() || document.activeElement === box)) return false;
+  try {
+    const thread = await call<ThreadDetail>(`/messages/threads/${openThread}`);
+    if (thread.messages.length === shownCount) return false;
+    await showThread(openThread);
+    say('New message in this conversation.');
+    return true;
+  } catch {
+    return false; // offline for a moment; the next refresh tries again
+  }
+}
+
 /** D-184: popups cannot show the microphone prompt; the first time, open the permission page. */
 async function ensureMic(): Promise<boolean> {
   if ((await micPermission()) === 'granted') return true;
-  await chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') });
+  await openTab(chrome.runtime.getURL('mic.html'));
   return false;
 }
 
@@ -264,6 +312,7 @@ export async function render(): Promise<void> {
       counts(),
       (next) => {
         tab = next;
+        openThread = '';
         void render().then(() => document.getElementById(`tab-${next}`)?.focus());
       },
       tabsFor(summary?.scopes ?? []),
@@ -272,10 +321,13 @@ export async function render(): Promise<void> {
   );
   try {
     clear(body, await panel());
+    if (openThread) await showThread(openThread);
   } catch (e) {
     clear(body, h('p', { className: 'note error', role: 'alert' }, e instanceof Error ? e.message : 'Could not load.'));
   }
 }
+
+if (opened.windowed) setInterval(() => void refreshThread(), 20_000);
 
 void chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => undefined);
 void render();

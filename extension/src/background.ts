@@ -22,7 +22,8 @@ import { badgeCount, badgeLabel, badgeText, type Counts } from './lib/badge';
 import { BRAND } from './lib/config';
 import { baseline, newItems, nextInterval, plan, remember, type Item, type Notice } from './lib/digest';
 import type { Prefs } from './lib/prefs';
-import { getSettings, getState, saveState } from './lib/storage';
+import { openWindow, readTarget, targetFor, type OpenTarget } from './lib/open';
+import { getState, saveState } from './lib/storage';
 
 interface Summary {
   user: { name: string; role: string; role_label: string };
@@ -155,10 +156,11 @@ export async function updateMenu(scopes: string[]): Promise<void> {
   }
 }
 
-async function openSite(path: string) {
-  const settings = await getSettings();
-  const url = new URL(path.startsWith('/') ? path : '/', settings.siteUrl).toString();
-  await chrome.tabs.create({ url });
+/** D-186: open (or bring forward) the TalentPath window at a conversation or list. */
+export async function openConversation(target: OpenTarget): Promise<void> {
+  const state = await getState();
+  const id = await openWindow(target, state.convWindow);
+  if (id !== state.convWindow) await saveState({ convWindow: id });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -182,11 +184,17 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
   });
 });
 
+// D-186: a click on a pop-up opens the extension itself (its own window, so it stays open on any website)
+// at that conversation, where you can read and reply; the site link stays one click away inside it.
 chrome.notifications.onClicked.addListener((id) => {
   void getState().then(async (s) => {
-    await openSite(s.links[id] ?? '/notifications');
     await chrome.notifications.clear(id);
+    await openConversation(targetFor(s.links[id]));
   });
+});
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  void getState().then((s) => (s.convWindow === windowId ? saveState({ convWindow: null }) : undefined));
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -198,7 +206,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   );
 });
 
-chrome.runtime.onMessage.addListener((message: { type?: string }, _sender, reply) => {
+chrome.runtime.onMessage.addListener((message: { type?: string; target?: OpenTarget }, _sender, reply) => {
+  if (message?.type === 'open-window') {
+    // Only the shape is taken from the message; readTarget checks the values.
+    const target = readTarget(new URLSearchParams({ thread: message.target?.thread ?? '', tab: message.target?.tab ?? '' }).toString());
+    void openConversation(target).then(() => reply({ ok: true }));
+    return true;
+  }
   if (message?.type === 'refresh' || message?.type === 'paired' || message?.type === 'signed-out') {
     void poll().then(() => reply({ ok: true }));
     return true;

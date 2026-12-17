@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { DemoButtons, useDemoConfig } from '@/components/growth';
 import { Button, ErrorNote, TextField } from '@/components/ui';
 import { ApiError } from '@/lib/api';
+import { demoLoginOn } from '@/lib/growth';
 import { useDocumentTitle } from '@/lib/hooks';
 import { landingFor } from '@/lib/redirect';
 import { loginSchema, validate, type Errors } from '@/lib/schemas';
@@ -19,6 +21,7 @@ export function LoginPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const demo = useDemoConfig();
 
   if (user && !busy) return <Navigate to={landingFor(user, next)} replace />;
 
@@ -65,6 +68,12 @@ export function LoginPage() {
           Forgot your password?
         </Link>
       </form>
+      {/* D-186: demo login cards (shown only when one-click demo sign-in is on). */}
+      {demoLoginOn(demo.data) && (
+        <div className="mt-6 border-t border-ink/10 pt-5">
+          <DemoButtons heading="Or sign in to a demo account" compact />
+        </div>
+      )}
     </AuthCard>
   );
 }

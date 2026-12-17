@@ -93,6 +93,11 @@ function HowToInstall({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ol>
+      {/* D-186 */}
+      <p className="mt-4 rounded-xl bg-primary-soft/60 p-3 text-sm text-ink-soft">
+        Once connected, click a desktop pop-up to open that conversation in TalentPath’s own small window and reply from there, whatever
+        website you are on. Press <kbd className="font-semibold">Alt+Shift+K</kbd> to open TalentPath on any page.
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="/profile?pair=1#connected-devices" className={buttonClass('primary')} onClick={onClose}>
           Get pairing code

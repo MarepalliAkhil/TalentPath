@@ -74,6 +74,10 @@ const manifest = {
     default_icon: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
   },
   background: { service_worker: 'background.js', type: 'module' },
+  // D-186: open the popup from any website with the keyboard (change it at chrome://extensions/shortcuts).
+  commands: {
+    _execute_action: { suggested_key: { default: 'Alt+Shift+K', mac: 'Alt+Shift+K' }, description: 'Open TalentPath' },
+  },
   // Minimal on purpose (docs/EXTENSION.md says why each is needed).
   permissions: ['storage', 'alarms', 'notifications', 'contextMenus'],
   host_permissions: [`${origin}/*`],

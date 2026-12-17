@@ -68,7 +68,7 @@ if the safety net stopped it.
 
 ## Each role starts from its dashboard (D-164)
 
-Sign in (or use a Try as button) and you land on your dashboard; `/dashboard` and **Dashboard** in the menu take you back, and the TalentPath logo opens the home page (which shows a Dashboard button while you are signed in). Each one
+Sign in (or use a Try as card, on the sign-in page or For recruiters) and you land on your dashboard; `/dashboard` and **Dashboard** in the menu take you back, and the TalentPath logo opens the home page (which shows a Dashboard button while you are signed in). Each one
 shows HIRA's briefing card (Play reads it aloud, Dismiss hides it for today), key numbers with the change versus
 last week, **Needs you** with one-click actions (each asks "Are you sure?"), charts with a Table view, quick
 actions and recent activity. Things to try with the seeded data:
@@ -149,7 +149,10 @@ the timelines are not empty; the recruiter and HR have sourcing leads.
   opens **Profile → Connected devices** with a fresh code to type into the extension (D-182).
   **Profile → Quiet hours → Send me a test notification** shows a toast on the site and, with the
   extension connected, a desktop notification; the extension's Settings has the same test and a
-  diagnostics line.
+  diagnostics line. Clicking a desktop pop-up opens the conversation in the extension's own window, so
+  you can reply from any website (D-186).
+- **Demo sign-in:** the sign-in page and **For recruiters → Try it** show a card per demo role; one
+  click signs in with fictional data (only when demo sign-in is on).
 - **Drafts, voice and translation (D-183 to D-185):** in **Messages**, pick a template (each has its
   own subject and facts) or leave "HIRA picks..." and press **Draft with HIRA**: it answers the last
   message (a reschedule request, a salary or document question...) and marks missing facts like
@@ -161,7 +164,7 @@ the timelines are not empty; the recruiter and HR have sourcing leads.
 
 ## Try it buttons (one-click demo sign-in)
 
-The six "Try as" buttons on `/for-recruiters` sign in to `candidate@`, `recruiter@`, `manager@`, `employee@`, `hr@` and
+The six "Try as" role cards on `/for-recruiters` and `/login` sign in to `candidate@`, `recruiter@`, `manager@`, `employee@`, `hr@` and
 `admin@demo.example`. They work signed out and signed in: if you are signed in (even as your own admin), you are
 signed out first and land on the demo role's dashboard, where HIRA's first-login tour starts.
 

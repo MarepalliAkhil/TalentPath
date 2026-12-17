@@ -5,6 +5,7 @@ import { ApiError, api } from '@/lib/api';
 import { SOURCE_LABEL, demoLoginOn, type DemoConfig, type PathStep, type ProfileResume } from '@/lib/growth';
 import type { User } from '@/lib/types';
 import { errorText } from '@/lib/pipeline';
+import { Icon } from './Icon';
 import { Button, ErrorNote, SuccessNote } from './ui';
 
 // eslint-disable-next-line react-refresh/only-export-components -- small hook shared by layouts and the login page
@@ -17,12 +18,50 @@ export function useDemoConfig() {
   });
 }
 
+type IconKey = Parameters<typeof Icon>[0]['name'];
+
+/** D-186: what each demo role shows, for the role cards on For recruiters and the sign-in page. */
+const ROLE_CARDS: Record<string, { icon: IconKey; blurb: string; points: string[] }> = {
+  candidate: {
+    icon: 'search',
+    blurb: 'Apply, take an assignment and book an interview.',
+    points: ['Applications and their status', 'Assignment and interview booking', 'Offer, documents and onboarding'],
+  },
+  recruiter: {
+    icon: 'briefcase',
+    blurb: 'Screen applicants and move them through the pipeline.',
+    points: ['Pipeline board and shortlists', 'Messages with HIRA drafts', 'Assignments and interview slots'],
+  },
+  manager: {
+    icon: 'users',
+    blurb: 'Review candidates and look after your team.',
+    points: ['Interview feedback and decisions', 'Team leave and attendance', 'Goals and check-ins'],
+  },
+  employee: {
+    icon: 'user',
+    blurb: 'Onboarding, leave, attendance and growth.',
+    points: ['Onboarding checklist', 'Leave requests and payslips', 'Career map and internal jobs'],
+  },
+  hr: {
+    icon: 'building',
+    blurb: 'Offers, onboarding documents and people operations.',
+    points: ['HR rounds and offers', 'Document checks', 'Payroll calculation'],
+  },
+  admin: {
+    icon: 'shield',
+    blurb: 'Users, roles, settings and the audit trail.',
+    points: ['Accounts and permissions', 'AI and email settings', 'Reports and demo data'],
+  },
+};
+
 /**
- * "Try as …" buttons (D-161): sign in to a seeded demo account, from anywhere. Someone already signed in is
- * signed out first (the server revokes their session), their cached data is dropped, and they land on the
- * demo role's dashboard, where HIRA's first-login tour is offered. Hidden when one-click demo sign-in is off.
+ * "Try as …" demo sign-in (D-161), shown as role cards (D-186): sign in to a seeded demo account, from anywhere.
+ * Someone already signed in is signed out first (the server revokes their session), their cached data is
+ * dropped, and they land on the demo role's dashboard, where HIRA's first-login tour is offered. Hidden when
+ * one-click demo sign-in is off. `compact` (the sign-in page) leaves out the bullet points.
  */
-export function DemoButtons({ heading = 'Try it as' }: { heading?: string }) {
+export function DemoButtons({ heading = 'Try it as', compact = false }: { heading?: string; compact?: boolean }) {
+  const headingId = useId();
   const config = useDemoConfig();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -40,15 +79,52 @@ export function DemoButtons({ heading = 'Try it as' }: { heading?: string }) {
   const notReady = accounts.some((a) => a.ready === false);
   const missing = signIn.error instanceof ApiError && signIn.error.status === 409;
   return (
-    <div role="group" aria-label="Try the demo" className="flex flex-col gap-2">
-      <p className="text-sm font-semibold text-ink">{heading}</p>
-      <div className="flex flex-wrap gap-2">
-        {accounts.map((a) => (
-          <Button key={a.role} variant="secondary" onClick={() => signIn.mutate(a.role)} disabled={signIn.isPending}>
-            Try as {a.role === 'hr' ? 'HR' : a.label.toLowerCase()}
-          </Button>
-        ))}
-      </div>
+    <div role="group" aria-label="Try the demo" className="flex flex-col gap-3">
+      <p id={headingId} className="text-sm font-semibold text-ink">
+        {heading}
+      </p>
+      <ul
+        aria-labelledby={headingId}
+        className={`grid gap-3 ${compact ? 'grid-cols-1 min-[380px]:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}
+      >
+        {accounts.map((a) => {
+          const info = ROLE_CARDS[a.role];
+          const name = a.role === 'hr' ? 'HR' : a.label.toLowerCase();
+          const busy = signIn.isPending && signIn.variables === a.role;
+          const Title = compact ? 'h2' : 'h3';
+          return (
+            <li
+              key={a.role}
+              data-testid="demo-role-card"
+              className={`glass flex flex-col gap-2 rounded-xl2 ${compact ? 'p-3' : 'p-4'} motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg`}
+            >
+              <div className="flex items-center gap-3">
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 text-primary-strong">
+                  <Icon name={info?.icon ?? 'user'} />
+                </span>
+                <Title className="font-semibold text-ink">{a.label}</Title>
+              </div>
+              {info && <p className={`text-ink-soft ${compact ? 'text-xs' : 'text-sm'}`}>{info.blurb}</p>}
+              {info && !compact && (
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted">
+                  {info.points.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              )}
+              <Button
+                variant={compact ? 'secondary' : 'primary'}
+                className="mt-auto w-full"
+                onClick={() => signIn.mutate(a.role)}
+                disabled={signIn.isPending}
+                aria-busy={busy || undefined}
+              >
+                {busy ? 'Signing in…' : `Try as ${name}`}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
       <p className="text-xs text-muted">
         Signs you in to a seeded account with fictional data. If you are signed in, you are signed out first.
       </p>

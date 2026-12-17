@@ -67,6 +67,18 @@ body:has(.app.wide) {
   max-height: none;
 }
 
+/* D-186: the TalentPath window (opened from a notification or "Pop out") fills its window. */
+body.windowed {
+  width: auto;
+  max-height: none;
+  min-height: 100vh;
+}
+
+.header .popout {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .header {
   display: flex;
   align-items: center;

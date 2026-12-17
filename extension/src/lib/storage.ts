@@ -31,6 +31,8 @@ export interface State {
   /** D-182: diagnostics for the Settings tab. */
   lastCheck: string | null;
   lastResult: string;
+  /** D-186: the TalentPath window opened from a notification, reused for the next one. */
+  convWindow: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -53,6 +55,7 @@ export const DEFAULT_STATE: State = {
   since: null,
   lastCheck: null,
   lastResult: '',
+  convWindow: null,
 };
 
 export async function getSettings(): Promise<Settings> {

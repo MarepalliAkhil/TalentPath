@@ -360,13 +360,25 @@ describe('for recruiters', () => {
 });
 
 describe('demo mode', () => {
-  it('never shows a banner or Try-as buttons on the login page', async () => {
+  it('shows demo login cards on the sign-in page, but never a banner (D-186)', async () => {
     mockRoutes({ ...api, '/api/demo/config': demoOn });
     renderApp('/login');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Try as/ })).not.toBeInTheDocument());
+    const cards = await screen.findAllByTestId('demo-role-card');
+    expect(cards.length).toBe(demoOn.accounts.length);
+    expect(within(cards[0]).getByRole('button', { name: /^Try as/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Email' })).toBeInTheDocument(); // the normal form stays
     expect(screen.queryByText(/resets nightly/)).not.toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it('shows no demo cards on the sign-in page when demo sign-in is off', async () => {
+    mockRoutes({ ...api, '/api/demo/config': { ...demoOn, demo_mode: false, demo_login: false } });
+    renderApp('/login');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Try as/ })).not.toBeInTheDocument());
+    expect(screen.queryByText('Or sign in to a demo account')).not.toBeInTheDocument();
   });
 
   it('keeps the Try-as buttons on For recruiters when it is on', async () => {

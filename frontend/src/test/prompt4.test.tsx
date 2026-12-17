@@ -90,8 +90,8 @@ describe('For recruiters page (Prompt 4, A)', () => {
     expect(await axeViolations()).toEqual([]);
   });
 
-  it('demo buttons exist only on this page', async () => {
-    for (const path of ['/', '/login', '/jobs', '/register']) {
+  it('demo buttons exist only on this page and the sign-in page (D-186)', async () => {
+    for (const path of ['/', '/jobs', '/register']) {
       mockRoutes({ ...publicApi, '/api/demo/config': demoOn });
       const view = renderApp(path);
       await screen.findAllByRole('heading', { level: 1 });

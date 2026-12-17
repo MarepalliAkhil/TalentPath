@@ -71,7 +71,7 @@ and SHA-256). Commit both files; Vercel serves them at `/downloads/...` and the 
 them. Raise `"version"` in `extension\package.json` before packaging a change, so people can tell the
 new zip from the old one.
 
-- The version comes from `extension\package.json` (now 1.2.0) and is written into `manifest.json`.
+- The version comes from `extension\package.json` (now 1.3.0) and is written into `manifest.json`.
 - The site address is the extension's only host permission.
 - `release\`, `dist\`, `dist-dev\`, `dist-e2e\` and `keys\` are gitignored; `frontend\public\downloads\`
   is not.
@@ -210,7 +210,16 @@ the pages you visit. "In use" is whether a browser window has focus, which needs
 - **No flood after pairing** (D-182): the first check only records where "new" starts; after that
   each item pops up once (its ID is remembered in `chrome.storage.local`).
 - **Notifications** are grouped by type: one new item gets its own notification, several of a type
-  become one ("3 new applications"). Clicking opens the right page in TalentPath.
+  become one ("3 new applications").
+- **Clicking a pop-up opens the extension** (D-186), not a website tab: TalentPath's own small window
+  (the popup page in a window of its own, 440 x 680) at that conversation for a message, otherwise at
+  the Notifications list. You read and reply there while any website stays open beside it; the window
+  refreshes the open conversation every 20 seconds (never while you are typing) and the next click
+  reuses the same window. **Open on site** inside it still opens the full page in a normal browser
+  window.
+- **Pop out** (top right of the popup) opens the same window from the toolbar popup, so a
+  conversation stays open while you browse. **Alt+Shift+K** opens the popup on any page (change it at
+  `chrome://extensions/shortcuts` or `edge://extensions/shortcuts`).
 - **Quiet hours:** no desktop notifications, except essential ones (an interview within 24 hours, an
   offer deadline). At the Morning summary time one notification lists the counts per type ("While you
   were away: 3 new applications, 1 message"). The server makes the same summary for the bell, and the
@@ -279,6 +288,10 @@ Until then people install the zip from the website (Developer mode, Load unpacke
 - `extension/tests/voice.test.ts` (D-182, D-184): the diagnostics line and test button, voice typing
   hidden when unsupported, the microphone page first, interim and final text at the cursor, Stop, and
   the microphone page granted or denied (the stream is stopped at once, nothing recorded).
+- `extension/tests/open.test.ts` and `extension/tests/window.test.ts` (D-186): where a pop-up click
+  opens (a conversation or a list; unexpected values ignored), the TalentPath window at the
+  conversation, refreshing when a reply arrives and never while typing, Pop out, and site links
+  opening in a normal window. `background.test.ts` checks the click opens and then reuses the window.
 - `extension/tests/popup.test.ts`: the popup per role (recruiter, HR, manager, employee, admin), the
   Leads tab for recruiters and HR only, the confirmation step and required reasons, errors from the
   server, tabs with the keyboard, drafts that never send by themselves, text never turned into markup,
