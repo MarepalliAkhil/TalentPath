@@ -295,6 +295,14 @@ export async function render(): Promise<void> {
     clear(app, header(), renderPair(settings, state.lastError, pair));
     return;
   }
+  // D-187: never a blank popup. Show something at once; the free server can take up to a minute to wake.
+  if (!app.firstChild) {
+    const note = h('p', { className: 'muted', role: 'status' }, 'Loading…');
+    clear(app, header(), note);
+    setTimeout(() => {
+      if (note.isConnected) note.textContent = 'TalentPath’s server is waking up. This can take up to a minute the first time.';
+    }, 4000);
+  }
   try {
     await loadSummary();
     if (tab === 'leads' && !summary?.scopes.includes('leads')) tab = 'notifications';

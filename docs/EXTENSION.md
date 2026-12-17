@@ -71,7 +71,7 @@ and SHA-256). Commit both files; Vercel serves them at `/downloads/...` and the 
 them. Raise `"version"` in `extension\package.json` before packaging a change, so people can tell the
 new zip from the old one.
 
-- The version comes from `extension\package.json` (now 1.3.0) and is written into `manifest.json`.
+- The version comes from `extension\package.json` (now 1.3.1) and is written into `manifest.json`.
 - The site address is the extension's only host permission.
 - `release\`, `dist\`, `dist-dev\`, `dist-e2e\` and `keys\` are gitignored; `frontend\public\downloads\`
   is not.

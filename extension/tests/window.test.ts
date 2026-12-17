@@ -117,3 +117,21 @@ describe('the TalentPath window', () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 });
+
+describe('the popup while the server wakes up (D-187)', () => {
+  it('shows a loading note at once and explains a slow start, never a blank popup', async () => {
+    setup('');
+    let answer: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    await import('../src/popup/main');
+    await vi.waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toBe('Loading…'));
+    expect(document.querySelector('h1')?.textContent).toBe('TalentPath');
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(document.body.textContent).toContain('server is waking up');
+    answer(new Response(JSON.stringify({ detail: 'x' }), { status: 500, headers: { 'content-type': 'application/json' } }));
+    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  });
+});
