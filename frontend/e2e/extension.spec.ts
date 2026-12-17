@@ -101,6 +101,25 @@ test.describe('browser extension', () => {
       await popup.keyboard.press('ArrowRight');
       await expect(popup.getByRole('tab', { name: /Messages/ })).toHaveAttribute('aria-selected', 'true');
 
+      // D-186: "Pop out" opens TalentPath's own window (what a pop-up click opens), usable beside any website.
+      const toolbar = await context.newPage();
+      await toolbar.goto(`chrome-extension://${extensionId}/popup.html`);
+      const [win] = await Promise.all([
+        context.waitForEvent('page', { predicate: (p) => p.url().includes('popup.html?window=1') }),
+        toolbar.getByRole('button', { name: 'Pop out' }).click(),
+      ]);
+      await expect(win.getByText(/· Recruiter$/)).toBeVisible({ timeout: 15_000 });
+      await expect(win.getByRole('button', { name: 'Pop out' })).toHaveCount(0);
+      // A message pop-up opens the window at that conversation.
+      const threads = (await (await site.request.get('/api/messages/threads')).json()) as { results: { id: string; subject: string }[] };
+      if (threads.results.length) {
+        const thread = threads.results[0];
+        await win.goto(`chrome-extension://${extensionId}/popup.html?window=1&thread=${thread.id}`);
+        await expect(win.getByRole('textbox').first()).toBeVisible({ timeout: 15_000 });
+        await expect(win.getByText(thread.subject).first()).toBeVisible();
+      }
+      await win.close();
+
       // 4. Sign out revokes the token: the profile shows no active device.
       await popup.getByRole('tab', { name: /Settings/ }).click();
       await popup.getByRole('button', { name: 'Sign out' }).click();

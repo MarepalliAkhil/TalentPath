@@ -176,6 +176,14 @@ describe('extension card on dashboards', () => {
     expect(within(card).getByTestId('extension-connected')).toHaveTextContent('Connected: Chrome on my laptop (Chrome 131 on Windows)');
     expect(within(card).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/profile#connected-devices');
     expect(within(card).queryByRole('button', { name: 'How to install' })).not.toBeInTheDocument();
+    // D-188: the logo is the inline mark (no image file that can fail), and updating is one click.
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.querySelector('svg rect.fill-lime')).not.toBeNull();
+    expect(await within(card).findByRole('link', { name: /Latest version \(1\.2\.0\)/ })).toHaveAttribute(
+      'href',
+      '/downloads/talentpath-extension.zip',
+    );
+    expect(within(card).getByText(/Alt\+Shift\+K/)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: 'Dismiss the browser extension card' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ dismissed: true }));
     await waitFor(() => expect(screen.queryByTestId('extension-card')).not.toBeInTheDocument());

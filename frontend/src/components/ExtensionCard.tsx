@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { buttonClass } from './ui';
 import { Dialog } from './Dialog';
+import { LogoTile } from './BrandMark';
 import { Icon } from './Icon';
 
 type IconName = ComponentProps<typeof Icon>['name'];
@@ -141,17 +142,25 @@ export function ExtensionCard() {
   const device = card.data.devices[0];
   return (
     <section className="glass mt-6 rounded-xl2 p-5" aria-labelledby="ext-card-title" data-testid="extension-card">
-      <div className="flex items-start gap-4">
-        <img src="/brand/talentpath-mark.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl" />
+      <div className="flex items-start gap-3 sm:gap-4">
+        {/* D-188: the app's own mark (the old file was a PNG named .svg, which browsers refuse to show). */}
+        <LogoTile className="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
         <div className="min-w-0 flex-1">
           <h2 id="ext-card-title" className="font-display text-lg font-semibold text-ink">
             TalentPath for your browser
           </h2>
           {device ? (
-            <p className="mt-1 text-sm text-ink-soft" data-testid="extension-connected">
-              Connected: {device.name}
-              {device.browser ? ` (${device.browser})` : ''}, last used {device.last_used_at ? formatDate(device.last_used_at) : 'not yet'}.
-            </p>
+            <>
+              <p className="mt-1 break-words text-sm text-ink-soft" data-testid="extension-connected">
+                Connected: {device.name}
+                {device.browser ? ` (${device.browser})` : ''}, last used{' '}
+                {device.last_used_at ? formatDate(device.last_used_at) : 'not yet'}.
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Click the TalentPath icon in the toolbar or press <kbd className="font-semibold">Alt+Shift+K</kbd> on any tab; click a
+                pop-up to reply in its own window.
+              </p>
+            </>
           ) : (
             <ul className="mt-2 flex flex-col gap-1 text-sm text-ink-soft">
               {BENEFITS[role].map((line) => (
@@ -176,9 +185,16 @@ export function ExtensionCard() {
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         {device ? (
-          <Link to="/profile#connected-devices" className={buttonClass('secondary')}>
-            Manage
-          </Link>
+          <>
+            <Link to="/profile#connected-devices" className={buttonClass('secondary')}>
+              Manage
+            </Link>
+            {download.data && (
+              <a href={download.data.file} download className={buttonClass('ghost')}>
+                <Icon name="download" className="h-4 w-4" /> Latest version ({download.data.version})<span className="sr-only">, zip</span>
+              </a>
+            )}
+          </>
         ) : (
           <>
             {download.data ? (
